@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using MonProfAI.Api.Ai;
 using MonProfAI.Application.Interfaces;
 using MonProfAI.Application.UseCases.Conversations;
+using MonProfAI.Application.UseCases.Exercises;
 using MonProfAI.Application.UseCases.Tutor;
 
 namespace MonProfAI.Api.Controllers;
@@ -60,11 +61,24 @@ public class TutorController : ControllerBase
             return;
         }
 
+        var images = new List<AiImage>();
+        foreach (var upload in request.Images ?? new List<ImageUpload>())
+        {
+            var image = DecodeImage(upload);
+            if (image is null || images.Count >= MaxImagesPerQuestion)
+            {
+                await WriteJsonErrorAsync(StatusCodes.Status400BadRequest, "UnsupportedImage",
+                    $"Envoie au plus {MaxImagesPerQuestion} images (JPEG, PNG, WebP ou GIF, 5 Mo chacune).", null, cancellationToken);
+                return;
+            }
+            images.Add(image);
+        }
+
         Guid conversationId;
         try
         {
             conversationId = await _mediator.Send(
-                new OpenConversationCommand(userId, request.ConversationId, request.NotionId), cancellationToken);
+                new OpenConversationCommand(userId, request.ConversationId, request.NotionId, request.Mode), cancellationToken);
         }
         catch (ConversationNotFoundException)
         {
@@ -78,7 +92,7 @@ public class TutorController : ControllerBase
             return;
         }
 
-        var query = new AskTutorQuery(userId, conversationId, message);
+        var query = new AskTutorQuery(userId, conversationId, message, images);
         await using var chunks = _mediator.CreateStream(query, cancellationToken).GetAsyncEnumerator(cancellationToken);
 
         // Wait for the first chunk before committing to a stream, so that early failures
@@ -105,7 +119,11 @@ public class TutorController : ControllerBase
             await WriteEventAsync("conversation", new { conversationId }, cancellationToken);
             while (hasChunk)
             {
-                await WriteEventAsync(null, new { text = chunks.Current }, cancellationToken);
+                var item = chunks.Current;
+                if (item.Board is { } action)
+                    await WriteEventAsync("board", action, cancellationToken);
+                else if (item.Text is { } text)
+                    await WriteEventAsync(null, new { text }, cancellationToken);
                 hasChunk = await chunks.MoveNextAsync();
             }
 
@@ -119,6 +137,31 @@ public class TutorController : ControllerBase
         {
             // The student closed the page: nothing left to send.
         }
+    }
+
+    public const int MaxImagesPerQuestion = 2;
+
+    /// <summary>A base64 picture, checked from its bytes; null if it is not a supported image.</summary>
+    private static AiImage? DecodeImage(ImageUpload upload)
+    {
+        var data = upload.Data ?? "";
+        var comma = data.IndexOf(',');
+        if (data.StartsWith("data:", StringComparison.Ordinal) && comma > 0)
+            data = data[(comma + 1)..]; // accept data URLs from canvas.toDataURL
+        // Base64 grows by 4/3: reject oversized payloads before decoding them.
+        if (data.Length == 0 || data.Length > ImageFormat.MaxBytes / 3 * 4 + 4)
+            return null;
+        byte[] bytes;
+        try
+        {
+            bytes = Convert.FromBase64String(data);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+        var mediaType = ImageFormat.Sniff(bytes);
+        return mediaType is null ? null : new AiImage(mediaType, bytes);
     }
 
     private static int StatusFor(AiErrorKind kind) => kind switch
@@ -148,4 +191,14 @@ public class TutorController : ControllerBase
 
 /// <param name="ConversationId">Conversation to continue. Omit it to start a new one about <paramref name="NotionId"/>.</param>
 /// <param name="NotionId">Notion of a new conversation. Ignored when continuing one.</param>
-public record AskTutorRequest(string? Message, Guid? ConversationId = null, Guid? NotionId = null);
+/// <param name="Mode">For a new conversation: "chat" (default) or "course" (guided course). Ignored when continuing.</param>
+/// <param name="Images">At most two pictures (base64 or data URL): a capture of the student's sheet, a photo of his copy.</param>
+public record AskTutorRequest(
+    string? Message,
+    Guid? ConversationId = null,
+    Guid? NotionId = null,
+    string? Mode = null,
+    List<ImageUpload>? Images = null);
+
+/// <param name="Data">The picture in base64, or a data URL. Its type is read from its bytes.</param>
+public record ImageUpload(string? Data);

@@ -63,6 +63,9 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("Mode")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("NotionId")
                         .HasColumnType("uuid");
 
@@ -86,6 +89,9 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Board")
+                        .HasColumnType("text");
 
                     b.Property<string>("Content")
                         .IsRequired()

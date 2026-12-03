@@ -8,7 +8,11 @@ namespace MonProfAI.Application.Interfaces;
 /// </summary>
 public interface IConversationRepository
 {
-    Task<Conversation> CreateAsync(Guid userId, Guid? notionId, CancellationToken cancellationToken = default);
+    Task<Conversation> CreateAsync(
+        Guid userId, Guid? notionId, ConversationMode mode = ConversationMode.Chat, CancellationToken cancellationToken = default);
+
+    /// <summary>Sets the notion of one of the student's conversations (a course started from the home page picks it).</summary>
+    Task SetNotionAsync(Guid conversationId, Guid userId, Guid notionId, CancellationToken cancellationToken = default);
 
     /// <summary>The conversation if it exists and belongs to <paramref name="userId"/>, without its messages.</summary>
     Task<Conversation?> GetOwnedAsync(Guid conversationId, Guid userId, CancellationToken cancellationToken = default);
@@ -34,4 +38,5 @@ public sealed record ConversationSummary(
     string FirstMessage,
     int MessageCount,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    ConversationMode Mode = ConversationMode.Chat);

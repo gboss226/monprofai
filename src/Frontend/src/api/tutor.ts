@@ -1,4 +1,5 @@
 import { API_BASE_URL } from './client'
+import { BoardAction, isBoardAction } from '../types/board'
 
 const GENERIC_ERROR = "Ton professeur IA n'est pas disponible pour le moment. Réessaie plus tard."
 
@@ -19,12 +20,18 @@ export interface AskTutorPayload {
   message: string
   conversationId?: string
   notionId?: string
+  /** For a new conversation: "chat" (default) or "course". */
+  mode?: 'chat' | 'course'
+  /** At most two pictures as data URLs (a capture of the student's sheet, a photo of his copy). */
+  images?: { data: string }[]
 }
 
 export interface StreamHandlers {
   /** Called first, with the conversation the question was saved in. */
   onConversation?: (conversationId: string) => void
   onChunk: (text: string) => void
+  /** A whiteboard action, in the order the tutor made it relative to its text. */
+  onBoard?: (action: BoardAction) => void
 }
 
 /**
@@ -95,6 +102,10 @@ function handleFrame(frame: string, handlers: StreamHandlers): 'done' | 'continu
   if (event === 'done') return 'done'
   if (event === 'conversation') {
     handlers.onConversation?.(data.conversationId)
+    return 'continue'
+  }
+  if (event === 'board') {
+    if (isBoardAction(data)) handlers.onBoard?.(data)
     return 'continue'
   }
   if (event === 'error') throw new TutorError(data.message ?? GENERIC_ERROR, data.code)
