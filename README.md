@@ -409,13 +409,14 @@ docker compose exec backend dotnet MonProfAI.Api.dll seed
 
 Le seed contient :
 
-- la matière **Mathématiques** avec les chapitres et notions de **4ème** et **3ème** (programme du cycle 4, réparti selon les repères annuels de progression) et des prérequis entre notions, par exemple *Trigonométrie* → *Théorème de Pythagore* ;
+- la matière **Mathématiques** avec les chapitres et notions de **4ème** et **3ème** (programme du cycle 4, réparti selon les repères annuels de progression), de **2nde**, de **1ère** (spécialité) et de **Terminale** (spécialité et maths expertes, dont les nombres complexes), et des prérequis entre notions, y compris du lycée vers le collège, par exemple *Forme trigonométrique d'un nombre complexe* → *Module et argument* → *Cosinus et sinus d'un réel* ;
 - trois élèves fictifs.
 
 | Email | Mot de passe | Profil |
 |-------|--------------|--------|
 | `ines.4e@monprofai.test` | `Eleve2026!` | 4ème, questionnaire rempli, en difficulté sur les fractions |
 | `hugo.3e@monprofai.test` | `Eleve2026!` | 3ème, prépare le brevet, à l'aise en 4ème et découvre la 3ème |
+| `lina.terminale@monprofai.test` | `Eleve2026!` | Terminale, maths expertes, découvre les nombres complexes |
 | `sacha.nouveau@monprofai.test` | `Eleve2026!` | Nouveau compte, questionnaire d'accueil pas encore rempli |
 
 La commande peut être relancée autant de fois que voulu : elle ne crée pas de doublons. Chaque ligne est retrouvée par sa clé naturelle (code de matière, classe et position du chapitre, position de la notion, email…) et mise à jour. Les comptes de test reprennent donc leur état d'origine, et les autres données de la base ne sont pas modifiées.
