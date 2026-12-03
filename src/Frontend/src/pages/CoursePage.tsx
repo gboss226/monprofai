@@ -10,6 +10,8 @@ import { MathMarkdown } from '../components/MathMarkdown'
 import { BoardAction, isBoardAction, replayBoard } from '../types/board'
 import { percent } from '../types/progress'
 import { ChatMessage } from '../types/tutor'
+import { createSpeechServices } from '../voice/speechServices'
+import { usePlayback } from '../voice/usePlayback'
 
 const MAX_MESSAGE_LENGTH = 2000
 const START_MESSAGE = 'Bonjour, je suis prêt à commencer le cours.'
@@ -76,6 +78,30 @@ export function CoursePage() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
+  // Voice: the tutor speaks (subtitles stay in the transcript) and the student can answer at the microphone.
+  const speech = useMemo(() => createSpeechServices(), [])
+  const [voiceOn, setVoiceOn] = useState(() => {
+    try {
+      return speech.synthesizer.supported && localStorage.getItem('course-voice') !== 'off'
+    } catch {
+      return speech.synthesizer.supported
+    }
+  })
+  const [listening, setListening] = useState(false)
+  const [voiceError, setVoiceError] = useState<string | null>(null)
+  const playback = usePlayback(speech.synthesizer, (action) => setBoardActions((all) => [...all, action]), voiceOn)
+
+  const toggleVoice = () => {
+    const next = !voiceOn
+    if (!next) playback.interrupt()
+    setVoiceOn(next)
+    try {
+      localStorage.setItem('course-voice', next ? 'on' : 'off')
+    } catch {
+      // the choice is only kept for this visit
+    }
+  }
+
   const refreshCourse = useCallback(async () => {
     const id = conversationIdRef.current
     if (!id) return
@@ -132,6 +158,8 @@ export function CoursePage() {
   const send = async (text: string, options: { images?: { data: string }[]; hidden?: boolean } = {}) => {
     const message = text.trim()
     if (!message || streaming) return
+    playback.interrupt() // a new question cuts the tutor off
+    playback.markSent()
 
     const answer: ChatMessage = { id: nextId++, role: 'assistant', content: '', status: 'streaming' }
     setMessages((all) => [
@@ -151,8 +179,12 @@ export function CoursePage() {
           : { message, mode: 'course', notionId: params.notionId, images: options.images },
         {
           onConversation: adoptConversation,
-          onChunk: (chunk) => updateMessage(answer.id, (m) => ({ ...m, content: m.content + chunk })),
-          onBoard: (action) => setBoardActions((all) => [...all, action]),
+          onChunk: (chunk) => {
+            updateMessage(answer.id, (m) => ({ ...m, content: m.content + chunk }))
+            playback.pushText(chunk)
+          },
+          // With the voice on, a drawing waits for the tutor to reach it in his speech.
+          onBoard: (action) => playback.pushBoard(action),
           onCourse: (event) => {
             if (event.type === 'notion') setNotionTitle(event.titre)
             else setExercises((all) => applyCourseEvent(all, event))
@@ -172,8 +204,28 @@ export function CoursePage() {
     } finally {
       abortRef.current = null
       setStreaming(false)
+      playback.flush()
       refreshCourse()
     }
+  }
+
+  /** Press to talk: the student's words appear as he speaks and are sent when he stops. */
+  const toggleListening = () => {
+    if (listening) {
+      speech.recognizer.stop()
+      return
+    }
+    setVoiceError(null)
+    // Talking interrupts the tutor, like in a real lesson.
+    abortRef.current?.abort()
+    playback.interrupt()
+    setListening(true)
+    speech.recognizer.start({
+      onPartial: (text) => setInput(text),
+      onFinal: (text) => send(text),
+      onEnd: () => setListening(false),
+      onError: (message) => setVoiceError(message),
+    })
   }
 
   // A new course starts by itself: the tutor greets the student and leads.
@@ -221,6 +273,17 @@ export function CoursePage() {
               {notionTitle ?? (loadError ? 'Introuvable' : 'Choix de la notion…')}
             </h1>
           </div>
+          {speech.synthesizer.supported && (
+            <button
+              onClick={toggleVoice}
+              aria-pressed={voiceOn}
+              title={voiceOn ? 'Couper la voix du prof' : 'Activer la voix du prof'}
+              className={`shrink-0 h-9 w-9 rounded-full border text-base ${voiceOn ? 'border-blue-600 bg-blue-50' : 'border-gray-300'}`}
+            >
+              <span aria-hidden>{voiceOn ? '🔊' : '🔇'}</span>
+              <span className="sr-only">{voiceOn ? 'Couper la voix du prof' : 'Activer la voix du prof'}</span>
+            </button>
+          )}
           <button
             onClick={finish}
             disabled={!conversationIdRef.current}
@@ -278,7 +341,24 @@ export function CoursePage() {
       </div>
 
       <form onSubmit={onSubmit} className="bg-white border-t border-gray-200 shrink-0" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        {(voiceError || listening || playback.speaking) && (
+          <p className={`max-w-3xl mx-auto px-4 pt-2 text-xs ${voiceError ? 'text-red-700' : 'text-gray-500'}`} role="status">
+            {voiceError ?? (listening ? 'Je t’écoute… parle puis fais une pause.' : 'Le prof parle. Appuie sur le micro pour l’interrompre.')}
+          </p>
+        )}
         <div className="max-w-3xl mx-auto px-3 sm:px-4 py-3 flex items-end gap-2">
+          {speech.recognizer.supported && (
+            <button
+              type="button"
+              onClick={toggleListening}
+              aria-pressed={listening}
+              className={`h-11 w-11 rounded-full shrink-0 text-lg ${listening ? 'bg-red-600 text-white animate-pulse' : 'bg-gray-100 hover:bg-gray-200'}`}
+              title={listening ? 'Arrêter d’écouter' : 'Parler au prof'}
+            >
+              <span aria-hidden>🎤</span>
+              <span className="sr-only">{listening ? 'Arrêter d’écouter' : 'Parler au prof'}</span>
+            </button>
+          )}
           <label htmlFor="course-input" className="sr-only">Ta réponse ou ta question</label>
           <textarea
             id="course-input"
