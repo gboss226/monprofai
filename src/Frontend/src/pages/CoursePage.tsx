@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { Course, CourseExercise, getCourse } from '../api/course'
 import { getConversation } from '../api/conversations'
+import { findNotion, getReferential } from '../api/notions'
 import { CourseEvent, streamTutorAnswer, TutorError } from '../api/tutor'
 import { BoardPanel } from '../components/BoardPanel'
 import { CopyCapture } from '../components/CopyCapture'
@@ -148,6 +149,16 @@ export function CoursePage() {
     if (el) el.scrollTop = el.scrollHeight
   }, [messages, exercises])
 
+  // Grow the input with its content (and with a long spoken answer), up to a few lines.
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    const borders = el.offsetHeight - el.clientHeight
+    el.style.height = `${Math.min(el.scrollHeight + borders, 140)}px`
+    el.style.overflowY = el.scrollHeight + borders > 140 ? 'auto' : 'hidden'
+  }, [input])
+
   const updateMessage = (id: number, change: (m: ChatMessage) => ChatMessage) =>
     setMessages((all) => all.map((m) => (m.id === id ? change(m) : m)))
 
@@ -230,12 +241,27 @@ export function CoursePage() {
     })
   }
 
+  // Started from a notion: show its title right away.
+  useEffect(() => {
+    const id = params.notionId
+    if (!id) return
+    getReferential()
+      .then((subjects) => setNotionTitle((current) => current ?? findNotion(subjects, id)?.notion.title ?? null))
+      .catch(() => {})
+  }, [params.notionId])
+
   // A new course starts by itself: the tutor greets the student and leads.
+  // Deferred by one tick: a mount that is immediately undone (React's strict mode, a fast navigation) cancels the
+  // timer instead of aborting a request that was already sent.
   const started = useRef(false)
   useEffect(() => {
-    if (params.conversationId || started.current) return
-    started.current = true
-    send(START_MESSAGE, { hidden: true })
+    if (params.conversationId) return
+    const timer = window.setTimeout(() => {
+      if (started.current) return
+      started.current = true
+      send(START_MESSAGE, { hidden: true })
+    }, 0)
+    return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
