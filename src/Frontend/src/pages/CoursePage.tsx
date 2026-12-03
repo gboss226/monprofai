@@ -5,6 +5,7 @@ import { Course, CourseExercise, getCourse } from '../api/course'
 import { getConversation } from '../api/conversations'
 import { CourseEvent, streamTutorAnswer, TutorError } from '../api/tutor'
 import { BoardPanel } from '../components/BoardPanel'
+import { CopyCapture } from '../components/CopyCapture'
 import { CourseExerciseCard } from '../components/CourseExerciseCard'
 import { MathMarkdown } from '../components/MathMarkdown'
 import { StudentSheet } from '../components/StudentSheet'
@@ -366,6 +367,10 @@ export function CoursePage() {
               <span className="sr-only">{listening ? 'Arrêter d’écouter' : 'Parler au prof'}</span>
             </button>
           )}
+          <CopyCapture
+            disabled={streaming || !conversationIdRef.current}
+            onPhoto={(photo) => send('Voici ma copie, regarde.', { images: [{ data: photo }] })}
+          />
           <label htmlFor="course-input" className="sr-only">Ta réponse ou ta question</label>
           <textarea
             id="course-input"
