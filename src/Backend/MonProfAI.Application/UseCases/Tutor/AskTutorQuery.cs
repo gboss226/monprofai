@@ -15,8 +15,8 @@ public sealed record AskTutorQuery(
     Guid UserId, Guid ConversationId, string Message, IReadOnlyList<Interfaces.AiImage>? Images = null)
     : IStreamRequest<TutorStreamItem>;
 
-/// <summary>One piece of the tutor's answer: either text or a whiteboard action.</summary>
-public sealed record TutorStreamItem(string? Text = null, JsonObject? Board = null);
+/// <summary>One piece of the tutor's answer: text, a whiteboard action, or a course event (exercise, hint, result).</summary>
+public sealed record TutorStreamItem(string? Text = null, JsonObject? Board = null, JsonObject? Course = null);
 
 /// <param name="Role">"user" or "assistant".</param>
 public sealed record TutorTurn(string Role, string Content);

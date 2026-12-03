@@ -1,5 +1,5 @@
 import { ReactNode, useState } from 'react'
-import { BoardState } from '../types/board'
+import { BoardState, isBoardEmpty } from '../types/board'
 import { Board } from './Board'
 
 /**
@@ -25,7 +25,13 @@ export function BoardPanel({ board, children }: { board: BoardState; children?: 
         </button>
       </div>
       <div className={`${open ? 'block' : 'hidden'} lg:block max-h-[45vh] overflow-y-auto lg:max-h-none px-3 pb-3 lg:p-4 space-y-3`}>
-        <Board state={board} />
+        {isBoardEmpty(board) ? (
+          <p className="rounded-lg border border-dashed border-gray-300 bg-white px-3 py-6 text-center text-sm text-gray-500">
+            Le tableau du prof : les figures et les formules apparaîtront ici.
+          </p>
+        ) : (
+          <Board state={board} />
+        )}
         {children}
       </div>
     </section>

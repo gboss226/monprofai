@@ -122,6 +122,8 @@ public class TutorController : ControllerBase
                 var item = chunks.Current;
                 if (item.Board is { } action)
                     await WriteEventAsync("board", action, cancellationToken);
+                else if (item.Course is { } courseEvent)
+                    await WriteEventAsync("course", courseEvent, cancellationToken);
                 else if (item.Text is { } text)
                     await WriteEventAsync(null, new { text }, cancellationToken);
                 hasChunk = await chunks.MoveNextAsync();

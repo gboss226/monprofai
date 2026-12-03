@@ -169,10 +169,15 @@ export function Progress() {
                               >
                                 <div className={`h-full ${lvl.bar}`} style={{ width: mastery ? percent(mastery.score).replace(' ', '') : '0%' }} />
                               </div>
-                              <p className="text-xs text-gray-500 mt-1">
-                                {mastery
-                                  ? `${percent(mastery.score)} · ${mastery.exercisesCount} exercice${mastery.exercisesCount > 1 ? 's' : ''}`
-                                  : 'Pas encore travaillée'}
+                              <p className="flex items-center justify-between gap-2 text-xs text-gray-500 mt-1">
+                                <span>
+                                  {mastery
+                                    ? `${percent(mastery.score)} · ${mastery.exercisesCount} exercice${mastery.exercisesCount > 1 ? 's' : ''}`
+                                    : 'Pas encore travaillée'}
+                                </span>
+                                <Link to={`/cours/n/${notion.id}`} className="font-medium text-blue-700 hover:underline shrink-0">
+                                  Prendre un cours →
+                                </Link>
                               </p>
                             </li>
                           )

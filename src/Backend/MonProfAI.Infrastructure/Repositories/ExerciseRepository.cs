@@ -59,6 +59,21 @@ public class ExerciseRepository : IExerciseRepository
         await _context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Exercise>> ListForConversationAsync(
+        Guid conversationId, Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await _context.Exercises
+            .AsNoTracking()
+            .Include(e => e.Notion)
+            .Include(e => e.Hints)
+            .Include(e => e.Attempts)
+            .Include(e => e.Result)
+            .AsSplitQuery()
+            .Where(e => e.ConversationId == conversationId && e.UserId == userId)
+            .OrderBy(e => e.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<double?> GetMasteryScoreAsync(Guid userId, Guid notionId, CancellationToken cancellationToken = default)
     {
         var mastery = await _context.NotionMasteries.AsNoTracking()

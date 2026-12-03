@@ -12,6 +12,7 @@ const TutorChat = lazy(() => import('./pages/TutorChat').then((m) => ({ default:
 const ExerciseNew = lazy(() => import('./pages/ExerciseNew').then((m) => ({ default: m.ExerciseNew })))
 const ExerciseSolve = lazy(() => import('./pages/ExerciseSolve').then((m) => ({ default: m.ExerciseSolve })))
 const Progress = lazy(() => import('./pages/Progress').then((m) => ({ default: m.Progress })))
+const CoursePage = lazy(() => import('./pages/CoursePage').then((m) => ({ default: m.CoursePage })))
 
 const loading = <p className="p-6 text-gray-500">Chargement…</p>
 
@@ -89,6 +90,20 @@ function App() {
             </ProtectedRoute>
           }
         />
+        {/* The guided course: from the home page, from a notion, or resumed. Same element for the three paths. */}
+        {['/cours', '/cours/n/:notionId', '/cours/c/:conversationId'].map((path) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={loading}>
+                  <CoursePage />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+        ))}
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </Router>

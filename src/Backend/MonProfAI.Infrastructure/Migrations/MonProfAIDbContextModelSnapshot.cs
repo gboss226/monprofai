@@ -150,6 +150,9 @@ namespace MonProfAI.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -171,6 +174,8 @@ namespace MonProfAI.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ConversationId");
 
                     b.HasIndex("NotionId");
 
@@ -586,6 +591,11 @@ namespace MonProfAI.Infrastructure.Migrations
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.Exercise", b =>
                 {
+                    b.HasOne("MonProfAI.Domain.Entities.Conversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("MonProfAI.Domain.Entities.Notion", "Notion")
                         .WithMany()
                         .HasForeignKey("NotionId")
@@ -597,6 +607,8 @@ namespace MonProfAI.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Conversation");
 
                     b.Navigation("Notion");
 

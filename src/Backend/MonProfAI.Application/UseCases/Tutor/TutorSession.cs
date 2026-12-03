@@ -39,7 +39,20 @@ public sealed class ChatTutorSession : ITutorSession
 
 public sealed class TutorSessionFactory : ITutorSessionFactory
 {
+    private readonly INotionRepository _notions;
+    private readonly IExerciseRepository _exercises;
+    private readonly IConversationRepository _conversations;
+
+    public TutorSessionFactory(INotionRepository notions, IExerciseRepository exercises, IConversationRepository conversations)
+    {
+        _notions = notions;
+        _exercises = exercises;
+        _conversations = conversations;
+    }
+
     public Task<ITutorSession> CreateAsync(
         Conversation conversation, TutorPromptContext context, CancellationToken cancellationToken) =>
-        Task.FromResult<ITutorSession>(new ChatTutorSession(context));
+        Task.FromResult<ITutorSession>(conversation.Mode == ConversationMode.Course
+            ? new Course.CourseTutorSession(conversation, context, _notions, _exercises, _conversations)
+            : new ChatTutorSession(context));
 }

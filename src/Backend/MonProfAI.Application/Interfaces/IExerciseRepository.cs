@@ -18,6 +18,10 @@ public interface IExerciseRepository
     /// <summary>Saves an attempt and the exercise's new status.</summary>
     Task AddAttemptAsync(ExerciseAttempt attempt, ExerciseStatus status, CancellationToken cancellationToken = default);
 
+    /// <summary>The exercises given in one of the student's courses, oldest first, with notion, hints, attempts and result.</summary>
+    Task<IReadOnlyList<Exercise>> ListForConversationAsync(
+        Guid conversationId, Guid userId, CancellationToken cancellationToken = default);
+
     /// <summary>The student's mastery score of a notion, or null if he never worked on it.</summary>
     Task<double?> GetMasteryScoreAsync(Guid userId, Guid notionId, CancellationToken cancellationToken = default);
 

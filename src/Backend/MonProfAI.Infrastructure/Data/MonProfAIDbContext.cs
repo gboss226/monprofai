@@ -210,6 +210,11 @@ public class MonProfAIDbContext : DbContext
                 .HasForeignKey(e => e.NotionId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.Property(e => e.Statement).IsRequired().HasMaxLength(ExerciseLimits.MaxStatementLength);
+            // A course's exercises outlive the conversation: deleting it only unlinks them.
+            entity.HasOne(e => e.Conversation)
+                .WithMany()
+                .HasForeignKey(e => e.ConversationId)
+                .OnDelete(DeleteBehavior.SetNull);
             entity.Property(e => e.Status).IsRequired();
             entity.HasIndex(e => new { e.UserId, e.CreatedAt });
         });

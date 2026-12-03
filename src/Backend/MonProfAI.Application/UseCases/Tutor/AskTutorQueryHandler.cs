@@ -80,6 +80,10 @@ public class AskTutorQueryHandler : IStreamRequestHandler<AskTutorQuery, TutorSt
                         board.Add(action.DeepClone());
                         yield return new TutorStreamItem(Board: action);
                         break;
+                    case AiToolCalled { Outcome.Payload: Course.CourseEventPayload courseEvent }:
+                        // Not saved with the message: exercises, hints and answers are stored in their own tables.
+                        yield return new TutorStreamItem(Course: courseEvent.Data);
+                        break;
                 }
             }
         }

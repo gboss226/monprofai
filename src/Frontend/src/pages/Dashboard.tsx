@@ -61,13 +61,24 @@ export function Dashboard() {
           </div>
         )}
 
+        <Link
+          to="/cours"
+          className="block bg-gradient-to-r from-blue-700 to-blue-500 text-white rounded-lg shadow p-6 mb-4 hover:from-blue-800 hover:to-blue-600 transition"
+        >
+          <h2 className="text-2xl font-semibold mb-1">Commencer un cours</h2>
+          <p className="text-blue-100">
+            Ton prof IA choisit avec toi la notion à travailler, t'explique au tableau, te donne des exercices et suit
+            ta progression. Tu peux lui parler au micro.
+          </p>
+        </Link>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
           <Link
             to="/tutor"
             className="block bg-blue-600 text-white rounded-lg shadow p-6 hover:bg-blue-700 transition"
           >
-            <h2 className="text-xl font-semibold mb-1">Travailler avec mon prof IA</h2>
-            <p className="text-blue-100">Choisis une notion et pose tes questions, à ton rythme.</p>
+            <h2 className="text-xl font-semibold mb-1">Choisir une notion</h2>
+            <p className="text-blue-100">Prends un cours sur la notion de ton choix, ou pose tes questions au prof.</p>
           </Link>
           <Link
             to="/exercises/new"

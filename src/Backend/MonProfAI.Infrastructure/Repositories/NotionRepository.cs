@@ -20,6 +20,8 @@ public class NotionRepository : INotionRepository
             .AsNoTracking()
             .Include(s => s.Chapters)
             .ThenInclude(c => c.Notions)
+            .ThenInclude(n => n.Prerequisites)
+            .AsSplitQuery()
             .OrderBy(s => s.Name)
             .ToListAsync(cancellationToken);
     }
