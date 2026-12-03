@@ -7,6 +7,7 @@ import { CourseEvent, streamTutorAnswer, TutorError } from '../api/tutor'
 import { BoardPanel } from '../components/BoardPanel'
 import { CourseExerciseCard } from '../components/CourseExerciseCard'
 import { MathMarkdown } from '../components/MathMarkdown'
+import { StudentSheet } from '../components/StudentSheet'
 import { BoardAction, isBoardAction, replayBoard } from '../types/board'
 import { percent } from '../types/progress'
 import { ChatMessage } from '../types/tutor'
@@ -295,7 +296,13 @@ export function CoursePage() {
       </header>
 
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-        <BoardPanel board={board} />
+        <BoardPanel board={board}>
+          <StudentSheet
+            annotations={board.annotations}
+            canSend={!streaming && Boolean(conversationIdRef.current)}
+            onShow={(capture) => send('Regarde ce que j’ai écrit sur ma feuille.', { images: [{ data: capture }] })}
+          />
+        </BoardPanel>
 
         <div ref={scrollRef} className="relative flex-1 min-h-0 overflow-y-auto" aria-live="polite">
           <div className="max-w-2xl mx-auto px-3 sm:px-4 py-4 space-y-4">
