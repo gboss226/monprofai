@@ -137,7 +137,7 @@ public class GetExerciseQueryHandler : IRequestHandler<GetExerciseQuery, Exercis
                 notion.Id, notion.Title, notion.Chapter.Title, notion.Chapter.SchoolLevel.ToString(), notion.Chapter.Subject.Name),
             exercise.Hints.OrderBy(h => h.Level).Select(UnlockHintCommandHandler.ToDto).ToList(),
             exercise.Attempts.OrderBy(a => a.CreatedAt)
-                .Select(a => new AttemptDto(a.Id, a.Answer, a.IsCorrect, a.Feedback, a.CreatedAt)).ToList(),
+                .Select(AttemptDto.From).ToList(),
             HintRules.NextLevel(exercise),
             HintRules.CanUnlock(exercise, HintLevels.Solution).Reason,
             ExerciseResultDto.From(exercise.Result));

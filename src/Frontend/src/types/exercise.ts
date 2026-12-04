@@ -20,6 +20,10 @@ export interface ExerciseAttempt {
   isCorrect: boolean
   feedback: string
   createdAt: string
+  /** In a course, for a wrong answer: a calculation mistake or a method (notion) mistake. */
+  errorKind?: 'calcul' | 'methode' | null
+  /** The notion the mistake points to, when the tutor named one. */
+  difficultyNotion?: string | null
 }
 
 export interface Exercise {

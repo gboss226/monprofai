@@ -19,7 +19,17 @@ public sealed class HintLockedException : Exception
 
 public sealed record HintDto(int Level, string Title, string Content);
 
-public sealed record AttemptDto(Guid Id, string Answer, bool IsCorrect, string Feedback, DateTime CreatedAt);
+/// <param name="ErrorKind">For a wrong answer in a course: "calcul" or "methode" (null otherwise).</param>
+/// <param name="DifficultyNotion">The notion the mistake points to, when the tutor named one.</param>
+public sealed record AttemptDto(
+    Guid Id, string Answer, bool IsCorrect, string Feedback, DateTime CreatedAt,
+    string? ErrorKind = null, string? DifficultyNotion = null)
+{
+    public static AttemptDto From(ExerciseAttempt a) => new(
+        a.Id, a.Answer, a.IsCorrect, a.Feedback, a.CreatedAt,
+        a.ErrorKind switch { AttemptErrorKind.Calculation => "calcul", AttemptErrorKind.Method => "methode", _ => null },
+        a.DifficultyNotion?.Title);
+}
 
 /// <summary>Shared by the two commands: loading the exercise and calling the model.</summary>
 public abstract class ExerciseAiHandlerBase
@@ -156,7 +166,7 @@ public class SubmitAnswerCommandHandler : ExerciseAiHandlerBase, IRequestHandler
                 hintsUsed: exercise.Hints.Count, attempts: exercise.Attempts.Count + 1, cancellationToken);
         }
 
-        return new AttemptDto(attempt.Id, attempt.Answer, attempt.IsCorrect, attempt.Feedback, attempt.CreatedAt);
+        return AttemptDto.From(attempt);
     }
 
     /// <summary>Reads the verdict on the first line (JUSTE or FAUX) and the message for the student below it.</summary>

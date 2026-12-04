@@ -14,13 +14,15 @@ interface Props {
   onShow: (capture: string) => void
   /** False while the tutor is answering: nothing is sent automatically then. */
   canSend: boolean
+  /** Called when the student writes on the sheet (to know he is still working). */
+  onActivity?: () => void
 }
 
 /**
  * The student's sheet: he writes or draws with a finger, a stylus or the mouse. A capture goes to the tutor when he
  * pauses (if he lets the tutor watch) or when he asks; the tutor's circles appear on top. Captures are not kept.
  */
-export function StudentSheet({ annotations, onShow, canSend }: Props) {
+export function StudentSheet({ annotations, onShow, canSend, onActivity }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const drawing = useRef(false)
   const last = useRef<{ x: number; y: number } | null>(null)
@@ -66,6 +68,7 @@ export function StudentSheet({ annotations, onShow, canSend }: Props) {
     e.currentTarget.setPointerCapture(e.pointerId)
     drawing.current = true
     last.current = point(e)
+    onActivity?.()
     if (pauseTimer.current) window.clearTimeout(pauseTimer.current)
   }
 

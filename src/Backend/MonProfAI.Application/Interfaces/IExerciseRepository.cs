@@ -22,6 +22,10 @@ public interface IExerciseRepository
     Task<IReadOnlyList<Exercise>> ListForConversationAsync(
         Guid conversationId, Guid userId, CancellationToken cancellationToken = default);
 
+    /// <summary>The student's latest mistakes that the tutor tied to a notion, newest first, with that notion.</summary>
+    Task<IReadOnlyList<ExerciseAttempt>> ListRecentDifficultiesAsync(
+        Guid userId, int count, CancellationToken cancellationToken = default);
+
     /// <summary>The student's mastery score of a notion, or null if he never worked on it.</summary>
     Task<double?> GetMasteryScoreAsync(Guid userId, Guid notionId, CancellationToken cancellationToken = default);
 

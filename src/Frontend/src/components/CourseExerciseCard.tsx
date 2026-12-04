@@ -37,7 +37,13 @@ export function CourseExerciseCard({ exercise, number, current }: { exercise: Co
         <ul className="mt-3 space-y-1 text-sm" aria-label="Tes réponses">
           {exercise.attempts.map((a, i) => (
             <li key={a.id ?? i} className={a.isCorrect ? 'text-green-800' : 'text-red-800'}>
-              {a.isCorrect ? '✅' : '❌'} « {a.answer} »{a.feedback ? <span className="text-gray-600"> · {a.feedback}</span> : null}
+              {a.isCorrect ? '✅' : '❌'} « {a.answer} »
+              {a.errorKind && (
+                <span className={`ml-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium align-middle ${a.errorKind === 'calcul' ? 'bg-amber-100 text-amber-900' : 'bg-purple-100 text-purple-900'}`}>
+                  {a.errorKind === 'calcul' ? 'Erreur de calcul' : `Erreur de méthode${a.difficultyNotion ? ` · ${a.difficultyNotion}` : ''}`}
+                </span>
+              )}
+              {a.feedback ? <span className="text-gray-600"> · {a.feedback}</span> : null}
             </li>
           ))}
         </ul>

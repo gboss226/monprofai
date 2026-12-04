@@ -242,6 +242,11 @@ public class MonProfAIDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
             entity.Property(e => e.Answer).IsRequired().HasMaxLength(HintLevels.MaxAnswerLength);
             entity.Property(e => e.Feedback).IsRequired();
+            entity.HasOne(e => e.DifficultyNotion)
+                .WithMany()
+                .HasForeignKey(e => e.DifficultyNotionId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(e => e.DifficultyNotionId);
             entity.HasIndex(e => new { e.ExerciseId, e.CreatedAt });
         });
 

@@ -48,8 +48,7 @@ public class GetCourseQueryHandler : IRequestHandler<GetCourseQuery, CourseDto?>
                     e.Statement,
                     e.Status.ToString(),
                     e.Hints.OrderBy(h => h.Level).Select(UnlockHintCommandHandler.ToDto).ToList(),
-                    e.Attempts.OrderBy(a => a.CreatedAt)
-                        .Select(a => new AttemptDto(a.Id, a.Answer, a.IsCorrect, a.Feedback, a.CreatedAt)).ToList(),
+                    e.Attempts.OrderBy(a => a.CreatedAt).Select(AttemptDto.From).ToList(),
                     ExerciseResultDto.From(e.Result)))
                 .ToList());
     }

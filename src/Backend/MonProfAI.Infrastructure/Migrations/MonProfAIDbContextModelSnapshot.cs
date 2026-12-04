@@ -198,6 +198,12 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("DifficultyNotionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ErrorKind")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("ExerciseId")
                         .HasColumnType("uuid");
 
@@ -209,6 +215,8 @@ namespace MonProfAI.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DifficultyNotionId");
 
                     b.HasIndex("ExerciseId", "CreatedAt");
 
@@ -617,11 +625,18 @@ namespace MonProfAI.Infrastructure.Migrations
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.ExerciseAttempt", b =>
                 {
+                    b.HasOne("MonProfAI.Domain.Entities.Notion", "DifficultyNotion")
+                        .WithMany()
+                        .HasForeignKey("DifficultyNotionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("MonProfAI.Domain.Entities.Exercise", "Exercise")
                         .WithMany("Attempts")
                         .HasForeignKey("ExerciseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("DifficultyNotion");
 
                     b.Navigation("Exercise");
                 });

@@ -8,6 +8,7 @@ import { CourseEvent, streamTutorAnswer, TutorError } from '../api/tutor'
 import { BoardPanel } from '../components/BoardPanel'
 import { CopyCapture } from '../components/CopyCapture'
 import { CourseExerciseCard } from '../components/CourseExerciseCard'
+import { CourseTimer, pauseTimer, resumeTimer, TimerState } from '../components/CourseTimer'
 import { MathMarkdown } from '../components/MathMarkdown'
 import { StudentSheet } from '../components/StudentSheet'
 import { TutorAvatar, TutorMood } from '../components/TutorAvatar'
@@ -22,6 +23,28 @@ const MAX_MESSAGE_LENGTH = 2000
 const START_ON_NOTION = 'Bonjour, je suis prêt à commencer le cours.'
 const START_FREE = 'Bonjour !'
 const END_MESSAGE = 'Je voudrais terminer le cours. Tu peux faire le bilan ?'
+/** Messages sent by the page (not typed by the student) start with one of these: hidden in the transcript. */
+const AUTO_PREFIXES = ['[Chrono]', '[Page]']
+const isAutoMessage = (text: string) => AUTO_PREFIXES.some((p) => text.startsWith(p))
+/** Without any activity for this long on an open exercise, the tutor is asked to offer a hint. */
+const IDLE_MS = 3 * 60_000
+const MAX_NUDGES_PER_EXERCISE = 2
+const CHRONO_CHOICES = [
+  { label: 'Sans chrono', message: 'Sans chrono.' },
+  { label: '⏱ Chrono indicatif', message: 'Chrono indicatif, s’il te plaît.' },
+  { label: '🔥 Mode défi', message: 'Mode défi !' },
+]
+const HINT_REQUEST = 'Je peux avoir un indice ?'
+
+const timerKey = (conversationId: string) => `course-timer-${conversationId}`
+function loadTimer(conversationId: string): TimerState | null {
+  try {
+    const saved = localStorage.getItem(timerKey(conversationId))
+    return saved ? (JSON.parse(saved) as TimerState) : null
+  } catch {
+    return null
+  }
+}
 
 let nextId = 1
 
@@ -38,7 +61,18 @@ function applyCourseEvent(exercises: CourseExercise[], event: CourseEvent): Cour
         if (event.type === 'indice') {
           next.hints = [...e.hints, { level: event.niveau, title: event.titre, content: event.contenu }]
         } else {
-          next.attempts = [...e.attempts, { id: `live-${nextId++}`, answer: event.reponse, isCorrect: event.juste, feedback: '', createdAt: new Date().toISOString() }]
+          next.attempts = [
+            ...e.attempts,
+            {
+              id: `live-${nextId++}`,
+              answer: event.reponse,
+              isCorrect: event.juste,
+              feedback: '',
+              createdAt: new Date().toISOString(),
+              errorKind: event.erreur ?? null,
+              difficultyNotion: event.notion_en_difficulte ?? null,
+            },
+          ]
         }
         if (event.resultat) {
           next.result = {
@@ -77,6 +111,10 @@ export function CoursePage() {
   const board = useMemo(() => replayBoard(boardActions), [boardActions])
   const [exercises, setExercises] = useState<CourseExercise[]>([])
   const [showSummary, setShowSummary] = useState(false)
+  const [timer, setTimer] = useState<TimerState | null>(null)
+  const timerLoaded = useRef(false)
+  /** Exercises for which the student already chose (or skipped) a timer. */
+  const [chronoChosen, setChronoChosen] = useState<Set<string>>(() => new Set())
 
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
@@ -131,12 +169,19 @@ export function CoursePage() {
         setMessages(
           conversation.messages
             // The opening message was sent by the page, not typed by the student: keep it hidden.
-            .filter((m, i) => m.content.trim() && !(i === 0 && m.role === 'user' && [START_FREE, START_ON_NOTION].includes(m.content)))
+            // So are the messages of the timer and of the idle check.
+            .filter(
+              (m, i) =>
+                m.content.trim() &&
+                !(m.role === 'user' && (isAutoMessage(m.content) || (i === 0 && [START_FREE, START_ON_NOTION].includes(m.content))))
+            )
             .map((m) => ({ id: nextId++, role: m.role, content: m.content, status: 'done' }))
         )
         setBoardActions(conversation.messages.flatMap((m) => (m.board ?? []).filter(isBoardAction)))
         setExercises(course.exercises)
         setNotionTitle(course.notionTitle)
+        setTimer(loadTimer(id))
+        timerLoaded.current = true
       })
       .catch((error) =>
         setLoadError(
@@ -169,12 +214,31 @@ export function CoursePage() {
   const adoptConversation = (id: string) => {
     if (conversationIdRef.current === id) return
     conversationIdRef.current = id
+    timerLoaded.current = true // a new course: no saved timer
     navigate(`/cours/c/${id}`, { replace: true })
+  }
+
+  // The timer survives a reload of the page (saved once the saved one was read, so it is not erased first).
+  useEffect(() => {
+    const id = conversationIdRef.current
+    if (!id || !timerLoaded.current) return
+    try {
+      if (timer) localStorage.setItem(timerKey(id), JSON.stringify(timer))
+      else localStorage.removeItem(timerKey(id))
+    } catch {
+      // kept for this visit only
+    }
+  }, [timer])
+
+  const lastActivity = useRef(Date.now())
+  const markActivity = () => {
+    lastActivity.current = Date.now()
   }
 
   const send = async (text: string, options: { images?: { data: string }[]; hidden?: boolean } = {}) => {
     const message = text.trim()
     if (!message || streaming) return
+    markActivity()
     playback.interrupt() // a new question cuts the tutor off
     playback.markSent()
 
@@ -204,6 +268,19 @@ export function CoursePage() {
           onBoard: (action) => playback.pushBoard(action),
           onCourse: (event) => {
             if (event.type === 'notion') setNotionTitle(event.titre)
+            else if (event.type === 'chrono')
+              setTimer(
+                event.action === 'demarrer'
+                  ? {
+                      mode: event.mode,
+                      label: event.libelle,
+                      parts: event.parties.map((p) => ({ label: p.libelle, minutes: p.minutes })),
+                      startedAt: Date.now(),
+                      pausedAt: null,
+                      ended: false,
+                    }
+                  : null
+              )
             else setExercises((all) => applyCourseEvent(all, event))
           },
         },
@@ -226,6 +303,38 @@ export function CoursePage() {
     }
   }
 
+  // A message from the page waits for the tutor to finish his answer.
+  const pendingAuto = useRef<string | null>(null)
+  const sendAuto = (text: string) => {
+    if (streaming) pendingAuto.current = text
+    else send(text, { hidden: true })
+  }
+  useEffect(() => {
+    if (streaming || !pendingAuto.current) return
+    const text = pendingAuto.current
+    pendingAuto.current = null
+    send(text, { hidden: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streaming])
+
+  const onTimerEnd = useCallback(() => {
+    setTimer((t) => (t ? { ...t, ended: true } : t))
+    // An indicative timer is only a landmark: the student sees it, the tutor is not interrupted.
+    if (timer && timer.mode !== 'indicatif')
+      sendAuto(
+        timer.mode === 'examen'
+          ? '[Chrono] Le temps de l’examen est écoulé. Arrête l’examen et passe à la correction.'
+          : '[Chrono] Le temps du défi est écoulé. Demande-moi où j’en suis.'
+      )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timer?.mode, streaming])
+
+  const disableTimer = () => {
+    if (timer && timer.mode !== 'indicatif' && !timer.ended)
+      sendAuto('[Chrono] J’ai désactivé le chrono : on continue sans limite de temps. Ne le relance pas.')
+    setTimer(null)
+  }
+
   /** Press to talk: the student's words appear as he speaks and are sent when he stops. */
   const toggleListening = () => {
     if (listening) {
@@ -233,6 +342,7 @@ export function CoursePage() {
       return
     }
     setVoiceError(null)
+    markActivity()
     // Talking interrupts the tutor, like in a real lesson.
     abortRef.current?.abort()
     playback.interrupt()
@@ -291,6 +401,33 @@ export function CoursePage() {
 
   const succeeded = exercises.filter((e) => e.result?.succeeded).length
   const currentId = exercises[exercises.length - 1]?.id
+  const openExercise = exercises.length > 0 && !exercises[exercises.length - 1].result ? exercises[exercises.length - 1] : null
+  const inExam = timer?.mode === 'examen' && !timer.ended
+  const showChronoChoices = Boolean(openExercise && openExercise.attempts.length === 0 && !timer && !chronoChosen.has(openExercise.id))
+  const showHintChip = Boolean(openExercise && !inExam)
+
+  const chooseChrono = (message: string) => {
+    if (openExercise) setChronoChosen((all) => new Set(all).add(openExercise.id))
+    send(message)
+  }
+
+  // Stuck on an exercise: after a while without writing, speaking or drawing, the tutor offers a hint (once or twice).
+  const nudges = useRef<Record<string, number>>({})
+  const idleCheck = useRef<() => void>(() => {})
+  idleCheck.current = () => {
+    if (streaming || playback.speaking || listening || input.trim()) return markActivity()
+    if (!openExercise || inExam || timer?.pausedAt) return markActivity()
+    if (Date.now() - lastActivity.current < IDLE_MS) return
+    const count = nudges.current[openExercise.id] ?? 0
+    if (count >= MAX_NUDGES_PER_EXERCISE) return
+    nudges.current[openExercise.id] = count + 1
+    markActivity()
+    sendAuto('[Page] L’élève n’avance plus sur l’exercice depuis quelques minutes. Propose-lui un indice en une phrase, sans le donner tant qu’il n’a pas dit oui.')
+  }
+  useEffect(() => {
+    const id = window.setInterval(() => idleCheck.current(), 15_000)
+    return () => window.clearInterval(id)
+  }, [])
   const answering = messages[messages.length - 1]
   const mood: TutorMood = listening
     ? 'listening'
@@ -370,6 +507,16 @@ export function CoursePage() {
                 {mood !== 'idle' && !voiceError && <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle ${mood === 'listening' ? 'bg-red-500 animate-pulse' : mood === 'speaking' ? 'bg-green-500' : 'bg-amber-400 animate-pulse'}`} aria-hidden />}
                 {status}
               </p>
+              {timer && (
+                <CourseTimer
+                  timer={timer}
+                  onPause={() => setTimer((t) => (t ? pauseTimer(t) : t))}
+                  onResume={() => setTimer((t) => (t ? resumeTimer(t) : t))}
+                  onDisable={disableTimer}
+                  onEnd={onTimerEnd}
+                  className="mt-2 lg:mt-3"
+                />
+              )}
               {playback.saying && (
                 <div className="hidden lg:block mt-3 rounded-xl bg-slate-900/90 text-white text-sm px-4 py-2 text-left max-h-24 overflow-hidden" aria-hidden>
                   <MathMarkdown content={playback.saying} />
@@ -421,6 +568,30 @@ export function CoursePage() {
           </div>
 
       <form onSubmit={onSubmit} className="order-4 bg-white border-t border-slate-200 shrink-0" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        {!streaming && (showChronoChoices || showHintChip) && (
+          <div className="max-w-3xl mx-auto px-3 sm:px-4 pt-2.5 flex flex-wrap gap-2" aria-label="Réponses rapides">
+            {showChronoChoices &&
+              CHRONO_CHOICES.map((c) => (
+                <button
+                  key={c.label}
+                  type="button"
+                  onClick={() => chooseChrono(c.message)}
+                  className="h-8 px-3 rounded-full border border-blue-200 bg-blue-50 text-sm text-blue-800 hover:bg-blue-100"
+                >
+                  {c.label}
+                </button>
+              ))}
+            {showHintChip && (
+              <button
+                type="button"
+                onClick={() => send(HINT_REQUEST)}
+                className="h-8 px-3 rounded-full border border-amber-200 bg-amber-50 text-sm text-amber-900 hover:bg-amber-100"
+              >
+                💡 Demander un indice
+              </button>
+            )}
+          </div>
+        )}
         <div className="max-w-3xl mx-auto px-3 sm:px-4 py-3 flex items-end gap-2">
           {speech.recognizer.supported && (
             <button
@@ -443,7 +614,10 @@ export function CoursePage() {
             id="course-input"
             ref={inputRef}
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              setInput(e.target.value)
+              markActivity()
+            }}
             onKeyDown={onKeyDown}
             rows={1}
             maxLength={MAX_MESSAGE_LENGTH}
@@ -470,6 +644,7 @@ export function CoursePage() {
           <StudentSheet
             annotations={board.annotations}
             canSend={!streaming && Boolean(conversationIdRef.current)}
+            onActivity={markActivity}
             onShow={(capture) => send('Regarde ce que j’ai écrit sur ma feuille.', { images: [{ data: capture }] })}
           />
         </BoardPanel>

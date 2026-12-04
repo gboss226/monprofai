@@ -224,6 +224,69 @@ public class CourseEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task TheAnalysis_IsSaved_AndMethodErrorsShowInTheProgress()
+    {
+        var client = await Student();
+        var (conversationId, _) = await StartCourse(client, _notionId,
+            ("proposer_exercice", """{"enonce":"Écris $z = 1 + i$ sous forme trigonométrique."}"""));
+
+        await Say(client, conversationId, "r = 1 + 1 = 2, puis...",
+            ("enregistrer_reponse", """{"exercice_id":"{EX}","reponse":"r = 2","analyse":"erreur_methode","commentaire":"Le module n'est pas la somme."}"""),
+            ("enregistrer_reponse", """{"exercice_id":"{EX}","reponse":"r = √1 + 1","analyse":"erreur_calcul"}"""),
+            ("enregistrer_reponse", """{"exercice_id":"{EX}","reponse":"r = √2","analyse":"juste","finale":false}"""),
+            ("enregistrer_reponse", """{"exercice_id":"{EX}","reponse":"?","analyse":"peut-etre"}"""),
+            ("lire_progression", "{}"));
+
+        Assert.Contains("Étape juste", _ai.Calls[^3].Outcome.Content);
+        Assert.True(_ai.Calls[^2].Outcome.IsError);
+        Assert.Contains("Erreurs de méthode récentes", _ai.Calls[^1].Outcome.Content);
+        Assert.Contains("Forme trigonométrique d'un nombre complexe", _ai.Calls[^1].Outcome.Content);
+
+        var course = await client.GetFromJsonAsync<CourseBody>($"/api/conversations/{conversationId}/course");
+        var exercise = Assert.Single(course!.Exercises);
+        Assert.Equal("InProgress", exercise.Status);                // the right intermediate step finished nothing
+        Assert.Equal(2, exercise.Attempts.Count);
+        Assert.Equal("methode", exercise.Attempts[0].GetProperty("errorKind").GetString());
+        Assert.Equal("Forme trigonométrique d'un nombre complexe", exercise.Attempts[0].GetProperty("difficultyNotion").GetString());
+        Assert.Equal("calcul", exercise.Attempts[1].GetProperty("errorKind").GetString());
+        Assert.Equal(JsonValueKind.Null, exercise.Attempts[1].GetProperty("difficultyNotion").ValueKind);
+    }
+
+    [Fact]
+    public async Task TheTimer_IsSentToThePage_AndChecked()
+    {
+        var client = await Student();
+        var (_, body) = await StartCourse(client, _notionId,
+            ("chrono", """{"action":"demarrer","mode":"examen","libelle":"Examen","parties":[{"libelle":"Exercice 1","minutes":10},{"libelle":"Exercice 2","minutes":15}]}"""),
+            ("chrono", """{"action":"demarrer","mode":"defi","minutes":300}"""),
+            ("chrono", """{"action":"demarrer","mode":"defi","minutes":0.2}"""),
+            ("chrono", """{"action":"demarrer","mode":"sprint","minutes":5}"""),
+            ("chrono", """{"action":"arreter"}"""));
+
+        Assert.False(_ai.Calls[0].Outcome.IsError);
+        Assert.Contains("25 min en 2 partie(s)", _ai.Calls[0].Outcome.Content);
+        Assert.Contains("\"type\":\"chrono\",\"action\":\"demarrer\",\"mode\":\"examen\"", body);
+        Assert.Contains("\"parties\":[{\"libelle\":\"Exercice 1\",\"minutes\":10}", body);
+        Assert.True(_ai.Calls[1].Outcome.IsError);                  // more than 240 minutes
+        Assert.True(_ai.Calls[2].Outcome.IsError);                  // less than a minute
+        Assert.True(_ai.Calls[3].Outcome.IsError);                  // unknown mode
+        Assert.Contains("\"type\":\"chrono\",\"action\":\"arreter\"", body);
+    }
+
+    [Fact]
+    public async Task AnExamExercise_CanBeOnAnotherNotion_ButNotAnUnknownOne()
+    {
+        var client = await Student();
+        await StartCourse(client, null,
+            ("proposer_exercice", $$"""{"enonce":"Un exercice d'examen.","notion_id":"{{_notionId}}"}"""),
+            ("proposer_exercice", $$"""{"enonce":"Un autre.","notion_id":"{{Guid.NewGuid()}}"}"""));
+
+        Assert.False(_ai.Calls[0].Outcome.IsError);
+        Assert.True(_ai.Calls[1].Outcome.IsError);
+        Assert.Contains("cette notion n'existe pas", _ai.Calls[1].Outcome.Content);
+    }
+
+    [Fact]
     public async Task AnUnknownMode_Returns400()
     {
         var client = await Student();

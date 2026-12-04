@@ -41,7 +41,24 @@ export type CourseEvent =
   | { type: 'notion'; notion_id: string; titre: string; chapitre: string }
   | { type: 'exercice'; exercice_id: string; enonce: string }
   | { type: 'indice'; exercice_id: string; niveau: number; titre: string; contenu: string; resultat?: CourseResult }
-  | { type: 'reponse'; exercice_id: string; reponse: string; juste: boolean; resultat?: CourseResult }
+  | {
+      type: 'reponse'
+      exercice_id: string
+      reponse: string
+      juste: boolean
+      erreur?: 'calcul' | 'methode' | null
+      notion_en_difficulte?: string | null
+      resultat?: CourseResult
+    }
+  | { type: 'chrono'; action: 'arreter' }
+  | {
+      type: 'chrono'
+      action: 'demarrer'
+      mode: 'indicatif' | 'defi' | 'examen'
+      libelle: string
+      minutes: number
+      parties: { libelle: string; minutes: number }[]
+    }
 
 export interface CourseResult {
   reussi: boolean

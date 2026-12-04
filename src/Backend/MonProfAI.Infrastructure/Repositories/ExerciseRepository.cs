@@ -67,10 +67,23 @@ public class ExerciseRepository : IExerciseRepository
             .Include(e => e.Notion)
             .Include(e => e.Hints)
             .Include(e => e.Attempts)
+            .ThenInclude(a => a.DifficultyNotion)
             .Include(e => e.Result)
             .AsSplitQuery()
             .Where(e => e.ConversationId == conversationId && e.UserId == userId)
             .OrderBy(e => e.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ExerciseAttempt>> ListRecentDifficultiesAsync(
+        Guid userId, int count, CancellationToken cancellationToken = default)
+    {
+        return await _context.ExerciseAttempts
+            .AsNoTracking()
+            .Include(a => a.DifficultyNotion)
+            .Where(a => a.Exercise.UserId == userId && a.DifficultyNotionId != null)
+            .OrderByDescending(a => a.CreatedAt)
+            .Take(count)
             .ToListAsync(cancellationToken);
     }
 

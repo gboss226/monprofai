@@ -65,15 +65,21 @@ public sealed class CourseTutorSession : ITutorSession
             "Fixe la notion du cours (par son identifiant, tiré de lire_progression ou de chercher_notion). Obligatoire avant proposer_exercice.",
             """{"type":"object","properties":{"notion_id":{"type":"string"}},"required":["notion_id"]}"""),
         Tool("proposer_exercice",
-            "Donne un exercice court sur la notion du cours. Il s'affiche à l'élève et est enregistré ; garde son identifiant pour donner_indice et enregistrer_reponse.",
-            """{"type":"object","properties":{"enonce":{"type":"string","description":"Énoncé complet et précis, formules en LaTeX entre $...$."}},"required":["enonce"]}"""),
+            "Donne un exercice sur la notion du cours (ou sur une autre notion avec notion_id, pour un examen qui couvre plusieurs notions). Il s'affiche à l'élève et est enregistré ; garde son identifiant pour donner_indice et enregistrer_reponse.",
+            """{"type":"object","properties":{"enonce":{"type":"string","description":"Énoncé complet et précis, formules en LaTeX entre $...$."},"notion_id":{"type":"string","description":"Facultatif : la notion de l'exercice si ce n'est pas celle du cours (identifiant tiré de lire_progression ou chercher_notion)."}},"required":["enonce"]}"""),
         Tool("donner_indice",
             "Donne un indice sur un exercice du cours : niveau 1 = rappel de la notion, 2 = méthode, 3 = première étape, 4 = solution complète. Les niveaux se débloquent dans l'ordre ; la solution n'est permise qu'après les trois premiers ou trois réponses fausses.",
             """{"type":"object","properties":{"exercice_id":{"type":"string"},"niveau":{"type":"integer","minimum":1,"maximum":4},"contenu":{"type":"string","description":"Le texte de l'indice, formules en LaTeX entre $...$."}},"required":["exercice_id","niveau","contenu"]}"""),
         Tool("enregistrer_reponse",
-            "Enregistre une réponse de l'élève à un exercice du cours et ton verdict. À appeler pour chaque réponse, avant de lui répondre : sa progression en dépend.",
-            """{"type":"object","properties":{"exercice_id":{"type":"string"},"reponse":{"type":"string","description":"Sa réponse, telle qu'il l'a donnée."},"juste":{"type":"boolean"},"commentaire":{"type":"string","description":"Une phrase : ce qui est juste ou où est l'erreur."}},"required":["exercice_id","reponse","juste"]}"""),
+            "Enregistre une réponse de l'élève à un exercice du cours et ton analyse, avant de lui répondre : sa progression en dépend. Enregistre chaque erreur (même à une étape intermédiaire) et la réponse finale juste ; une étape intermédiaire juste n'est pas enregistrée (finale=false).",
+            """{"type":"object","properties":{"exercice_id":{"type":"string"},"reponse":{"type":"string","description":"Sa réponse ou son étape, telle qu'il l'a donnée."},"analyse":{"type":"string","enum":["juste","erreur_calcul","erreur_methode"],"description":"juste ; erreur_calcul = la méthode est bonne mais un calcul est faux ; erreur_methode = mauvaise méthode ou notion mal comprise."},"finale":{"type":"boolean","description":"true si c'est la réponse à tout l'exercice (défaut), false pour une étape intermédiaire."},"notion_en_difficulte":{"type":"string","description":"Pour erreur_methode : l'identifiant de la notion qui pose problème (défaut : celle de l'exercice)."},"commentaire":{"type":"string","description":"Une phrase : où est l'erreur, ou ce qui est juste."}},"required":["exercice_id","reponse","analyse"]}"""),
+        Tool("chrono",
+            "Affiche un chrono à l'élève, ou l'arrête. Pour un exercice : mode indicatif (repère, sans pénalité) ou defi (temps limité). Pour un examen : mode examen avec une partie par exercice ou groupe d'exercices et son temps. L'élève peut le mettre en pause ou le désactiver ; tu es prévenu quand le temps est écoulé.",
+            """{"type":"object","properties":{"action":{"type":"string","enum":["demarrer","arreter"]},"mode":{"type":"string","enum":["indicatif","defi","examen"]},"libelle":{"type":"string","description":"Ce que l'on chronomètre (« Exercice 1 », « Examen : nombres complexes »)."},"minutes":{"type":"number","description":"Durée totale, si le chrono n'a pas de parties."},"parties":{"type":"array","description":"Pour un examen : les parties dans l'ordre, chacune avec son temps.","items":{"type":"object","properties":{"libelle":{"type":"string"},"minutes":{"type":"number"}},"required":["libelle","minutes"]}}},"required":["action"]}"""),
     };
+
+    public const int MaxTimerMinutes = 240;
+    public const int MaxTimerParts = 10;
 
     public async Task<AiToolOutcome> ExecuteAsync(string name, JsonElement input, CancellationToken cancellationToken)
     {
@@ -90,6 +96,7 @@ public sealed class CourseTutorSession : ITutorSession
                 "proposer_exercice" => await GiveExerciseAsync(input, cancellationToken),
                 "donner_indice" => await GiveHintAsync(input, cancellationToken),
                 "enregistrer_reponse" => await RecordAnswerAsync(input, cancellationToken),
+                "chrono" => Timer(input),
                 _ => Refuse($"L'outil {name} n'existe pas."),
             };
         }
@@ -124,6 +131,20 @@ public sealed class CourseTutorSession : ITutorSession
         sb.Append(suggestions.Count == 0 ? "Aucune suggestion : toutes les notions de sa classe sont maîtrisées.\n" : "Notions suggérées, dans l'ordre :\n");
         foreach (var s in suggestions)
             sb.Append($"- {s.Notion.Id} : « {s.Notion.Title} » ({s.Notion.Chapter.Title}, {TutorPromptBuilder.LevelLabel(s.Notion.Chapter.SchoolLevel)}), maîtrise {Percent(masteries, s.Notion.Id)}. {s.Reason}\n");
+
+        var difficulties = await _exercises.ListRecentDifficultiesAsync(_conversation.UserId, 20, ct);
+        var byNotion = difficulties.Where(a => a.DifficultyNotion is not null)
+            .GroupBy(a => a.DifficultyNotionId!.Value)
+            .Select(g => (Notion: g.First().DifficultyNotion!, Count: g.Count(), Last: g.Max(a => a.CreatedAt)))
+            .OrderByDescending(x => x.Last)
+            .Take(5)
+            .ToList();
+        if (byNotion.Count > 0)
+        {
+            sb.Append("Erreurs de méthode récentes (notions en difficulté) :\n");
+            foreach (var d in byNotion)
+                sb.Append($"- {d.Notion.Id} : « {d.Notion.Title} », {d.Count} erreur(s), maîtrise {Percent(masteries, d.Notion.Id)}\n");
+        }
         return new AiToolOutcome(sb.ToString().TrimEnd());
     }
 
@@ -163,9 +184,19 @@ public sealed class CourseTutorSession : ITutorSession
 
     private async Task<AiToolOutcome> GiveExerciseAsync(JsonElement input, CancellationToken ct)
     {
-        if (_conversation.NotionId is not { } notionId)
-            throw new CourseToolException("choisis d'abord la notion du cours avec choisir_notion.");
         var statement = Text(input, "enonce", ExerciseLimits.MaxStatementLength);
+        Guid notionId;
+        if (OptionalText(input, "notion_id", 64) is not null)
+        {
+            var notion = await _notions.GetByIdAsync(Guid(input, "notion_id"), ct)
+                ?? throw new CourseToolException("cette notion n'existe pas ; prends un identifiant de lire_progression ou chercher_notion.");
+            notionId = notion.Id;
+        }
+        else
+        {
+            notionId = _conversation.NotionId
+                ?? throw new CourseToolException("choisis d'abord la notion du cours avec choisir_notion.");
+        }
 
         var exercise = await _exercises.CreateAsync(new Exercise
         {
@@ -218,14 +249,27 @@ public sealed class CourseTutorSession : ITutorSession
     {
         var exercise = await OwnExerciseAsync(input, ct);
         var answer = Text(input, "reponse", HintLevels.MaxAnswerLength);
-        if (!input.TryGetProperty("juste", out var j) || j.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-            throw new CourseToolException("« juste » doit valoir true ou false.");
-        var correct = j.GetBoolean();
+        var (correct, kind) = ReadAnalysis(input);
         var comment = OptionalText(input, "commentaire", 1000) ?? "";
+        var final = !input.TryGetProperty("finale", out var f) || f.ValueKind != JsonValueKind.False;
+
+        // A right intermediate step is not an answer to the exercise: nothing to save, the exercise goes on.
+        if (correct && !final)
+            return new AiToolOutcome("Étape juste : rien n'est enregistré, l'exercice continue. Enregistre sa réponse finale quand il l'aura.");
+
+        Notion? difficulty = null;
+        if (kind == AttemptErrorKind.Method)
+        {
+            difficulty = OptionalText(input, "notion_en_difficulte", 64) is null
+                ? exercise.Notion
+                : await _notions.GetByIdAsync(Guid(input, "notion_en_difficulte"), ct)
+                  ?? throw new CourseToolException("« notion_en_difficulte » : cette notion n'existe pas.");
+        }
 
         var attempt = new ExerciseAttempt
         {
             ExerciseId = exercise.Id, Answer = answer, IsCorrect = correct, Feedback = comment, CreatedAt = DateTime.UtcNow,
+            ErrorKind = kind, DifficultyNotionId = difficulty?.Id,
         };
         var status = correct || exercise.Status == ExerciseStatus.Solved ? ExerciseStatus.Solved : ExerciseStatus.InProgress;
         await _exercises.AddAttemptAsync(attempt, status, ct);
@@ -235,12 +279,100 @@ public sealed class CourseTutorSession : ITutorSession
                 hintsUsed: exercise.Hints.Count, attempts: exercise.Attempts.Count + 1, ct)
             : null;
 
-        var payload = Event("reponse", ("exercice_id", exercise.Id.ToString()), ("reponse", answer), ("juste", correct));
+        var payload = Event("reponse", ("exercice_id", exercise.Id.ToString()), ("reponse", answer), ("juste", correct),
+            ("erreur", ErrorKindName(kind)), ("notion_en_difficulte", difficulty?.Title));
         AddResult(payload, result);
         var told = result is null
-            ? correct ? "Réponse enregistrée (l'exercice était déjà terminé)." : "Réponse fausse enregistrée."
+            ? correct ? "Réponse enregistrée (l'exercice était déjà terminé)."
+            : kind == AttemptErrorKind.Calculation ? "Erreur de calcul enregistrée. Montre-lui où chercher, sans corriger."
+            : $"Erreur de méthode enregistrée{(difficulty is null ? "" : $" (notion en difficulté : « {difficulty.Title} »)")}."
             : $"Réponse juste enregistrée : exercice réussi. Maîtrise de la notion : {result.MasteryBefore:P0} → {result.MasteryAfter:P0}.";
         return new AiToolOutcome(told, Payload: payload);
+    }
+
+    /// <summary>The verdict: <c>analyse</c>, or the older <c>juste</c> boolean when it is missing.</summary>
+    private static (bool Correct, AttemptErrorKind Kind) ReadAnalysis(JsonElement input)
+    {
+        switch (OptionalText(input, "analyse", 32))
+        {
+            case "juste": return (true, AttemptErrorKind.None);
+            case "erreur_calcul": return (false, AttemptErrorKind.Calculation);
+            case "erreur_methode": return (false, AttemptErrorKind.Method);
+            case null:
+                if (input.TryGetProperty("juste", out var j) && j.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    return (j.GetBoolean(), AttemptErrorKind.None);
+                throw new CourseToolException("« analyse » manque : juste, erreur_calcul ou erreur_methode.");
+            default:
+                throw new CourseToolException("« analyse » doit valoir juste, erreur_calcul ou erreur_methode.");
+        }
+    }
+
+    private static string? ErrorKindName(AttemptErrorKind kind) => kind switch
+    {
+        AttemptErrorKind.Calculation => "calcul",
+        AttemptErrorKind.Method => "methode",
+        _ => null,
+    };
+
+    /// <summary>Starts or stops the timer on the student's page. Only checked here: the page counts the time.</summary>
+    private static AiToolOutcome Timer(JsonElement input)
+    {
+        var action = OptionalText(input, "action", 16);
+        if (action == "arreter")
+            return new AiToolOutcome("Chrono arrêté.", Payload: Event("chrono", ("action", "arreter")));
+        if (action != "demarrer")
+            throw new CourseToolException("« action » doit valoir demarrer ou arreter.");
+
+        var mode = OptionalText(input, "mode", 16) ?? "indicatif";
+        if (mode is not ("indicatif" or "defi" or "examen"))
+            throw new CourseToolException("« mode » doit valoir indicatif, defi ou examen.");
+        var label = OptionalText(input, "libelle", 120) ?? (mode == "examen" ? "Examen" : "Exercice");
+
+        var parts = new JsonArray();
+        if (input.TryGetProperty("parties", out var p) && p.ValueKind == JsonValueKind.Array && p.GetArrayLength() > 0)
+        {
+            if (p.GetArrayLength() > MaxTimerParts)
+                throw new CourseToolException($"{MaxTimerParts} parties au plus.");
+            var index = 0;
+            foreach (var part in p.EnumerateArray())
+            {
+                index++;
+                parts.Add(new JsonObject
+                {
+                    ["libelle"] = OptionalText(part, "libelle", 120) ?? $"Partie {index}",
+                    ["minutes"] = Minutes(part, $"partie {index}"),
+                });
+            }
+        }
+        else
+        {
+            parts.Add(new JsonObject { ["libelle"] = label, ["minutes"] = Minutes(input, "minutes") });
+        }
+
+        var total = parts.Sum(x => x!["minutes"]!.GetValue<double>());
+        if (total > MaxTimerMinutes)
+            throw new CourseToolException($"le chrono ne peut pas dépasser {MaxTimerMinutes} minutes en tout.");
+
+        var payload = Event("chrono", ("action", "demarrer"), ("mode", mode), ("libelle", label), ("minutes", total));
+        payload.Data["parties"] = parts;
+        var note = mode switch
+        {
+            "defi" => "Mode défi : le temps est limité.",
+            "examen" => "Examen : pas de correction ni d'indice avant la fin.",
+            _ => "Chrono indicatif : c'est un repère, sans pénalité.",
+        };
+        return new AiToolOutcome(
+            $"Chrono affiché : {label}, {total.ToString("0.#", CultureInfo.InvariantCulture)} min en {parts.Count} partie(s). {note} L'élève peut le mettre en pause ou le désactiver ; un message te préviendra quand le temps sera écoulé.",
+            Payload: payload);
+    }
+
+    private static double Minutes(JsonElement input, string what)
+    {
+        if (!input.TryGetProperty("minutes", out var m) || !m.TryGetDouble(out var minutes))
+            throw new CourseToolException($"« minutes » manque ({what}).");
+        if (minutes < 1 || minutes > MaxTimerMinutes)
+            throw new CourseToolException($"chaque durée doit être entre 1 et {MaxTimerMinutes} minutes ({what}).");
+        return Math.Round(minutes, 1);
     }
 
     private async Task<Exercise> OwnExerciseAsync(JsonElement input, CancellationToken ct)
@@ -291,8 +423,11 @@ public sealed class CourseTutorSession : ITutorSession
                 ? exercise.Result is { Succeeded: true } ? "réussi, terminé" : "terminé"
                 : "en cours : l'élève n'a pas encore trouvé";
             var correct = exercise.Attempts.Count(a => a.IsCorrect);
+            var calculation = exercise.Attempts.Count(a => a.ErrorKind == AttemptErrorKind.Calculation);
+            var method = exercise.Attempts.Count(a => a.ErrorKind == AttemptErrorKind.Method);
+            var errors = calculation + method == 0 ? "" : $" ({calculation} erreur(s) de calcul, {method} de méthode)";
             text.Append(CultureInfo.InvariantCulture,
-                $"- Exercice {number} (exercice_id : {exercise.Id}) — {state} ; {exercise.Attempts.Count} réponse(s) enregistrée(s) dont {correct} juste(s) ; indices donnés : {(exercise.Hints.Count == 0 ? "aucun" : string.Join(", ", exercise.Hints.Select(h => h.Level).Order()))}.\n");
+                $"- Exercice {number} (exercice_id : {exercise.Id}) — {state} ; {exercise.Attempts.Count} réponse(s) enregistrée(s) dont {correct} juste(s){errors} ; indices donnés : {(exercise.Hints.Count == 0 ? "aucun" : string.Join(", ", exercise.Hints.Select(h => h.Level).Order()))}.\n");
             text.Append("  Énoncé : ").Append(exercise.Statement.ReplaceLineEndings(" ")).Append('\n');
         }
 
