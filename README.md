@@ -151,15 +151,22 @@ API Layer (REST Controllers)
 
 ## 🤖 Professeur IA
 
-Le backend appelle un modèle d'IA (aujourd'hui **Claude, d'Anthropic**) pour répondre aux questions des élèves.
+Le backend appelle un modèle d'IA pour répondre aux élèves. Deux fournisseurs sont branchés derrière la même interface (`IAiChatService`), au choix avec `AI_PROVIDER` :
+
+| `AI_PROVIDER` | Cerveau du prof | Voix du prof et transcription de l'élève | Clé |
+|---|---|---|---|
+| `openai` | GPT (`Ai:OpenAi:Model`, par défaut `gpt-5.5`), via l'API Responses | OpenAI (`gpt-4o-mini-tts`, voix `coral` ; `gpt-4o-transcribe`) | `OPENAI_API_KEY` |
+| `anthropic` (par défaut) | Claude (`Ai:Model`) | voix du navigateur | `AI_API_KEY` |
 
 ### Configurer la clé
 
 1. Copie `.env.example` en `.env` à la racine (le fichier `.env` est ignoré par git).
-2. Renseigne `AI_API_KEY=` avec ta clé Anthropic (console.anthropic.com).
-3. Relance l'API. Docker Compose transmet la variable au conteneur, et `dotnet run` la lit directement dans `.env`.
+2. Renseigne `AI_PROVIDER=` et la clé du fournisseur choisi : `OPENAI_API_KEY=` (platform.openai.com, avec des crédits sur le compte : l'abonnement ChatGPT ne suffit pas) ou `AI_API_KEY=` (console.anthropic.com).
+3. Relance l'API. Docker Compose transmet les variables au conteneur, et `dotnet run` les lit directement dans `.env`.
 
-La clé reste sur le serveur : elle n'est jamais renvoyée au navigateur. Ne la préfixe surtout pas par `VITE_`, sinon Vite l'intégrerait au code du frontend. Sans clé, l'API démarre quand même et la route répond `503` avec un message clair.
+Les clés restent sur le serveur : elles ne sont jamais renvoyées au navigateur. Ne les préfixe surtout pas par `VITE_`, sinon Vite les intégrerait au code du frontend. Sans clé, l'API démarre quand même et la route répond `503` avec un message clair.
+
+Les modèles, la voix et son ton se règlent dans `appsettings.json`, section `Ai:OpenAi` (`Model`, `ReasoningEffort`, `SpeechModel`, `Voice`, `VoiceInstructions`, `TranscriptionModel`).
 
 ### Le cours interactif
 
@@ -168,7 +175,7 @@ C'est la façon principale d'apprendre : une séance guidée par le prof, au tab
 - **Deux entrées** : **Commencer un cours** sur le tableau de bord (`/cours`), où le prof lit la progression de l'élève et choisit la notion ; ou une notion choisie dans la liste, dans « Ma progression » ou ailleurs (`/cours/n/:notionId`), où le cours démarre directement dessus. Un cours se reprend depuis la liste des conversations (`/cours/c/:id`).
 - **Le tableau partagé** : pendant qu'il explique, le prof écrit les formules et dessine (repères, plan complexe, cercle trigonométrique, points, segments, vecteurs, droites, cercles, angles, courbes de fonctions). Ce sont des **outils** que le modèle appelle ([`BoardTools`](src/Backend/MonProfAI.Application/UseCases/Board/BoardTools.cs)) : le serveur vérifie chaque appel avant de l'envoyer à la page (`event: board`), l'enregistre avec le message, et le tableau est redessiné à l'identique quand on reprend la conversation. Le tableau existe aussi dans le chat libre.
 - **Le déroulé** est décrit dans [`CoursePrompt.md`](src/Backend/MonProfAI.Application/UseCases/Course/CoursePrompt.md) (fichier à part, modifiable) : explication au tableau, question de vérification, exercice, correction, indices, exercice plus difficile, bilan. Le prof a pour cela des outils exécutés par le serveur : `lire_progression` (maîtrise et suggestions de [`CourseRecommender`](src/Backend/MonProfAI.Application/UseCases/Course/CourseRecommender.cs), règle isolée et testée), `choisir_notion`, `proposer_exercice` (exercice enregistré et rattaché au cours), `donner_indice` (mêmes règles que l'écran de résolution, appliquées par le serveur) et `enregistrer_reponse`. **Le modèle ne fixe jamais la maîtrise** : il enregistre les réponses, et le serveur applique `MasteryRule`.
-- **À l'oral** : le prof parle (phrase par phrase, formules dites en mots : « a sur b », « x au carré ») et chaque dessin apparaît quand la voix l'atteint. L'élève appuie sur le micro pour parler ; ses mots s'affichent pendant qu'il parle et partent quand il fait une pause ; parler interrompt le prof. Les sous-titres restent dans la conversation, aucun audio n'est enregistré. La voix passe par deux interfaces ([`speechServices.ts`](src/Frontend/src/voice/speechServices.ts)) : aujourd'hui la reconnaissance et la synthèse vocales du navigateur (sans clé, au mieux dans Chrome et Edge) ; un service vocal dédié se branche en écrivant une autre implémentation, avec sa clé côté serveur.
+- **À l'oral** : le prof parle (phrase par phrase, formules dites en mots : « a sur b », « x au carré ») et chaque dessin apparaît quand la voix l'atteint. L'élève appuie sur le micro pour parler ; ses mots s'affichent pendant qu'il parle et partent quand il fait une pause ; parler interrompt le prof. Les sous-titres restent dans la conversation, aucun audio n'est enregistré. La voix passe par deux interfaces ([`speechServices.ts`](src/Frontend/src/voice/speechServices.ts)). Avec `AI_PROVIDER=openai`, elle vient du serveur : chaque phrase est générée par OpenAI (`POST /api/voice/speech`, MP3, les phrases suivantes sont préparées pendant que le prof parle), et la réponse de l'élève est enregistrée jusqu'à ce qu'il se taise puis transcrite (`POST /api/voice/transcription`). Sinon, ou si le service échoue, ce sont la synthèse et la reconnaissance vocales du navigateur (au mieux dans Chrome et Edge). `GET /api/voice/status` dit laquelle est active.
 - **Le prof voit ce que fait l'élève** : l'élève écrit sur **sa feuille** (doigt, stylet, souris) ; quand il fait une pause (« Le prof regarde », activé par défaut) ou appuie sur « Montrer au prof », une capture part avec sa question. Il peut aussi **montrer sa copie** à la caméra ou envoyer une photo. Le prof lit l'image, désigne la ligne et l'erreur et l'**entoure** sur la feuille, sans corriger à la place de l'élève. Les images servent à une réponse et ne sont jamais enregistrées.
 - **Route** : `POST /api/tutor/ask` avec `"mode": "course"` pour commencer un cours (et `"images": [{ "data": "data:image/png;base64,..." }]`, deux au plus, pour une capture ou une photo). Le flux contient aussi `event: board` et `event: course` (notion choisie, exercice, indice, réponse, résultat). `GET /api/conversations/{id}/course` renvoie les exercices du cours avec indices, réponses et résultats.
 

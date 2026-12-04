@@ -50,9 +50,15 @@ public sealed class TutorSessionFactory : ITutorSessionFactory
         _conversations = conversations;
     }
 
-    public Task<ITutorSession> CreateAsync(
-        Conversation conversation, TutorPromptContext context, CancellationToken cancellationToken) =>
-        Task.FromResult<ITutorSession>(conversation.Mode == ConversationMode.Course
-            ? new Course.CourseTutorSession(conversation, context, _notions, _exercises, _conversations)
-            : new ChatTutorSession(context));
+    public async Task<ITutorSession> CreateAsync(
+        Conversation conversation, TutorPromptContext context, CancellationToken cancellationToken)
+    {
+        if (conversation.Mode != ConversationMode.Course)
+            return new ChatTutorSession(context);
+
+        // The history replayed to the model is text only: the exercises (and their identifiers) go in the prompt,
+        // so that it can still record an answer to an exercise it gave in an earlier message.
+        var exercises = await _exercises.ListForConversationAsync(conversation.Id, conversation.UserId, cancellationToken);
+        return new Course.CourseTutorSession(conversation, context, _notions, _exercises, _conversations, exercises);
+    }
 }

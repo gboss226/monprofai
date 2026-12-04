@@ -37,14 +37,16 @@ public sealed class CourseTutorSession : ITutorSession
         TutorPromptContext context,
         INotionRepository notions,
         IExerciseRepository exercises,
-        IConversationRepository conversations)
+        IConversationRepository conversations,
+        IReadOnlyList<Exercise>? courseExercises = null)
     {
         _conversation = conversation;
         _context = context;
         _notions = notions;
         _exercises = exercises;
         _conversations = conversations;
-        SystemPrompt = TutorPromptBuilder.Build(context) + "\n\n" + CourseTemplate.Value.Replace("{{COURS}}", DescribeCourse(context));
+        SystemPrompt = TutorPromptBuilder.Build(context) + "\n\n" + CourseTemplate.Value.Replace(
+            "{{COURS}}", DescribeCourse(context) + DescribeExercises(courseExercises ?? []));
     }
 
     public string SystemPrompt { get; }
@@ -242,6 +244,30 @@ public sealed class CourseTutorSession : ITutorSession
     private static string DescribeCourse(TutorPromptContext context) => context.Notion is { } notion
         ? $"La notion du cours est « {notion.Title} » : elle est fixée, inutile d'appeler choisir_notion sauf si l'élève demande à changer. Appelle lire_progression au début si tu veux le détail de ses prérequis."
         : "Aucune notion n'est encore choisie : commence par appeler lire_progression, puis choisir_notion avec la première notion suggérée (ou celle que demande l'élève), et annonce-la à l'élève.";
+
+    /// <summary>The exercises already given in this course, with what is needed to go on with them.</summary>
+    public static string DescribeExercises(IReadOnlyList<Exercise> exercises)
+    {
+        if (exercises.Count == 0)
+            return "";
+
+        var text = new StringBuilder("\n\n**Exercices déjà donnés dans ce cours** (du plus ancien au plus récent) :\n");
+        var number = 0;
+        foreach (var exercise in exercises)
+        {
+            number++;
+            var state = exercise.Status == ExerciseStatus.Solved
+                ? exercise.Result is { Succeeded: true } ? "réussi, terminé" : "terminé"
+                : "en cours : l'élève n'a pas encore trouvé";
+            var correct = exercise.Attempts.Count(a => a.IsCorrect);
+            text.Append(CultureInfo.InvariantCulture,
+                $"- Exercice {number} (exercice_id : {exercise.Id}) — {state} ; {exercise.Attempts.Count} réponse(s) enregistrée(s) dont {correct} juste(s) ; indices donnés : {(exercise.Hints.Count == 0 ? "aucun" : string.Join(", ", exercise.Hints.Select(h => h.Level).Order()))}.\n");
+            text.Append("  Énoncé : ").Append(exercise.Statement.ReplaceLineEndings(" ")).Append('\n');
+        }
+
+        text.Append("Quand l'élève répond à un exercice en cours, appelle enregistrer_reponse avec son exercice_id ci-dessus avant de lui répondre.");
+        return text.ToString();
+    }
 
     private static string Percent(IReadOnlyDictionary<Guid, double> masteries, Guid notionId) =>
         masteries.TryGetValue(notionId, out var s) ? $"{s.ToString("P0", CultureInfo.GetCultureInfo("fr-FR"))}" : "jamais travaillée";

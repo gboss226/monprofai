@@ -44,16 +44,26 @@ export function usePlayback(synthesizer: SpeechSynthesizer, applyBoard: (action:
     if (myGeneration === generation.current) setSpeaking(false)
   }, [synthesizer])
 
+  /** Queues a sentence and lets the voice service prepare it while earlier ones are spoken. */
+  const say = useCallback(
+    (text: string) => {
+      queue.current.push({ kind: 'say', text })
+      const spoken = toSpeech(text)
+      if (spoken) synthesizer.prefetch?.(spoken)
+    },
+    [synthesizer]
+  )
+
   const pushText = useCallback(
     (chunk: string) => {
       if (!voiceOn) return
       buffer.current += chunk
       const { sentences, rest } = takeSentences(buffer.current)
       buffer.current = rest
-      sentences.forEach((text) => queue.current.push({ kind: 'say', text }))
+      sentences.forEach(say)
       run()
     },
-    [voiceOn, run]
+    [voiceOn, run, say]
   )
 
   const pushBoard = useCallback(
@@ -64,21 +74,21 @@ export function usePlayback(synthesizer: SpeechSynthesizer, applyBoard: (action:
       }
       // Flush what was said so far, so the drawing comes right after it.
       if (buffer.current.trim()) {
-        queue.current.push({ kind: 'say', text: buffer.current })
+        say(buffer.current)
         buffer.current = ''
       }
       queue.current.push({ kind: 'board', action })
       run()
     },
-    [voiceOn, run]
+    [voiceOn, run, say]
   )
 
   /** The answer is complete: speak what is left. */
   const flush = useCallback(() => {
-    if (buffer.current.trim()) queue.current.push({ kind: 'say', text: buffer.current })
+    if (buffer.current.trim()) say(buffer.current)
     buffer.current = ''
     run()
-  }, [run])
+  }, [run, say])
 
   /** Stops talking now (the student interrupts): drawings still waiting are drawn at once. */
   const interrupt = useCallback(() => {
