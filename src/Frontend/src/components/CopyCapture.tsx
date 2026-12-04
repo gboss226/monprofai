@@ -1,4 +1,4 @@
-import { ChangeEvent, useEffect, useRef, useState } from 'react'
+import { ChangeEvent, ReactNode, useEffect, useRef, useState } from 'react'
 import { ImageError, prepareImage } from '../utils/image'
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -14,7 +14,19 @@ function blobToDataUrl(blob: Blob): Promise<string> {
  * "Show my copy": the camera (rear one on phones) with a live preview and a shutter, or a photo from the gallery.
  * The picture is resized like any exercise photo and sent to the tutor; nothing is recorded or kept.
  */
-export function CopyCapture({ onPhoto, disabled }: { onPhoto: (dataUrl: string) => void; disabled?: boolean }) {
+export function CopyCapture({
+  onPhoto,
+  disabled,
+  className = 'h-11 w-11 rounded-full shrink-0 text-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-40',
+  children,
+}: {
+  onPhoto: (dataUrl: string) => void
+  disabled?: boolean
+  /** Style of the button. */
+  className?: string
+  /** Content of the button (a camera emoji by default). */
+  children?: ReactNode
+}) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -95,9 +107,9 @@ export function CopyCapture({ onPhoto, disabled }: { onPhoto: (dataUrl: string) 
         onClick={openCamera}
         disabled={disabled || busy}
         title="Montrer ma copie au prof"
-        className="h-11 w-11 rounded-full shrink-0 text-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-40"
+        className={className}
       >
-        <span aria-hidden>📷</span>
+        {children ?? <span aria-hidden>📷</span>}
         <span className="sr-only">Montrer ma copie au prof</span>
       </button>
       {error && !open && (

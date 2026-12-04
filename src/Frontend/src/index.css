@@ -200,3 +200,34 @@ body {
     opacity: 1;
   }
 }
+
+/* Formulas on the tutor's board: left-aligned and large, like written on a board. */
+.board-formula .katex-display {
+  margin: 0.35em 0 0;
+  text-align: left;
+}
+.board-formula .katex-display > .katex {
+  text-align: left;
+  font-size: 1.45em;
+}
+
+/* The student's sheet: light squares, like a school notebook. */
+.sheet-grid {
+  background-color: #ffffff;
+  background-image: linear-gradient(#e8eaf2 1px, transparent 1px), linear-gradient(90deg, #e8eaf2 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: -1px -1px;
+}
+
+/* Sound bars beside the tutor's status. */
+@keyframes mood-bar {
+  0%, 100% { transform: scaleY(0.45); }
+  50% { transform: scaleY(1); }
+}
+.mood-bar {
+  transform-origin: bottom;
+  animation: mood-bar 0.7s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mood-bar { animation: none; }
+}

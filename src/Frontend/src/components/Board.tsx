@@ -7,6 +7,8 @@ import { BoardState, Frame, Shape } from '../types/board'
 import { toFunction } from '../utils/mathFunction'
 
 const DEFAULT_FRAME: Frame = { type: 'repere', repere: 'orthonorme', xmin: -5, xmax: 5, ymin: -5, ymax: 5 }
+/** A formula whose caption says it is an example or something to try is drawn as a dashed card. */
+const EXAMPLE_LEGEND = /exemple|application|à toi|a toi|essai|exercice|calcul/i
 const COLORS = [Theme.blue, Theme.red, Theme.green, Theme.violet, Theme.orange]
 
 /** Names like "u", "theta" or "θ" shown with KaTeX; vectors get an arrow. */
@@ -149,13 +151,26 @@ export function Board({ state, figureHeight = 280 }: Props) {
         </div>
       )}
       {formulas.length > 0 && (
-        <ol className="relative space-y-1 rounded-lg border border-gray-200 bg-white px-3 py-2">
-          {formulas.map((f, i) => (
-            <li key={i} className="overflow-x-auto">
-              {f.legende && <p className="text-xs text-gray-500">{f.legende}</p>}
-              <div dangerouslySetInnerHTML={{ __html: f.html }} />
-            </li>
-          ))}
+        // One card per formula: a rule is filled, an example or something to try is dashed.
+        <ol className={`grid gap-3 ${formulas.length > 1 ? 'sm:grid-cols-2' : ''}`}>
+          {formulas.map((f, i) => {
+            const example = Boolean(f.legende && EXAMPLE_LEGEND.test(f.legende))
+            return (
+              <li
+                key={i}
+                className={`min-w-0 overflow-x-auto rounded-xl px-5 py-4 ${
+                  example ? 'border border-dashed border-indigo-300 bg-white' : 'bg-indigo-50'
+                }`}
+              >
+                {f.legende && (
+                  <p className={`text-xs font-semibold uppercase tracking-wider ${example ? 'text-slate-600' : 'text-indigo-700'}`}>
+                    {f.legende}
+                  </p>
+                )}
+                <div className="board-formula text-indigo-950" dangerouslySetInnerHTML={{ __html: f.html }} />
+              </li>
+            )
+          })}
         </ol>
       )}
     </div>

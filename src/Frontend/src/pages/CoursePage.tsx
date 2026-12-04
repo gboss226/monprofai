@@ -1,4 +1,4 @@
-import { FormEvent, KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { FormEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { Course, CourseExercise, getCourse } from '../api/course'
@@ -8,12 +8,15 @@ import { CourseEvent, streamTutorAnswer, TutorError } from '../api/tutor'
 import { BoardPanel } from '../components/BoardPanel'
 import { CopyCapture } from '../components/CopyCapture'
 import { CourseExerciseCard } from '../components/CourseExerciseCard'
+import { COURSE_STEPS, courseStep, CourseSteps, SessionClock } from '../components/CourseSteps'
 import { CourseTimer, pauseTimer, resumeTimer, TimerState } from '../components/CourseTimer'
 import { ExplainableBlocks, notUnderstoodMessage } from '../components/ExplainableBlocks'
-import { MathMarkdown } from '../components/MathMarkdown'
 import { StudentSheet } from '../components/StudentSheet'
+import { ArrowLeftIcon, CameraIcon, MicIcon, SendIcon, SpeakerIcon, SpeakerOffIcon, StopIcon } from '../components/icons'
 import { TutorAvatar, TutorMood } from '../components/TutorAvatar'
-import { BoardAction, isBoardAction, replayBoard } from '../types/board'
+import { useAuthStore } from '../store/authStore'
+import { BoardAction, isBoardAction, isBoardEmpty, replayBoard } from '../types/board'
+import { SCHOOL_LEVELS } from '../types/learnerProfile'
 import { percent } from '../types/progress'
 import { ChatMessage } from '../types/tutor'
 import { createSpeechServices } from '../voice/speechServices'
@@ -36,6 +39,9 @@ const CHRONO_CHOICES = [
   { label: '🔥 Mode défi', message: 'Mode défi !' },
 ]
 const HINT_REQUEST = 'Je peux avoir un indice ?'
+const EXPLAIN_AGAIN = 'Tu peux m’expliquer autrement, plus simplement, avec un autre exemple ?'
+/** Anchor of the student's sheet, for the "J'écris sur ma feuille" button. */
+const SHEET_ID = 'student-sheet'
 
 const timerKey = (conversationId: string) => `course-timer-${conversationId}`
 function loadTimer(conversationId: string): TimerState | null {
@@ -101,6 +107,7 @@ function applyCourseEvent(exercises: CourseExercise[], event: CourseEvent): Cour
 export function CoursePage() {
   const params = useParams<{ notionId?: string; conversationId?: string }>()
   const navigate = useNavigate()
+  const profile = useAuthStore((state) => state.profile)
 
   const conversationIdRef = useRef<string | null>(null)
   const [notionTitle, setNotionTitle] = useState<string | null>(null)
@@ -411,7 +418,6 @@ export function CoursePage() {
   const openExercise = exercises.length > 0 && !exercises[exercises.length - 1].result ? exercises[exercises.length - 1] : null
   const inExam = timer?.mode === 'examen' && !timer.ended
   const showChronoChoices = Boolean(openExercise && openExercise.attempts.length === 0 && !timer && !chronoChosen.has(openExercise.id))
-  const showHintChip = Boolean(openExercise && !inExam)
 
   const chooseChrono = (message: string) => {
     if (openExercise) setChronoChosen((all) => new Set(all).add(openExercise.id))
@@ -435,6 +441,7 @@ export function CoursePage() {
     const id = window.setInterval(() => idleCheck.current(), 15_000)
     return () => window.clearInterval(id)
   }, [])
+
   const answering = messages[messages.length - 1]
   const mood: TutorMood = listening
     ? 'listening'
@@ -448,132 +455,112 @@ export function CoursePage() {
   const status = voiceError
     ? voiceError
     : {
-        listening: 'Je t’écoute… parle puis fais une pause.',
-        speaking: voiceOn ? 'Je t’explique… (appuie sur le micro pour m’interrompre)' : 'Je t’écris ma réponse…',
-        thinking: 'Je réfléchis…',
-        idle: conversationIdRef.current ? 'À toi ! Réponds-moi au micro ou par écrit.' : 'J’arrive…',
+        listening: 'Paul t’écoute… parle puis fais une pause',
+        speaking: voiceOn ? 'Paul parle — appuie sur le micro pour l’interrompre' : 'Paul t’écrit sa réponse…',
+        thinking: 'Paul réfléchit…',
+        idle: conversationIdRef.current ? 'À toi ! Réponds au micro ou par écrit' : 'Paul arrive…',
       }[mood]
-  const lastMastery = [...exercises].reverse().find((e) => e.result)?.result?.masteryAfter
+
+  const step = courseStep({ hasBoard: !isBoardEmpty(board), exercises: exercises.length, finished: showSummary })
+  const level = SCHOOL_LEVELS.find((l) => l.value === profile?.schoolLevel)?.label
+  const hasConversation = Boolean(conversationIdRef.current)
+  const showChips = hasConversation && !streaming && !loadError
+  const lastIsTutor = answering?.role === 'assistant' && answering.status === 'done'
 
   return (
-    <div className="h-[100dvh] flex flex-col bg-slate-100">
-      <header className="shrink-0 bg-gradient-to-r from-blue-800 to-indigo-700 text-white shadow">
-        <div className="px-3 sm:px-4 py-2.5 flex items-center gap-3">
-          <Link to="/dashboard" className="text-blue-100 hover:text-white p-2 -ml-1 rounded shrink-0" aria-label="Quitter le cours">
-            ←
+    <div className="h-[100dvh] flex flex-col bg-[#f5f6fa]">
+      <header className="shrink-0 border-b border-slate-200 bg-white">
+        <div className="flex items-center gap-3 px-3 py-3 sm:px-6 lg:gap-6">
+          <Link
+            to="/dashboard"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
+            aria-label="Quitter le cours"
+          >
+            <ArrowLeftIcon />
           </Link>
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] uppercase tracking-wider text-blue-200">Cours particulier</p>
-            <h1 className="font-semibold leading-snug truncate">
+          <div className="min-w-0 flex-1 lg:max-w-[16rem]">
+            <p className="truncate text-xs text-slate-500">Cours particulier{level ? ` · ${level}` : ''}</p>
+            <h1 className="line-clamp-2 font-semibold leading-snug text-slate-900 sm:text-lg">
               {notionTitle ?? (loadError ? 'Introuvable' : loading || params.notionId ? '…' : 'Nouveau cours')}
             </h1>
           </div>
-          {exercises.length > 0 && (
-            <div className="hidden sm:flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs" title="Exercices réussis dans cette séance">
-              <span aria-hidden>✅</span>
-              {succeeded}/{exercises.length}
-              {lastMastery !== undefined && <span className="text-blue-100">· maîtrise {percent(lastMastery)}</span>}
-            </div>
-          )}
-          {speech.synthesizer.supported && (
+
+          <CourseSteps current={step} className="hidden lg:flex flex-1 justify-center" />
+
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <SessionClock className="hidden h-11 rounded-xl border border-slate-200 px-4 font-medium text-slate-800 sm:inline-flex" />
+            {speech.synthesizer.supported && (
+              <button
+                onClick={toggleVoice}
+                aria-pressed={voiceOn}
+                title={voiceOn ? 'Couper la voix du prof' : 'Activer la voix du prof'}
+                className={`grid h-11 w-11 place-items-center rounded-xl border border-slate-200 hover:bg-slate-50 ${voiceOn ? 'text-slate-800' : 'text-slate-400'}`}
+              >
+                {voiceOn ? <SpeakerIcon /> : <SpeakerOffIcon />}
+                <span className="sr-only">{voiceOn ? 'Couper la voix du prof' : 'Activer la voix du prof'}</span>
+              </button>
+            )}
             <button
-              onClick={toggleVoice}
-              aria-pressed={voiceOn}
-              title={voiceOn ? 'Couper la voix du prof' : 'Activer la voix du prof'}
-              className={`shrink-0 h-9 w-9 rounded-full text-base ${voiceOn ? 'bg-white/25' : 'bg-white/10 opacity-70'} hover:bg-white/30`}
+              onClick={finish}
+              disabled={!hasConversation}
+              className="h-11 rounded-xl bg-slate-900 px-5 text-[15px] font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
             >
-              <span aria-hidden>{voiceOn ? '🔊' : '🔇'}</span>
-              <span className="sr-only">{voiceOn ? 'Couper la voix du prof' : 'Activer la voix du prof'}</span>
+              Terminer
             </button>
-          )}
-          <button
-            onClick={finish}
-            disabled={!conversationIdRef.current}
-            className="shrink-0 h-9 px-4 rounded-full bg-white text-blue-800 text-sm font-semibold hover:bg-blue-50 disabled:opacity-40"
-          >
-            Terminer
-          </button>
+          </div>
         </div>
       </header>
 
       {/* Phones: tutor, board, conversation, input, one under the other. Large screens: the tutor and the
-          conversation on the left, the board and the student's sheet on the right. */}
-      <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(380px,42%)_1fr]">
-        <div className="contents lg:flex lg:flex-col lg:min-h-0 lg:border-r lg:border-slate-200 lg:bg-white">
-          <section
-            className="order-1 shrink-0 bg-white border-b border-slate-200 px-3 py-2 lg:px-5 lg:py-5 flex items-center gap-3 lg:flex-col lg:text-center"
-            aria-label="Ton prof"
-          >
-            <TutorAvatar mood={mood} getLevel={speech.synthesizer.level ? () => speech.synthesizer.level!() : undefined} size={56} className="shrink-0 lg:hidden" />
-            <TutorAvatar mood={mood} getLevel={speech.synthesizer.level ? () => speech.synthesizer.level!() : undefined} size={150} className="hidden lg:block drop-shadow" />
-            <div className="min-w-0 flex-1 lg:flex-none lg:w-full">
-              <p className="font-semibold text-slate-900 leading-tight">
-                Paul <span className="font-normal text-slate-500">· ton prof de maths</span>
-              </p>
-              <p className={`text-sm leading-snug ${voiceError ? 'text-red-700' : 'text-slate-600'}`} role="status">
-                {mood !== 'idle' && !voiceError && <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle ${mood === 'listening' ? 'bg-red-500 animate-pulse' : mood === 'speaking' ? 'bg-green-500' : 'bg-amber-400 animate-pulse'}`} aria-hidden />}
-                {status}
-              </p>
-              {timer && (
-                <CourseTimer
-                  timer={timer}
-                  onPause={() => setTimer((t) => (t ? pauseTimer(t) : t))}
-                  onResume={() => setTimer((t) => (t ? resumeTimer(t) : t))}
-                  onDisable={disableTimer}
-                  onEnd={onTimerEnd}
-                  className="mt-2 lg:mt-3"
-                />
-              )}
-              {playback.saying && (
-                <div className="hidden lg:block mt-3 rounded-xl bg-slate-900/90 text-white text-sm px-4 py-2 text-left max-h-24 overflow-hidden" aria-hidden>
-                  <MathMarkdown content={playback.saying} />
+          conversation in a card on the left, the board and the student's sheet on the right. */}
+      <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(390px,32%)_1fr]">
+        <div className="contents lg:my-5 lg:ml-5 lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm">
+          <section className="order-1 shrink-0 border-b border-slate-200 bg-white px-4 py-3 lg:py-4" aria-label="Ton prof">
+            <div className="flex items-center gap-3">
+              <div className="relative shrink-0">
+                <div className="overflow-hidden rounded-full bg-indigo-50 ring-2 ring-indigo-200">
+                  <TutorAvatar mood={mood} getLevel={speech.synthesizer.level ? () => speech.synthesizer.level!() : undefined} size={64} />
                 </div>
-              )}
+                <span className="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-500 ring-2 ring-white" aria-hidden />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="leading-tight text-slate-900">
+                  <span className="font-semibold">Paul</span> <span className="text-slate-500">· ton prof de maths</span>
+                </p>
+                <p className={`mt-0.5 flex items-start gap-1.5 text-[13px] leading-snug ${voiceError ? 'text-red-700' : 'text-indigo-700'}`} role="status">
+                  {!voiceError && <MoodBars mood={mood} />}
+                  <span>{status}</span>
+                </p>
+              </div>
             </div>
+            {timer && (
+              <CourseTimer
+                timer={timer}
+                onPause={() => setTimer((t) => (t ? pauseTimer(t) : t))}
+                onResume={() => setTimer((t) => (t ? resumeTimer(t) : t))}
+                onDisable={disableTimer}
+                onEnd={onTimerEnd}
+                className="mt-3"
+              />
+            )}
           </section>
 
-          <div ref={scrollRef} className="order-3 relative flex-1 min-h-0 overflow-y-auto" aria-live="polite">
-            <div className="max-w-2xl mx-auto px-3 sm:px-4 py-4 space-y-4">
-            {loadError && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
-                {loadError} <Link to="/cours" className="underline font-medium">Commencer un nouveau cours</Link>
-              </div>
-            )}
-            {loading && <p className="text-center text-gray-500 py-6">Chargement du cours…</p>}
-
-            {showSummary && (
-              <section className="rounded-lg border border-green-200 bg-green-50 px-4 py-3" aria-label="Bilan du cours">
-                <h2 className="font-semibold text-green-900 mb-1">Bilan de la séance</h2>
-                <p className="text-sm text-green-900">
-                  {exercises.length === 0
-                    ? "Pas encore d'exercice dans cette séance."
-                    : `${succeeded} exercice${succeeded > 1 ? 's' : ''} réussi${succeeded > 1 ? 's' : ''} sur ${exercises.length}.`}
-                </p>
-                {exercises.filter((e) => e.result).map((e, i) => (
-                  <p key={e.id} className="text-sm text-green-900">
-                    Exercice {i + 1} : {percent(e.result!.masteryBefore)} → {percent(e.result!.masteryAfter)}
-                  </p>
-                ))}
-                <div className="mt-1 flex flex-wrap gap-4 text-sm font-medium">
-                  <Link to="/carte" className="text-blue-700 hover:underline">
-                    Voir ma carte des notions
-                  </Link>
-                  {courseNotionId && (
-                    <Link to={`/flashcards/${courseNotionId}`} className="text-violet-700 hover:underline">
-                      🃏 Réviser avec les flashcards
-                    </Link>
-                  )}
+          <div ref={scrollRef} className="order-3 relative flex-1 min-h-0 overflow-y-auto bg-white" aria-live="polite">
+            <div className="mx-auto max-w-2xl space-y-4 px-4 py-4">
+              {loadError && (
+                <div className="rounded border border-red-200 bg-red-50 px-4 py-3 text-red-700">
+                  {loadError} <Link to="/cours" className="font-medium underline">Commencer un nouveau cours</Link>
                 </div>
-              </section>
-            )}
+              )}
+              {loading && <p className="py-6 text-center text-gray-500">Chargement du cours…</p>}
 
-            {messages.map((m) => (
-              <Bubble
-                key={m.id}
-                message={m}
-                onNotUnderstood={!streaming && conversationIdRef.current ? (block) => send(notUnderstoodMessage(block)) : undefined}
-              />
-            ))}
+              {messages.map((m) => (
+                <Bubble
+                  key={m.id}
+                  message={m}
+                  onNotUnderstood={!streaming && hasConversation ? (block) => send(notUnderstoodMessage(block)) : undefined}
+                />
+              ))}
 
               {exercises.length > 0 && (
                 <section className="space-y-3" aria-label="Exercices de la séance">
@@ -582,86 +569,129 @@ export function CoursePage() {
                   ))}
                 </section>
               )}
+
+              {showSummary && (
+                <section className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3" aria-label="Bilan du cours">
+                  <h2 className="mb-1 font-semibold text-emerald-900">Bilan de la séance</h2>
+                  <p className="text-sm text-emerald-900">
+                    {exercises.length === 0
+                      ? "Pas encore d'exercice dans cette séance."
+                      : `${succeeded} exercice${succeeded > 1 ? 's' : ''} réussi${succeeded > 1 ? 's' : ''} sur ${exercises.length}.`}
+                  </p>
+                  {exercises.filter((e) => e.result).map((e, i) => (
+                    <p key={e.id} className="text-sm text-emerald-900">
+                      Exercice {i + 1} : {percent(e.result!.masteryBefore)} → {percent(e.result!.masteryAfter)}
+                    </p>
+                  ))}
+                  <div className="mt-1 flex flex-wrap gap-4 text-sm font-medium">
+                    <Link to="/carte" className="text-indigo-700 hover:underline">
+                      Voir ma carte des notions
+                    </Link>
+                    {courseNotionId && (
+                      <Link to={`/flashcards/${courseNotionId}`} className="text-violet-700 hover:underline">
+                        🃏 Réviser avec les flashcards
+                      </Link>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {showChips && (
+                <div className="flex flex-wrap gap-2 pt-1" aria-label="Réponses rapides">
+                  {showChronoChoices &&
+                    CHRONO_CHOICES.map((c) => (
+                      <Chip key={c.label} onClick={() => chooseChrono(c.message)}>
+                        {c.label}
+                      </Chip>
+                    ))}
+                  {!inExam && <Chip onClick={() => send(HINT_REQUEST)}>Donne-moi un indice</Chip>}
+                  {lastIsTutor && <Chip onClick={() => send(EXPLAIN_AGAIN)}>Explique autrement</Chip>}
+                  <Chip
+                    onClick={() => {
+                      markActivity()
+                      document.getElementById(SHEET_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    }}
+                  >
+                    J’écris sur ma feuille
+                  </Chip>
+                </div>
+              )}
             </div>
           </div>
 
-      <form onSubmit={onSubmit} className="order-4 bg-white border-t border-slate-200 shrink-0" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        {!streaming && (showChronoChoices || showHintChip) && (
-          <div className="max-w-3xl mx-auto px-3 sm:px-4 pt-2.5 flex flex-wrap gap-2" aria-label="Réponses rapides">
-            {showChronoChoices &&
-              CHRONO_CHOICES.map((c) => (
+          <form onSubmit={onSubmit} className="order-4 shrink-0 border-t border-slate-200 bg-white" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+            <div className="flex items-end gap-2 px-3 py-3 sm:gap-3 sm:px-4">
+              {speech.recognizer.supported && (
                 <button
-                  key={c.label}
                   type="button"
-                  onClick={() => chooseChrono(c.message)}
-                  className="h-8 px-3 rounded-full border border-blue-200 bg-blue-50 text-sm text-blue-800 hover:bg-blue-100"
+                  onClick={toggleListening}
+                  aria-pressed={listening}
+                  className={`grid h-14 w-14 shrink-0 place-items-center rounded-full text-white ring-4 ${
+                    listening ? 'animate-pulse bg-red-600 ring-red-100' : 'bg-indigo-600 ring-indigo-100 hover:bg-indigo-700'
+                  }`}
+                  title={listening ? 'Arrêter d’écouter' : 'Parler au prof'}
                 >
-                  {c.label}
+                  <MicIcon size={22} />
+                  <span className="sr-only">{listening ? 'Arrêter d’écouter' : 'Parler au prof'}</span>
                 </button>
-              ))}
-            {showHintChip && (
-              <button
-                type="button"
-                onClick={() => send(HINT_REQUEST)}
-                className="h-8 px-3 rounded-full border border-amber-200 bg-amber-50 text-sm text-amber-900 hover:bg-amber-100"
+              )}
+              <label htmlFor="course-input" className="sr-only">Ta réponse ou ta question</label>
+              <textarea
+                id="course-input"
+                ref={inputRef}
+                value={input}
+                onChange={(e) => {
+                  setInput(e.target.value)
+                  markActivity()
+                }}
+                onKeyDown={onKeyDown}
+                rows={1}
+                maxLength={MAX_MESSAGE_LENGTH}
+                placeholder="Écris ta réponse…"
+                className="mb-1 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 px-4 py-2.5 text-base leading-6 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <CopyCapture
+                disabled={streaming || !hasConversation}
+                onPhoto={(photo) => send('Voici ma copie, regarde.', { images: [{ data: photo }] })}
+                className="mb-1 grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40"
               >
-                💡 Demander un indice
-              </button>
-            )}
-          </div>
-        )}
-        <div className="max-w-3xl mx-auto px-3 sm:px-4 py-3 flex items-end gap-2">
-          {speech.recognizer.supported && (
-            <button
-              type="button"
-              onClick={toggleListening}
-              aria-pressed={listening}
-              className={`h-12 w-12 rounded-full shrink-0 text-xl shadow ${listening ? 'bg-red-600 text-white animate-pulse' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
-              title={listening ? 'Arrêter d’écouter' : 'Parler au prof'}
-            >
-              <span aria-hidden>🎤</span>
-              <span className="sr-only">{listening ? 'Arrêter d’écouter' : 'Parler au prof'}</span>
-            </button>
-          )}
-          <CopyCapture
-            disabled={streaming || !conversationIdRef.current}
-            onPhoto={(photo) => send('Voici ma copie, regarde.', { images: [{ data: photo }] })}
-          />
-          <label htmlFor="course-input" className="sr-only">Ta réponse ou ta question</label>
-          <textarea
-            id="course-input"
-            ref={inputRef}
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value)
-              markActivity()
-            }}
-            onKeyDown={onKeyDown}
-            rows={1}
-            maxLength={MAX_MESSAGE_LENGTH}
-            placeholder="Réponds au prof ou pose ta question…"
-            className="flex-1 resize-none rounded-2xl border border-gray-300 px-4 py-2.5 text-base leading-6 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-          {streaming ? (
-            <button type="button" onClick={() => abortRef.current?.abort()} className="h-11 px-4 rounded-full bg-gray-200 text-gray-800 font-medium shrink-0">
-              Arrêter
-            </button>
-          ) : (
-            <button type="submit" disabled={!input.trim()} className="h-11 px-5 rounded-full bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-40 shrink-0">
-              Envoyer
-            </button>
-          )}
-        </div>
-      </form>
+                <CameraIcon />
+              </CopyCapture>
+              {streaming ? (
+                <button
+                  type="button"
+                  onClick={() => abortRef.current?.abort()}
+                  title="Arrêter la réponse"
+                  className="mb-1 grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-200 text-slate-800 hover:bg-slate-300"
+                >
+                  <StopIcon />
+                  <span className="sr-only">Arrêter</span>
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!input.trim()}
+                  title="Envoyer"
+                  className="mb-1 grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-40"
+                >
+                  <SendIcon />
+                  <span className="sr-only">Envoyer</span>
+                </button>
+              )}
+            </div>
+          </form>
         </div>
 
         <BoardPanel
           board={board}
-          className="order-2 shrink-0 border-b border-slate-200 bg-slate-100 lg:border-b-0 lg:min-h-0 lg:overflow-y-auto"
+          title="Tableau de Paul"
+          subtitle={`Étape ${step + 1} sur ${COURSE_STEPS.length} · ${COURSE_STEPS[step]}`}
+          className="order-2 shrink-0 border-b border-slate-200 lg:min-h-0 lg:overflow-y-auto lg:border-b-0"
         >
           <StudentSheet
+            id={SHEET_ID}
             annotations={board.annotations}
-            canSend={!streaming && Boolean(conversationIdRef.current)}
+            canSend={!streaming && hasConversation}
             onActivity={markActivity}
             onShow={(capture) => send('Regarde ce que j’ai écrit sur ma feuille.', { images: [{ data: capture }] })}
           />
@@ -671,11 +701,39 @@ export function CoursePage() {
   )
 }
 
+function Chip({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="h-9 rounded-full border border-indigo-200 bg-white px-4 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Little sound bars beside the status: they move while the tutor speaks or listens. */
+function MoodBars({ mood }: { mood: TutorMood }) {
+  const moving = mood === 'speaking' || mood === 'listening'
+  return (
+    <span className={`mt-0.5 flex h-3.5 shrink-0 items-end gap-[2px] ${mood === 'listening' ? 'text-red-600' : ''}`} aria-hidden>
+      {[0.55, 1, 0.7, 0.9].map((h, i) => (
+        <span
+          key={i}
+          className={`w-[3px] rounded-sm bg-current ${moving ? 'mood-bar' : ''}`}
+          style={{ height: `${(moving ? h : 0.35) * 100}%`, animationDelay: `${i * 0.12}s` }}
+        />
+      ))}
+    </span>
+  )
+}
+
 function Bubble({ message, onNotUnderstood }: { message: ChatMessage; onNotUnderstood?: (block: string) => void }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] bg-blue-600 text-white rounded-2xl rounded-br-md px-4 py-2.5 whitespace-pre-wrap break-words">
+        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-xl bg-indigo-600 px-4 py-2.5 font-medium text-white">
           {message.content}
         </div>
       </div>
@@ -683,22 +741,19 @@ function Bubble({ message, onNotUnderstood }: { message: ChatMessage; onNotUnder
   }
   const waiting = message.status === 'streaming' && !message.content
   return (
-    <div className="flex justify-start items-end gap-2">
-      <TutorAvatar mood="idle" size={30} className="shrink-0 mb-1" />
-      <div className="max-w-[88%] min-w-0 bg-white border border-slate-200 text-gray-900 rounded-2xl rounded-bl-md px-4 py-3 shadow-sm">
-        {waiting ? (
-          <span className="flex items-center gap-1.5 py-1" role="status" aria-label="Le prof prépare sa réponse">
-            <span className="typing-dot w-2 h-2 rounded-full bg-gray-500" />
-            <span className="typing-dot w-2 h-2 rounded-full bg-gray-500" style={{ animationDelay: '0.15s' }} />
-            <span className="typing-dot w-2 h-2 rounded-full bg-gray-500" style={{ animationDelay: '0.3s' }} />
-          </span>
-        ) : (
-          message.content && (
-            <ExplainableBlocks content={message.content} onNotUnderstood={message.status === 'done' ? onNotUnderstood : undefined} />
-          )
-        )}
-        {message.error && <p className="text-sm text-red-700 mt-1">{message.error}</p>}
-      </div>
+    <div className="min-w-0 rounded-xl bg-slate-100 px-4 py-3 text-[15px] leading-relaxed text-slate-800">
+      {waiting ? (
+        <span className="flex items-center gap-1.5 py-1" role="status" aria-label="Le prof prépare sa réponse">
+          <span className="typing-dot h-2 w-2 rounded-full bg-slate-500" />
+          <span className="typing-dot h-2 w-2 rounded-full bg-slate-500" style={{ animationDelay: '0.15s' }} />
+          <span className="typing-dot h-2 w-2 rounded-full bg-slate-500" style={{ animationDelay: '0.3s' }} />
+        </span>
+      ) : (
+        message.content && (
+          <ExplainableBlocks content={message.content} onNotUnderstood={message.status === 'done' ? onNotUnderstood : undefined} />
+        )
+      )}
+      {message.error && <p className="mt-1 text-sm text-red-700">{message.error}</p>}
     </div>
   )
 }
