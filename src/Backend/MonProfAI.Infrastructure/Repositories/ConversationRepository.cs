@@ -14,13 +14,25 @@ public class ConversationRepository : IConversationRepository
         _context = context;
     }
 
-    public async Task<Conversation> CreateAsync(Guid userId, Guid? notionId, CancellationToken cancellationToken = default)
+    public async Task<Conversation> CreateAsync(
+        Guid userId, Guid? notionId, ConversationMode mode = ConversationMode.Chat, CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
-        var conversation = new Conversation { UserId = userId, NotionId = notionId, CreatedAt = now, UpdatedAt = now };
+        var conversation = new Conversation
+        {
+            UserId = userId, NotionId = notionId, Mode = mode, CreatedAt = now, UpdatedAt = now,
+        };
         _context.Conversations.Add(conversation);
         await _context.SaveChangesAsync(cancellationToken);
         return conversation;
+    }
+
+    public async Task SetNotionAsync(Guid conversationId, Guid userId, Guid notionId, CancellationToken cancellationToken = default)
+    {
+        var conversation = await _context.Conversations
+            .FirstAsync(c => c.Id == conversationId && c.UserId == userId, cancellationToken);
+        conversation.NotionId = notionId;
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     public Task<Conversation?> GetOwnedAsync(Guid conversationId, Guid userId, CancellationToken cancellationToken = default)
@@ -84,7 +96,8 @@ public class ConversationRepository : IConversationRepository
                     .FirstOrDefault() ?? "",
                 c.Messages.Count,
                 c.CreatedAt,
-                c.UpdatedAt))
+                c.UpdatedAt,
+                c.Mode))
             .ToListAsync(cancellationToken);
     }
 }

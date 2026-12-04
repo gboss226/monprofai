@@ -63,6 +63,9 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("Mode")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("NotionId")
                         .HasColumnType("uuid");
 
@@ -86,6 +89,9 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Board")
+                        .HasColumnType("text");
 
                     b.Property<string>("Content")
                         .IsRequired()
@@ -144,6 +150,9 @@ namespace MonProfAI.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -165,6 +174,8 @@ namespace MonProfAI.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ConversationId");
 
                     b.HasIndex("NotionId");
 
@@ -231,6 +242,46 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.ToTable("ExerciseHints", t =>
                         {
                             t.HasCheckConstraint("CK_ExerciseHints_Level", "\"Level\" BETWEEN 1 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.ExerciseResult", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ExerciseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("HintsUsed")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("MasteryAfter")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("MasteryBefore")
+                        .HasColumnType("double precision");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExerciseId")
+                        .IsUnique();
+
+                    b.ToTable("ExerciseResults", t =>
+                        {
+                            t.HasCheckConstraint("CK_ExerciseResults_Counts", "\"HintsUsed\" >= 0 AND \"Attempts\" >= 0");
+
+                            t.HasCheckConstraint("CK_ExerciseResults_Mastery", "\"MasteryBefore\" BETWEEN 0 AND 1 AND \"MasteryAfter\" BETWEEN 0 AND 1");
                         });
                 });
 
@@ -540,6 +591,11 @@ namespace MonProfAI.Infrastructure.Migrations
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.Exercise", b =>
                 {
+                    b.HasOne("MonProfAI.Domain.Entities.Conversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("MonProfAI.Domain.Entities.Notion", "Notion")
                         .WithMany()
                         .HasForeignKey("NotionId")
@@ -551,6 +607,8 @@ namespace MonProfAI.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Conversation");
 
                     b.Navigation("Notion");
 
@@ -573,6 +631,17 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.HasOne("MonProfAI.Domain.Entities.Exercise", "Exercise")
                         .WithMany("Hints")
                         .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Exercise");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.ExerciseResult", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.Exercise", "Exercise")
+                        .WithOne("Result")
+                        .HasForeignKey("MonProfAI.Domain.Entities.ExerciseResult", "ExerciseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -691,6 +760,8 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Navigation("Attempts");
 
                     b.Navigation("Hints");
+
+                    b.Navigation("Result");
                 });
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.Notion", b =>

@@ -61,22 +61,24 @@ export function Dashboard() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-          <Link
-            to="/tutor"
-            className="block bg-blue-600 text-white rounded-lg shadow p-6 hover:bg-blue-700 transition"
-          >
-            <h2 className="text-xl font-semibold mb-1">Travailler avec mon prof IA</h2>
-            <p className="text-blue-100">Choisis une notion et pose tes questions, à ton rythme.</p>
-          </Link>
-          <Link
-            to="/exercises/new"
-            className="block bg-white border-2 border-blue-600 text-blue-900 rounded-lg shadow p-6 hover:bg-blue-50 transition"
-          >
-            <h2 className="text-xl font-semibold mb-1">J'ai un exercice</h2>
-            <p className="text-blue-800">Colle ton énoncé : ton prof IA t'aide à le résoudre étape par étape.</p>
-          </Link>
-        </div>
+        <Link
+          to="/cours"
+          className="block bg-gradient-to-r from-blue-700 to-blue-500 text-white rounded-lg shadow p-6 mb-4 hover:from-blue-800 hover:to-blue-600 transition"
+        >
+          <h2 className="text-2xl font-semibold mb-1">Commencer un cours</h2>
+          <p className="text-blue-100">
+            Ton prof IA choisit avec toi la notion à travailler, t'explique au tableau, te donne des exercices et suit
+            ta progression. Tu peux lui parler au micro. Tu as un exercice ? Écris-le-lui ou montre-le en photo.
+          </p>
+        </Link>
+
+        <Link
+          to="/tutor"
+          className="block bg-blue-600 text-white rounded-lg shadow p-6 mb-6 hover:bg-blue-700 transition"
+        >
+          <h2 className="text-xl font-semibold mb-1">Choisir une notion</h2>
+          <p className="text-blue-100">Prends un cours sur la notion de ton choix, ou pose tes questions au prof.</p>
+        </Link>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="bg-white rounded-lg shadow p-6">
@@ -86,13 +88,11 @@ export function Dashboard() {
             </p>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Progression</h2>
-            <div className="w-full bg-gray-200 rounded-full h-2">
-              <div className="bg-blue-600 h-2 rounded-full" style={{ width: '0%' }}></div>
-            </div>
-            <p className="text-gray-600 mt-2">0% complété</p>
-          </div>
+          <Link to="/progress" className="block bg-white rounded-lg shadow p-6 hover:shadow-md transition">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Ma progression</h2>
+            <p className="text-gray-600">Ta maîtrise de chaque notion et tes derniers exercices.</p>
+            <p className="text-blue-700 font-medium mt-2">Voir ma progression →</p>
+          </Link>
 
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">Notifications</h2>

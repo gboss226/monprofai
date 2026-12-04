@@ -83,6 +83,22 @@ body {
   padding: 0.25em 0;
 }
 
+/* The tutor's whiteboard (Mafs): a light board with colours that stay readable on white. */
+.board .MafsView {
+  --mafs-bg: #ffffff;
+  --mafs-fg: #111827;
+  --mafs-origin-color: #374151;
+  --mafs-line-color: #e5e7eb;
+  --mafs-red: #dc2626;
+  --mafs-orange: #ea580c;
+  --mafs-yellow: #ca8a04;
+  --mafs-green: #16a34a;
+  --mafs-blue: #2563eb;
+  --mafs-indigo: #4f46e5;
+  --mafs-violet: #7c3aed;
+  --mafs-pink: #db2777;
+}
+
 @keyframes typing-dot {
   0%,
   80%,
