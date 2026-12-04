@@ -68,26 +68,17 @@ export function Dashboard() {
           <h2 className="text-2xl font-semibold mb-1">Commencer un cours</h2>
           <p className="text-blue-100">
             Ton prof IA choisit avec toi la notion à travailler, t'explique au tableau, te donne des exercices et suit
-            ta progression. Tu peux lui parler au micro.
+            ta progression. Tu peux lui parler au micro. Tu as un exercice ? Écris-le-lui ou montre-le en photo.
           </p>
         </Link>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-          <Link
-            to="/tutor"
-            className="block bg-blue-600 text-white rounded-lg shadow p-6 hover:bg-blue-700 transition"
-          >
-            <h2 className="text-xl font-semibold mb-1">Choisir une notion</h2>
-            <p className="text-blue-100">Prends un cours sur la notion de ton choix, ou pose tes questions au prof.</p>
-          </Link>
-          <Link
-            to="/exercises/new"
-            className="block bg-white border-2 border-blue-600 text-blue-900 rounded-lg shadow p-6 hover:bg-blue-50 transition"
-          >
-            <h2 className="text-xl font-semibold mb-1">J'ai un exercice</h2>
-            <p className="text-blue-800">Colle ton énoncé : ton prof IA t'aide à le résoudre étape par étape.</p>
-          </Link>
-        </div>
+        <Link
+          to="/tutor"
+          className="block bg-blue-600 text-white rounded-lg shadow p-6 mb-6 hover:bg-blue-700 transition"
+        >
+          <h2 className="text-xl font-semibold mb-1">Choisir une notion</h2>
+          <p className="text-blue-100">Prends un cours sur la notion de ton choix, ou pose tes questions au prof.</p>
+        </Link>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="bg-white rounded-lg shadow p-6">
