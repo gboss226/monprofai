@@ -14,6 +14,9 @@ public sealed class AiOptions
     /// <summary>Environment variable (or .env entry) that holds the OpenAI API key.</summary>
     public const string OpenAiKeyVariable = "OPENAI_API_KEY";
 
+    /// <summary>Environment variable (or .env entry) that holds the ElevenLabs API key: when set, it gives the tutor's voice.</summary>
+    public const string ElevenLabsKeyVariable = "ELEVENLABS_API_KEY";
+
     /// <summary>Environment variable (or .env entry) that overrides <see cref="Provider"/>: "anthropic" or "openai".</summary>
     public const string ProviderVariable = "AI_PROVIDER";
 
@@ -24,6 +27,21 @@ public sealed class AiOptions
     public string Model { get; set; } = "claude-opus-5-5";
 
     public OpenAiOptions OpenAi { get; set; } = new();
+
+    public ElevenLabsOptions ElevenLabs { get; set; } = new();
+
+    public sealed class ElevenLabsOptions
+    {
+        public string BaseUrl { get; set; } = "https://api.elevenlabs.io/v1/";
+
+        /// <summary>"Paul K — French E-Learning &amp; Training": a native French voice, warm and teacher-like.</summary>
+        public string VoiceId { get; set; } = "0igQGE0lbNpTaWsexf1r";
+
+        /// <summary>Fastest of the models tried, and the one that best says the maths ("d'affixe −1 + 2i").</summary>
+        public string Model { get; set; } = "eleven_v4_turbo";
+
+        public string OutputFormat { get; set; } = "mp3_44100_128";
+    }
 
     public sealed class OpenAiOptions
     {

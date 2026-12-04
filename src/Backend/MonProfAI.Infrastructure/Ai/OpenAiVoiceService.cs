@@ -29,7 +29,9 @@ public sealed class OpenAiVoiceService : IVoiceService
             _http = OpenAiHttp.Create(apiKey, options, httpClient);
     }
 
-    public bool IsAvailable => _http is not null;
+    public bool CanSpeak => _http is not null;
+
+    public bool CanTranscribe => _http is not null;
 
     public async Task<Stream> SpeakAsync(string text, CancellationToken cancellationToken = default)
     {
@@ -115,10 +117,12 @@ public sealed class OpenAiVoiceService : IVoiceService
     }
 }
 
-/// <summary>No speech service configured (e.g. the Anthropic provider): the page keeps the browser's voice.</summary>
+/// <summary>No speech service configured: the page keeps the browser's voice.</summary>
 public sealed class UnavailableVoiceService : IVoiceService
 {
-    public bool IsAvailable => false;
+    public bool CanSpeak => false;
+
+    public bool CanTranscribe => false;
 
     public Task<Stream> SpeakAsync(string text, CancellationToken cancellationToken = default) =>
         throw new AiServiceException(AiErrorKind.NotConfigured);

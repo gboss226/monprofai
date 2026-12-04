@@ -31,7 +31,6 @@ public static class AiSetup
                 var apiKey = Read(AiOptions.ApiKeyVariable);
                 services.AddSingleton<IAiChatService>(sp => new AnthropicChatService(
                     apiKey, options, sp.GetRequiredService<ILogger<AnthropicChatService>>()));
-                services.AddSingleton<IVoiceService, UnavailableVoiceService>();
                 break;
             }
             case "openai":
@@ -39,14 +38,27 @@ public static class AiSetup
                 var apiKey = Read(AiOptions.OpenAiKeyVariable);
                 services.AddSingleton<IAiChatService>(sp => new OpenAiChatService(
                     apiKey, options, sp.GetRequiredService<ILogger<OpenAiChatService>>()));
-                services.AddSingleton<IVoiceService>(sp => new OpenAiVoiceService(
-                    apiKey, options, sp.GetRequiredService<ILogger<OpenAiVoiceService>>()));
                 break;
             }
             default:
                 throw new InvalidOperationException(
                     $"Unknown AI provider '{options.Provider}': set {AiOptions.ProviderVariable} to anthropic or openai");
         }
+
+        // The voice does not depend on the tutor's model: ElevenLabs speaks when its key is set (OpenAI otherwise),
+        // OpenAI writes down what the student says. Without keys, the page uses the browser's voice.
+        var openAiKey = Read(AiOptions.OpenAiKeyVariable);
+        var elevenLabsKey = Read(AiOptions.ElevenLabsKeyVariable);
+        services.AddSingleton<IVoiceService>(sp =>
+        {
+            IVoiceService openAi = string.IsNullOrWhiteSpace(openAiKey)
+                ? new UnavailableVoiceService()
+                : new OpenAiVoiceService(openAiKey, options, sp.GetRequiredService<ILogger<OpenAiVoiceService>>());
+            IVoiceService speech = string.IsNullOrWhiteSpace(elevenLabsKey)
+                ? openAi
+                : new ElevenLabsVoiceService(elevenLabsKey, options, sp.GetRequiredService<ILogger<ElevenLabsVoiceService>>());
+            return new CombinedVoiceService(speech, openAi);
+        });
 
         services.AddRateLimiter(limiter =>
         {

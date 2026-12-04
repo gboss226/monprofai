@@ -61,7 +61,8 @@ public class OpenAiVoiceServiceTests
         var handler = FakeAnthropicHandler.Streaming("unused");
         var service = Service(handler, key: null);
 
-        Assert.False(service.IsAvailable);
+        Assert.False(service.CanSpeak);
+        Assert.False(service.CanTranscribe);
         var ex = await Assert.ThrowsAsync<AiServiceException>(() => service.SpeakAsync("Bonjour"));
         Assert.Equal(AiErrorKind.NotConfigured, ex.Kind);
         Assert.Empty(handler.Requests);

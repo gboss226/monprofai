@@ -20,8 +20,8 @@ namespace MonProfAI.Api.Controllers;
 public class VoiceController(IMediator mediator) : ControllerBase
 {
     [HttpGet("status")]
-    public async Task<ActionResult<VoiceStatusDto>> Status(CancellationToken cancellationToken) =>
-        new VoiceStatusDto(await mediator.Send(new GetVoiceStatusQuery(), cancellationToken));
+    public async Task<ActionResult<VoiceStatus>> Status(CancellationToken cancellationToken) =>
+        await mediator.Send(new GetVoiceStatusQuery(), cancellationToken);
 
     /// <summary>One sentence of the tutor, as MP3.</summary>
     [HttpPost("speech")]
@@ -97,7 +97,5 @@ public class VoiceController(IMediator mediator) : ControllerBase
 }
 
 public sealed record SpeechRequest(string? Text);
-
-public sealed record VoiceStatusDto(bool Available);
 
 public sealed record SpokenTextDto(string Text);

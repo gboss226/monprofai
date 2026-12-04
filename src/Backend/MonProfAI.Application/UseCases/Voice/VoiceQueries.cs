@@ -4,13 +4,17 @@ using MonProfAI.Application.Interfaces;
 
 namespace MonProfAI.Application.UseCases.Voice;
 
-/// <summary>Whether a speech service is configured; without one, the page uses the browser's voice.</summary>
-public sealed record GetVoiceStatusQuery : IRequest<bool>;
+/// <summary>Which speech services are configured; for the others, the page uses the browser's.</summary>
+public sealed record GetVoiceStatusQuery : IRequest<VoiceStatus>;
 
-public sealed class GetVoiceStatusQueryHandler(IVoiceService voice) : IRequestHandler<GetVoiceStatusQuery, bool>
+/// <param name="Speech">The server can give the tutor's voice.</param>
+/// <param name="Transcription">The server can write down what the student says.</param>
+public sealed record VoiceStatus(bool Speech, bool Transcription);
+
+public sealed class GetVoiceStatusQueryHandler(IVoiceService voice) : IRequestHandler<GetVoiceStatusQuery, VoiceStatus>
 {
-    public Task<bool> Handle(GetVoiceStatusQuery request, CancellationToken cancellationToken) =>
-        Task.FromResult(voice.IsAvailable);
+    public Task<VoiceStatus> Handle(GetVoiceStatusQuery request, CancellationToken cancellationToken) =>
+        Task.FromResult(new VoiceStatus(voice.CanSpeak, voice.CanTranscribe));
 }
 
 /// <summary>One sentence of the tutor, said aloud (MP3). Nothing is stored.</summary>

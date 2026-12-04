@@ -139,7 +139,7 @@ class BrowserSynthesizer implements SpeechSynthesizer {
 }
 
 /**
- * The tutor's voice from the server's speech service (OpenAI today): a natural voice, generated sentence by sentence.
+ * The tutor's voice from the server's speech service (ElevenLabs or OpenAI): a natural voice, generated sentence by sentence.
  * Sentences are fetched ahead (prefetch) so that the next one is ready when the current one ends. If the service
  * fails, the sentence is said by the browser's voice instead, so the lesson goes on.
  */
@@ -302,21 +302,22 @@ async function transcribe(audio: Blob): Promise<string | null> {
   }
 }
 
-let voiceStatus: Promise<boolean> | null = null
+type VoiceStatus = { speech: boolean; transcription: boolean }
+let voiceStatus: Promise<VoiceStatus> | null = null
 
-/** Whether the server has a speech service; asked once. */
-function serverVoiceAvailable(): Promise<boolean> {
+/** Which speech services the server has (voice, transcription); asked once. */
+function serverVoiceStatus(): Promise<VoiceStatus> {
   voiceStatus ??= fetch(`${API_BASE_URL}/voice/status`, { credentials: 'include' })
-    .then((r) => (r.ok ? r.json() : { available: false }))
-    .then((d: { available?: boolean }) => Boolean(d.available))
-    .catch(() => false)
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((d: Partial<VoiceStatus>) => ({ speech: Boolean(d.speech), transcription: Boolean(d.transcription) }))
+    .catch(() => ({ speech: false, transcription: false }))
   return voiceStatus
 }
 
 /** Uses the server's voice when there is one, the browser's otherwise. */
 class AutoSynthesizer implements SpeechSynthesizer {
   constructor(private readonly server: ServerSynthesizer, private readonly browser: SpeechSynthesizer) {
-    serverVoiceAvailable()
+    serverVoiceStatus()
   }
 
   get supported() {
@@ -324,11 +325,11 @@ class AutoSynthesizer implements SpeechSynthesizer {
   }
 
   prefetch(text: string) {
-    serverVoiceAvailable().then((ok) => ok && this.server.prefetch(text))
+    serverVoiceStatus().then((s) => s.speech && this.server.prefetch(text))
   }
 
   async speak(text: string) {
-    return (await serverVoiceAvailable()) ? this.server.speak(text) : this.browser.speak(text)
+    return (await serverVoiceStatus()).speech ? this.server.speak(text) : this.browser.speak(text)
   }
 
   cancel() {
@@ -341,7 +342,7 @@ class AutoRecognizer implements SpeechRecognizer {
   private stopped = false
 
   constructor(private readonly server: ServerRecognizer, private readonly browser: BrowserRecognizer) {
-    serverVoiceAvailable()
+    serverVoiceStatus()
   }
 
   get supported() {
@@ -350,9 +351,9 @@ class AutoRecognizer implements SpeechRecognizer {
 
   start(handlers: Parameters<SpeechRecognizer['start']>[0]) {
     this.stopped = false
-    serverVoiceAvailable().then((ok) => {
+    serverVoiceStatus().then((s) => {
       if (this.stopped) return handlers.onEnd()
-      if (ok && this.server.supported) this.server.start(handlers)
+      if (s.transcription && this.server.supported) this.server.start(handlers)
       else this.browser.start(handlers)
     })
   }
