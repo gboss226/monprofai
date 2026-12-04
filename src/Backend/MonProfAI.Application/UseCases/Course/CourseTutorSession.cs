@@ -58,8 +58,11 @@ public sealed class CourseTutorSession : ITutorSession
         Tool("lire_progression",
             "Lit la maîtrise de l'élève sur la notion du cours et ses prérequis, et propose les notions qu'il devrait travailler (avec leur identifiant pour choisir_notion).",
             """{"type":"object","properties":{}}"""),
+        Tool("chercher_notion",
+            "Cherche dans le programme les notions qui correspondent à ce que l'élève veut travailler (ses mots : « les dérivées », « Pythagore », « les nombres complexes »). Renvoie les notions trouvées avec leur identifiant, leur classe et sa maîtrise.",
+            """{"type":"object","properties":{"recherche":{"type":"string","description":"Les mots de l'élève sur ce qu'il veut travailler."}},"required":["recherche"]}"""),
         Tool("choisir_notion",
-            "Fixe la notion du cours (par son identifiant, tiré de lire_progression). Obligatoire avant proposer_exercice.",
+            "Fixe la notion du cours (par son identifiant, tiré de lire_progression ou de chercher_notion). Obligatoire avant proposer_exercice.",
             """{"type":"object","properties":{"notion_id":{"type":"string"}},"required":["notion_id"]}"""),
         Tool("proposer_exercice",
             "Donne un exercice court sur la notion du cours. Il s'affiche à l'élève et est enregistré ; garde son identifiant pour donner_indice et enregistrer_reponse.",
@@ -82,6 +85,7 @@ public sealed class CourseTutorSession : ITutorSession
             return name switch
             {
                 "lire_progression" => await ReadProgressAsync(cancellationToken),
+                "chercher_notion" => await SearchNotionAsync(input, cancellationToken),
                 "choisir_notion" => await ChooseNotionAsync(input, cancellationToken),
                 "proposer_exercice" => await GiveExerciseAsync(input, cancellationToken),
                 "donner_indice" => await GiveHintAsync(input, cancellationToken),
@@ -121,6 +125,28 @@ public sealed class CourseTutorSession : ITutorSession
         foreach (var s in suggestions)
             sb.Append($"- {s.Notion.Id} : « {s.Notion.Title} » ({s.Notion.Chapter.Title}, {TutorPromptBuilder.LevelLabel(s.Notion.Chapter.SchoolLevel)}), maîtrise {Percent(masteries, s.Notion.Id)}. {s.Reason}\n");
         return new AiToolOutcome(sb.ToString().TrimEnd());
+    }
+
+    private async Task<AiToolOutcome> SearchNotionAsync(JsonElement input, CancellationToken ct)
+    {
+        var query = Text(input, "recherche", 300);
+        var level = _context.Profile is { OnboardingCompleted: true } p ? p.SchoolLevel : (SchoolLevel?)null;
+        var masteries = (await _notions.GetAllMasteriesAsync(_conversation.UserId, ct))
+            .ToDictionary(m => m.NotionId, m => m.MasteryScore);
+        var notions = (await _notions.GetReferentialAsync(ct))
+            .SelectMany(s => s.Chapters.SelectMany(c => c.Notions.Select(n => { n.Chapter = c; c.Subject = s; return n; })))
+            .ToList();
+
+        var found = NotionSearch.Find(query, notions, level);
+        if (found.Count == 0)
+            return new AiToolOutcome(
+                "Aucune notion du programme ne correspond. Demande à l'élève de préciser (le chapitre, un exemple d'exercice), ou propose-lui les suggestions de lire_progression.");
+
+        var sb = new StringBuilder("Notions trouvées (la plus proche d'abord) :\n");
+        foreach (var n in found)
+            sb.Append($"- {n.Id} : « {n.Title} » ({n.Chapter.Title}, {TutorPromptBuilder.LevelLabel(n.Chapter.SchoolLevel)}), maîtrise {Percent(masteries, n.Id)}\n");
+        sb.Append("Choisis celle qui correspond à sa demande avec choisir_notion ; si plusieurs conviennent vraiment, demande-lui laquelle.");
+        return new AiToolOutcome(sb.ToString());
     }
 
     private async Task<AiToolOutcome> ChooseNotionAsync(JsonElement input, CancellationToken ct)
@@ -243,7 +269,12 @@ public sealed class CourseTutorSession : ITutorSession
 
     private static string DescribeCourse(TutorPromptContext context) => context.Notion is { } notion
         ? $"La notion du cours est « {notion.Title} » : elle est fixée, inutile d'appeler choisir_notion sauf si l'élève demande à changer. Appelle lire_progression au début si tu veux le détail de ses prérequis."
-        : "Aucune notion n'est encore choisie : commence par appeler lire_progression, puis choisir_notion avec la première notion suggérée (ou celle que demande l'élève), et annonce-la à l'élève.";
+        : """
+          **Aucune notion n'est encore choisie : c'est l'élève qui décide de ce qu'on travaille.**
+          - Pour ouvrir la séance, appelle lire_progression, puis salue l'élève par son prénom et demande-lui ce qu'il veut travailler aujourd'hui, en deux ou trois phrases au plus. Tu peux citer en une phrase deux ou trois idées tirées des suggestions (« par exemple… »). N'explique rien, ne dessine rien et ne choisis aucune notion tant qu'il n'a pas répondu.
+          - Quand il dit ce qu'il veut travailler (un chapitre, une notion, un contrôle à préparer, un exercice qui le bloque), trouve la notion avec chercher_notion, puis appelle choisir_notion et annonce-la. S'il te laisse choisir (« je ne sais pas », « ce que tu veux »), prends la première suggestion de lire_progression.
+          - S'il décrit un exercice précis, choisis la notion de cet exercice et travaille-le avec lui.
+          """;
 
     /// <summary>The exercises already given in this course, with what is needed to go on with them.</summary>
     public static string DescribeExercises(IReadOnlyList<Exercise> exercises)

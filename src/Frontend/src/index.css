@@ -99,6 +99,48 @@ body {
   --mafs-pink: #db2777;
 }
 
+/* The tutor's avatar: blinking, a gentle breathing, a nod while listening, dots while thinking. */
+@keyframes tutor-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes tutor-breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(1.5px); }
+}
+@keyframes tutor-nod {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-3deg); }
+}
+@keyframes tutor-dots {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+.tutor-avatar .tutor-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tutor-blink 4.5s infinite;
+}
+.tutor-avatar .tutor-head {
+  transform-origin: 100px 140px;
+  animation: tutor-breathe 4s ease-in-out infinite;
+}
+.tutor-avatar.tutor-listening .tutor-head {
+  animation: tutor-nod 1.6s ease-in-out infinite;
+}
+.tutor-avatar .tutor-thought circle {
+  animation: tutor-dots 1.2s infinite;
+}
+.tutor-avatar .tutor-thought circle:nth-child(2) { animation-delay: 0.2s; }
+.tutor-avatar .tutor-thought circle:nth-child(3) { animation-delay: 0.4s; }
+@media (prefers-reduced-motion: reduce) {
+  .tutor-avatar .tutor-eyes,
+  .tutor-avatar .tutor-head,
+  .tutor-avatar .tutor-thought circle {
+    animation: none;
+  }
+}
+
 @keyframes typing-dot {
   0%,
   80%,

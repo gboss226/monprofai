@@ -20,6 +20,8 @@ export interface SpeechSynthesizer {
   speak(text: string): Promise<void>
   /** Optional: prepares a sentence that will be spoken soon, so that it starts without delay. */
   prefetch?(text: string): void
+  /** Optional: loudness of the voice right now (0 to 1), null when unknown. Moves the tutor's mouth. */
+  level?(): number | null
   /** Stops speaking now and drops what was queued. */
   cancel(): void
 }
@@ -169,8 +171,13 @@ class ServerSynthesizer implements SpeechSynthesizer {
     if (!blob) return this.fallback.speak(text)
 
     const url = URL.createObjectURL(blob)
+    const analyser = await this.analyserReady()
     await new Promise<void>((resolve) => {
       const audio = new Audio(url)
+      if (analyser && this.context) {
+        // Through the analyser, to know how loud the voice is (the tutor's mouth follows it).
+        this.context.createMediaElementSource(audio).connect(analyser)
+      }
       this.audio = audio
       this.finish = resolve
       audio.onended = () => resolve()
@@ -188,6 +195,35 @@ class ServerSynthesizer implements SpeechSynthesizer {
     this.audio?.pause()
     this.finish?.()
     this.fallback.cancel()
+  }
+
+  private context: AudioContext | null = null
+  private analyser: AnalyserNode | null = null
+  private samples: Float32Array<ArrayBuffer> | null = null
+
+  /** The analyser, once the audio context runs; null if the browser keeps it suspended (then the sound plays directly). */
+  private async analyserReady(): Promise<AnalyserNode | null> {
+    try {
+      if (!this.context) {
+        this.context = new AudioContext()
+        this.analyser = this.context.createAnalyser()
+        this.analyser.fftSize = 512
+        this.analyser.connect(this.context.destination)
+        this.samples = new Float32Array(new ArrayBuffer(this.analyser.fftSize * 4))
+      }
+      if (this.context.state !== 'running') await this.context.resume()
+      return this.context.state === 'running' ? this.analyser : null
+    } catch {
+      return null
+    }
+  }
+
+  level(): number | null {
+    if (!this.audio || this.audio.paused || !this.analyser || !this.samples) return null
+    this.analyser.getFloatTimeDomainData(this.samples)
+    let sum = 0
+    for (const s of this.samples) sum += s * s
+    return Math.min(1, Math.sqrt(sum / this.samples.length) * 4)
   }
 }
 
@@ -330,6 +366,10 @@ class AutoSynthesizer implements SpeechSynthesizer {
 
   async speak(text: string) {
     return (await serverVoiceStatus()).speech ? this.server.speak(text) : this.browser.speak(text)
+  }
+
+  level() {
+    return this.server.level()
   }
 
   cancel() {

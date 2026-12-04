@@ -6,14 +6,20 @@ import { Board } from './Board'
  * The board beside the chat on large screens, above it on phones (folded on demand so the chat stays usable).
  * `children` adds content under the board, such as the student's sheet in a course.
  */
-export function BoardPanel({ board, children }: { board: BoardState; children?: ReactNode }) {
+export function BoardPanel({
+  board,
+  children,
+  className = 'shrink-0 border-b border-gray-200 bg-gray-100 lg:order-2 lg:w-1/2 lg:border-b-0 lg:border-l lg:overflow-y-auto',
+}: {
+  board: BoardState
+  children?: ReactNode
+  /** Placement in the page (the default puts it beside the chat on large screens). */
+  className?: string
+}) {
   const [open, setOpen] = useState(true)
 
   return (
-    <section
-      className="shrink-0 border-b border-gray-200 bg-gray-100 lg:order-2 lg:w-1/2 lg:border-b-0 lg:border-l lg:overflow-y-auto"
-      aria-label="Tableau"
-    >
+    <section className={className} aria-label="Tableau">
       <div className="flex items-center justify-between px-3 py-2 lg:hidden">
         <span className="text-xs font-semibold uppercase tracking-wide text-gray-600">Tableau</span>
         <button

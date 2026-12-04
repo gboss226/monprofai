@@ -10,6 +10,7 @@ import { CopyCapture } from '../components/CopyCapture'
 import { CourseExerciseCard } from '../components/CourseExerciseCard'
 import { MathMarkdown } from '../components/MathMarkdown'
 import { StudentSheet } from '../components/StudentSheet'
+import { TutorAvatar, TutorMood } from '../components/TutorAvatar'
 import { BoardAction, isBoardAction, replayBoard } from '../types/board'
 import { percent } from '../types/progress'
 import { ChatMessage } from '../types/tutor'
@@ -17,7 +18,9 @@ import { createSpeechServices } from '../voice/speechServices'
 import { usePlayback } from '../voice/usePlayback'
 
 const MAX_MESSAGE_LENGTH = 2000
-const START_MESSAGE = 'Bonjour, je suis prêt à commencer le cours.'
+/** Sent (hidden) when a course opens: from a notion the tutor starts on it; otherwise he asks what to work on. */
+const START_ON_NOTION = 'Bonjour, je suis prêt à commencer le cours.'
+const START_FREE = 'Bonjour !'
 const END_MESSAGE = 'Je voudrais terminer le cours. Tu peux faire le bilan ?'
 
 let nextId = 1
@@ -127,7 +130,8 @@ export function CoursePage() {
       .then(([conversation, course]) => {
         setMessages(
           conversation.messages
-            .filter((m) => m.content.trim())
+            // The opening message was sent by the page, not typed by the student: keep it hidden.
+            .filter((m, i) => m.content.trim() && !(i === 0 && m.role === 'user' && [START_FREE, START_ON_NOTION].includes(m.content)))
             .map((m) => ({ id: nextId++, role: m.role, content: m.content, status: 'done' }))
         )
         setBoardActions(conversation.messages.flatMap((m) => (m.board ?? []).filter(isBoardAction)))
@@ -259,7 +263,7 @@ export function CoursePage() {
     const timer = window.setTimeout(() => {
       if (started.current) return
       started.current = true
-      send(START_MESSAGE, { hidden: true })
+      send(params.notionId ? START_ON_NOTION : START_FREE, { hidden: true })
     }, 0)
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -287,26 +291,52 @@ export function CoursePage() {
 
   const succeeded = exercises.filter((e) => e.result?.succeeded).length
   const currentId = exercises[exercises.length - 1]?.id
+  const answering = messages[messages.length - 1]
+  const mood: TutorMood = listening
+    ? 'listening'
+    : playback.speaking
+      ? 'speaking'
+      : streaming
+        ? !voiceOn && answering?.role === 'assistant' && answering.content
+          ? 'speaking'
+          : 'thinking'
+        : 'idle'
+  const status = voiceError
+    ? voiceError
+    : {
+        listening: 'Je t’écoute… parle puis fais une pause.',
+        speaking: voiceOn ? 'Je t’explique… (appuie sur le micro pour m’interrompre)' : 'Je t’écris ma réponse…',
+        thinking: 'Je réfléchis…',
+        idle: conversationIdRef.current ? 'À toi ! Réponds-moi au micro ou par écrit.' : 'J’arrive…',
+      }[mood]
+  const lastMastery = [...exercises].reverse().find((e) => e.result)?.result?.masteryAfter
 
   return (
-    <div className="h-[100dvh] flex flex-col bg-gray-50">
-      <header className="bg-white shadow-sm shrink-0">
-        <div className="px-4 py-3 flex items-center gap-3">
-          <Link to="/dashboard" className="text-gray-500 hover:text-gray-800 p-2 -ml-2 rounded shrink-0" aria-label="Quitter le cours">
+    <div className="h-[100dvh] flex flex-col bg-slate-100">
+      <header className="shrink-0 bg-gradient-to-r from-blue-800 to-indigo-700 text-white shadow">
+        <div className="px-3 sm:px-4 py-2.5 flex items-center gap-3">
+          <Link to="/dashboard" className="text-blue-100 hover:text-white p-2 -ml-1 rounded shrink-0" aria-label="Quitter le cours">
             ←
           </Link>
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-gray-500">Cours avec ton prof IA</p>
-            <h1 className="font-semibold text-gray-900 leading-snug truncate">
-              {notionTitle ?? (loadError ? 'Introuvable' : 'Choix de la notion…')}
+            <p className="text-[11px] uppercase tracking-wider text-blue-200">Cours particulier</p>
+            <h1 className="font-semibold leading-snug truncate">
+              {notionTitle ?? (loadError ? 'Introuvable' : loading || params.notionId ? '…' : 'Nouveau cours')}
             </h1>
           </div>
+          {exercises.length > 0 && (
+            <div className="hidden sm:flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs" title="Exercices réussis dans cette séance">
+              <span aria-hidden>✅</span>
+              {succeeded}/{exercises.length}
+              {lastMastery !== undefined && <span className="text-blue-100">· maîtrise {percent(lastMastery)}</span>}
+            </div>
+          )}
           {speech.synthesizer.supported && (
             <button
               onClick={toggleVoice}
               aria-pressed={voiceOn}
               title={voiceOn ? 'Couper la voix du prof' : 'Activer la voix du prof'}
-              className={`shrink-0 h-9 w-9 rounded-full border text-base ${voiceOn ? 'border-blue-600 bg-blue-50' : 'border-gray-300'}`}
+              className={`shrink-0 h-9 w-9 rounded-full text-base ${voiceOn ? 'bg-white/25' : 'bg-white/10 opacity-70'} hover:bg-white/30`}
             >
               <span aria-hidden>{voiceOn ? '🔊' : '🔇'}</span>
               <span className="sr-only">{voiceOn ? 'Couper la voix du prof' : 'Activer la voix du prof'}</span>
@@ -315,24 +345,41 @@ export function CoursePage() {
           <button
             onClick={finish}
             disabled={!conversationIdRef.current}
-            className="shrink-0 h-9 px-4 rounded-full border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+            className="shrink-0 h-9 px-4 rounded-full bg-white text-blue-800 text-sm font-semibold hover:bg-blue-50 disabled:opacity-40"
           >
             Terminer
           </button>
         </div>
       </header>
 
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-        <BoardPanel board={board}>
-          <StudentSheet
-            annotations={board.annotations}
-            canSend={!streaming && Boolean(conversationIdRef.current)}
-            onShow={(capture) => send('Regarde ce que j’ai écrit sur ma feuille.', { images: [{ data: capture }] })}
-          />
-        </BoardPanel>
+      {/* Phones: tutor, board, conversation, input, one under the other. Large screens: the tutor and the
+          conversation on the left, the board and the student's sheet on the right. */}
+      <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(380px,42%)_1fr]">
+        <div className="contents lg:flex lg:flex-col lg:min-h-0 lg:border-r lg:border-slate-200 lg:bg-white">
+          <section
+            className="order-1 shrink-0 bg-white border-b border-slate-200 px-3 py-2 lg:px-5 lg:py-5 flex items-center gap-3 lg:flex-col lg:text-center"
+            aria-label="Ton prof"
+          >
+            <TutorAvatar mood={mood} getLevel={speech.synthesizer.level ? () => speech.synthesizer.level!() : undefined} size={56} className="shrink-0 lg:hidden" />
+            <TutorAvatar mood={mood} getLevel={speech.synthesizer.level ? () => speech.synthesizer.level!() : undefined} size={150} className="hidden lg:block drop-shadow" />
+            <div className="min-w-0 flex-1 lg:flex-none lg:w-full">
+              <p className="font-semibold text-slate-900 leading-tight">
+                Paul <span className="font-normal text-slate-500">· ton prof de maths</span>
+              </p>
+              <p className={`text-sm leading-snug ${voiceError ? 'text-red-700' : 'text-slate-600'}`} role="status">
+                {mood !== 'idle' && !voiceError && <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle ${mood === 'listening' ? 'bg-red-500 animate-pulse' : mood === 'speaking' ? 'bg-green-500' : 'bg-amber-400 animate-pulse'}`} aria-hidden />}
+                {status}
+              </p>
+              {playback.saying && (
+                <div className="hidden lg:block mt-3 rounded-xl bg-slate-900/90 text-white text-sm px-4 py-2 text-left max-h-24 overflow-hidden" aria-hidden>
+                  <MathMarkdown content={playback.saying} />
+                </div>
+              )}
+            </div>
+          </section>
 
-        <div ref={scrollRef} className="relative flex-1 min-h-0 overflow-y-auto" aria-live="polite">
-          <div className="max-w-2xl mx-auto px-3 sm:px-4 py-4 space-y-4">
+          <div ref={scrollRef} className="order-3 relative flex-1 min-h-0 overflow-y-auto" aria-live="polite">
+            <div className="max-w-2xl mx-auto px-3 sm:px-4 py-4 space-y-4">
             {loadError && (
               <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
                 {loadError} <Link to="/cours" className="underline font-medium">Commencer un nouveau cours</Link>
@@ -363,30 +410,24 @@ export function CoursePage() {
               <Bubble key={m.id} message={m} />
             ))}
 
-            {exercises.length > 0 && (
-              <section className="space-y-3" aria-label="Exercices de la séance">
-                {exercises.map((e, i) => (
-                  <CourseExerciseCard key={e.id} exercise={e} number={i + 1} current={e.id === currentId && !e.result} />
-                ))}
-              </section>
-            )}
+              {exercises.length > 0 && (
+                <section className="space-y-3" aria-label="Exercices de la séance">
+                  {exercises.map((e, i) => (
+                    <CourseExerciseCard key={e.id} exercise={e} number={i + 1} current={e.id === currentId && !e.result} />
+                  ))}
+                </section>
+              )}
+            </div>
           </div>
-        </div>
-      </div>
 
-      <form onSubmit={onSubmit} className="bg-white border-t border-gray-200 shrink-0" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        {(voiceError || listening || playback.speaking) && (
-          <p className={`max-w-3xl mx-auto px-4 pt-2 text-xs ${voiceError ? 'text-red-700' : 'text-gray-500'}`} role="status">
-            {voiceError ?? (listening ? 'Je t’écoute… parle puis fais une pause.' : 'Le prof parle. Appuie sur le micro pour l’interrompre.')}
-          </p>
-        )}
+      <form onSubmit={onSubmit} className="order-4 bg-white border-t border-slate-200 shrink-0" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="max-w-3xl mx-auto px-3 sm:px-4 py-3 flex items-end gap-2">
           {speech.recognizer.supported && (
             <button
               type="button"
               onClick={toggleListening}
               aria-pressed={listening}
-              className={`h-11 w-11 rounded-full shrink-0 text-lg ${listening ? 'bg-red-600 text-white animate-pulse' : 'bg-gray-100 hover:bg-gray-200'}`}
+              className={`h-12 w-12 rounded-full shrink-0 text-xl shadow ${listening ? 'bg-red-600 text-white animate-pulse' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
               title={listening ? 'Arrêter d’écouter' : 'Parler au prof'}
             >
               <span aria-hidden>🎤</span>
@@ -420,6 +461,19 @@ export function CoursePage() {
           )}
         </div>
       </form>
+        </div>
+
+        <BoardPanel
+          board={board}
+          className="order-2 shrink-0 border-b border-slate-200 bg-slate-100 lg:border-b-0 lg:min-h-0 lg:overflow-y-auto"
+        >
+          <StudentSheet
+            annotations={board.annotations}
+            canSend={!streaming && Boolean(conversationIdRef.current)}
+            onShow={(capture) => send('Regarde ce que j’ai écrit sur ma feuille.', { images: [{ data: capture }] })}
+          />
+        </BoardPanel>
+      </div>
     </div>
   )
 }
@@ -436,8 +490,9 @@ function Bubble({ message }: { message: ChatMessage }) {
   }
   const waiting = message.status === 'streaming' && !message.content
   return (
-    <div className="flex justify-start">
-      <div className="max-w-[92%] min-w-0 bg-white border border-gray-200 text-gray-900 rounded-2xl rounded-bl-md px-4 py-3 shadow-sm">
+    <div className="flex justify-start items-end gap-2">
+      <TutorAvatar mood="idle" size={30} className="shrink-0 mb-1" />
+      <div className="max-w-[88%] min-w-0 bg-white border border-slate-200 text-gray-900 rounded-2xl rounded-bl-md px-4 py-3 shadow-sm">
         {waiting ? (
           <span className="flex items-center gap-1.5 py-1" role="status" aria-label="Le prof prépare sa réponse">
             <span className="typing-dot w-2 h-2 rounded-full bg-gray-500" />

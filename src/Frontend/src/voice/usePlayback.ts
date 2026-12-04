@@ -16,6 +16,8 @@ export function usePlayback(synthesizer: SpeechSynthesizer, applyBoard: (action:
   const running = useRef(false)
   const generation = useRef(0)
   const [speaking, setSpeaking] = useState(false)
+  /** The sentence being said, for the subtitle under the tutor. */
+  const [saying, setSaying] = useState<string | null>(null)
   const applyRef = useRef(applyBoard)
   applyRef.current = applyBoard
   /** Time the last student message was sent, to measure how long the tutor takes to start talking. */
@@ -38,10 +40,14 @@ export function usePlayback(synthesizer: SpeechSynthesizer, applyBoard: (action:
         sentAt.current = null
       }
       setSpeaking(true)
+      setSaying(item.text)
       await synthesizer.speak(text)
     }
     running.current = false
-    if (myGeneration === generation.current) setSpeaking(false)
+    if (myGeneration === generation.current) {
+      setSpeaking(false)
+      setSaying(null)
+    }
   }, [synthesizer])
 
   /** Queues a sentence and lets the voice service prepare it while earlier ones are spoken. */
@@ -100,6 +106,7 @@ export function usePlayback(synthesizer: SpeechSynthesizer, applyBoard: (action:
     pending.forEach((item) => item.kind === 'board' && applyRef.current(item.action))
     running.current = false
     setSpeaking(false)
+    setSaying(null)
   }, [synthesizer])
 
   const markSent = useCallback(() => {
@@ -108,5 +115,5 @@ export function usePlayback(synthesizer: SpeechSynthesizer, applyBoard: (action:
 
   useEffect(() => () => synthesizer.cancel(), [synthesizer])
 
-  return { pushText, pushBoard, flush, interrupt, speaking, markSent }
+  return { pushText, pushBoard, flush, interrupt, speaking, saying, markSent }
 }
