@@ -1,4 +1,5 @@
 import { API_BASE_URL } from './client'
+import { BoardAction, isBoardAction } from '../types/board'
 
 const GENERIC_ERROR = "Ton professeur IA n'est pas disponible pour le moment. Réessaie plus tard."
 
@@ -19,12 +20,35 @@ export interface AskTutorPayload {
   message: string
   conversationId?: string
   notionId?: string
+  /** For a new conversation: "chat" (default) or "course". */
+  mode?: 'chat' | 'course'
+  /** At most two pictures as data URLs (a capture of the student's sheet, a photo of his copy). */
+  images?: { data: string }[]
 }
 
 export interface StreamHandlers {
   /** Called first, with the conversation the question was saved in. */
   onConversation?: (conversationId: string) => void
   onChunk: (text: string) => void
+  /** A whiteboard action, in the order the tutor made it relative to its text. */
+  onBoard?: (action: BoardAction) => void
+  /** A course event (notion chosen, exercise given, hint, answer recorded), in a guided course. */
+  onCourse?: (event: CourseEvent) => void
+}
+
+/** Course events sent by the server's course tools (CourseTutorSession). */
+export type CourseEvent =
+  | { type: 'notion'; notion_id: string; titre: string; chapitre: string }
+  | { type: 'exercice'; exercice_id: string; enonce: string }
+  | { type: 'indice'; exercice_id: string; niveau: number; titre: string; contenu: string; resultat?: CourseResult }
+  | { type: 'reponse'; exercice_id: string; reponse: string; juste: boolean; resultat?: CourseResult }
+
+export interface CourseResult {
+  reussi: boolean
+  indices: number
+  essais: number
+  maitrise_avant: number
+  maitrise_apres: number
 }
 
 /**
@@ -95,6 +119,14 @@ function handleFrame(frame: string, handlers: StreamHandlers): 'done' | 'continu
   if (event === 'done') return 'done'
   if (event === 'conversation') {
     handlers.onConversation?.(data.conversationId)
+    return 'continue'
+  }
+  if (event === 'board') {
+    if (isBoardAction(data)) handlers.onBoard?.(data)
+    return 'continue'
+  }
+  if (event === 'course') {
+    if (data && typeof data.type === 'string') handlers.onCourse?.(data as CourseEvent)
     return 'continue'
   }
   if (event === 'error') throw new TutorError(data.message ?? GENERIC_ERROR, data.code)

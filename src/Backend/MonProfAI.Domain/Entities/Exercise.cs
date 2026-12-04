@@ -19,10 +19,17 @@ public class Exercise
 
     public ExerciseStatus Status { get; set; }
 
+    /// <summary>The course in which the tutor gave this exercise; null for an exercise the student entered.</summary>
+    public Guid? ConversationId { get; set; }
+    public Conversation? Conversation { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public ICollection<ExerciseHint> Hints { get; set; } = new List<ExerciseHint>();
     public ICollection<ExerciseAttempt> Attempts { get; set; } = new List<ExerciseAttempt>();
+
+    /// <summary>Set once the exercise is over; null while the student is still working on it.</summary>
+    public ExerciseResult? Result { get; set; }
 }
 
 /// <summary>

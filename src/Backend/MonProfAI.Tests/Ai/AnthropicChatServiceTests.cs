@@ -65,6 +65,80 @@ public class AnthropicChatServiceTests
         Assert.Equal("Recopie l'énoncé.", content[1].GetProperty("text").GetString());
     }
 
+    private static string ToolTurnSse()
+    {
+        var sb = new System.Text.StringBuilder();
+        void Event(string name, string data) => sb.Append($"event: {name}\ndata: {data}\n\n");
+        Event("message_start", """{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":1}}}""");
+        Event("content_block_start", """{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}""");
+        Event("content_block_delta", """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Je place le point."}}""");
+        Event("content_block_delta", """{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"sig-123"}}""");
+        Event("content_block_stop", """{"type":"content_block_stop","index":0}""");
+        Event("content_block_start", """{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}""");
+        Event("content_block_delta", """{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Voici A. "}}""");
+        Event("content_block_stop", """{"type":"content_block_stop","index":1}""");
+        Event("content_block_start", """{"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"toolu_1","name":"dessiner_point","input":{}}}""");
+        Event("content_block_delta", """{"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{\"nom\":\"A\","}}""");
+        Event("content_block_delta", """{"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"\"x\":1,\"y\":2}"}}""");
+        Event("content_block_stop", """{"type":"content_block_stop","index":2}""");
+        Event("message_delta", """{"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"output_tokens":20}}""");
+        Event("message_stop", """{"type":"message_stop"}""");
+        return sb.ToString();
+    }
+
+    [Fact]
+    public async Task RunAgentAsync_RunsToolsAndReplaysTheTurnVerbatim()
+    {
+        var call = 0;
+        var handler = new FakeAnthropicHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                ++call == 1 ? ToolTurnSse() : FakeAnthropicHandler.Sse(new[] { "Il est placé." }, "end_turn"),
+                System.Text.Encoding.UTF8, "text/event-stream"),
+        }));
+        var executed = new List<(string Name, string Input)>();
+        AiToolExecutor execute = (name, input, _) =>
+        {
+            executed.Add((name, input.GetRawText()));
+            return Task.FromResult(new AiToolOutcome("Fait.", Payload: "action"));
+        };
+        var tool = new AiTool("dessiner_point", "Place un point.",
+            System.Text.Json.JsonDocument.Parse("""{"type":"object","properties":{"nom":{"type":"string"}},"required":["nom"]}""").RootElement);
+
+        var events = new List<AiAgentEvent>();
+        await foreach (var e in NewService(handler).RunAgentAsync(Question, new[] { tool }, execute))
+            events.Add(e);
+
+        // Text, then the tool call (once complete), then the text of the next step.
+        Assert.Equal("Voici A. ", Assert.IsType<AiTextDelta>(events[0]).Text);
+        var called = Assert.IsType<AiToolCalled>(events[1]);
+        Assert.Equal("dessiner_point", called.Name);
+        Assert.Equal("action", called.Outcome.Payload);
+        Assert.Equal("Il est placé.", Assert.IsType<AiTextDelta>(events[2]).Text);
+        Assert.Equal(("dessiner_point", """{"nom":"A","x":1,"y":2}"""), Assert.Single(executed));
+
+        // The first request declares the tool with eager input streaming.
+        using var first = System.Text.Json.JsonDocument.Parse(handler.Bodies[0]);
+        var declared = first.RootElement.GetProperty("tools")[0];
+        Assert.Equal("dessiner_point", declared.GetProperty("name").GetString());
+        Assert.True(declared.GetProperty("eager_input_streaming").GetBoolean());
+
+        // The second request replays the whole assistant turn (reasoning and signature untouched) and the result.
+        using var second = System.Text.Json.JsonDocument.Parse(handler.Bodies[1]);
+        var messages = second.RootElement.GetProperty("messages");
+        Assert.Equal(3, messages.GetArrayLength());
+        var assistant = messages[1].GetProperty("content");
+        Assert.Equal("thinking", assistant[0].GetProperty("type").GetString());
+        Assert.Equal("Je place le point.", assistant[0].GetProperty("thinking").GetString());
+        Assert.Equal("sig-123", assistant[0].GetProperty("signature").GetString());
+        Assert.Equal("Voici A. ", assistant[1].GetProperty("text").GetString());
+        Assert.Equal("toolu_1", assistant[2].GetProperty("id").GetString());
+        Assert.Equal(2, assistant[2].GetProperty("input").GetProperty("y").GetInt32());
+        var result = messages[2].GetProperty("content")[0];
+        Assert.Equal("tool_result", result.GetProperty("type").GetString());
+        Assert.Equal("toolu_1", result.GetProperty("tool_use_id").GetString());
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests, "rate_limit_error", AiErrorKind.QuotaExceeded)]
     [InlineData(HttpStatusCode.PaymentRequired, "billing_error", AiErrorKind.QuotaExceeded)]

@@ -20,6 +20,8 @@ public class NotionRepository : INotionRepository
             .AsNoTracking()
             .Include(s => s.Chapters)
             .ThenInclude(c => c.Notions)
+            .ThenInclude(n => n.Prerequisites)
+            .AsSplitQuery()
             .OrderBy(s => s.Name)
             .ToListAsync(cancellationToken);
     }
@@ -43,5 +45,14 @@ public class NotionRepository : INotionRepository
             .AsNoTracking()
             .Where(m => m.UserId == userId && notionIds.Contains(m.NotionId))
             .ToDictionaryAsync(m => m.NotionId, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<NotionMastery>> GetAllMasteriesAsync(
+        Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await _context.NotionMasteries
+            .AsNoTracking()
+            .Where(m => m.UserId == userId)
+            .ToListAsync(cancellationToken);
     }
 }
