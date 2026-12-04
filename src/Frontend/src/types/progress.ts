@@ -18,9 +18,26 @@ export interface RecentResult {
   completedAt: string
 }
 
+/** The student's latest course, for "la dernière fois…". */
+export interface LastCourse {
+  conversationId: string
+  notionId: string | null
+  notionTitle: string | null
+  /** The tutor's summary, or the facts of the course. */
+  summary: string
+  updatedAt: string
+}
+
 export interface Progress {
   masteries: NotionMastery[]
   recentResults: RecentResult[]
+  lastCourse: LastCourse | null
+}
+
+/** A colour from red (0) to green (1) for the notion map; grey when never worked on. */
+export function masteryColor(score: number | undefined): string {
+  if (score === undefined) return 'hsl(220 14% 84%)'
+  return `hsl(${Math.round(Math.min(1, Math.max(0, score)) * 125)} 70% ${48 - score * 6}%)`
 }
 
 export interface MasteryLevel {

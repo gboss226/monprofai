@@ -162,3 +162,41 @@ body {
     opacity: 0.6;
   }
 }
+
+/* Flashcards: the card turns over on a click. */
+.flip-card {
+  perspective: 1400px;
+}
+.flip-inner {
+  transition: transform 0.55s cubic-bezier(0.3, 0.7, 0.2, 1);
+  transform-style: preserve-3d;
+}
+.flip-inner.flipped {
+  transform: rotateY(180deg);
+}
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-back {
+  transform: rotateY(180deg);
+}
+.flashcard-content .tutor-markdown p {
+  margin: 0.25rem 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flip-inner {
+    transition: none;
+  }
+}
+
+/* « Je n'ai pas compris »: shown on hover with a mouse, always on touch screens. */
+@media (hover: hover) {
+  .not-understood {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .group:hover .not-understood {
+    opacity: 1;
+  }
+}

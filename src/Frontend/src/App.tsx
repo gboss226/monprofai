@@ -13,6 +13,9 @@ const ExerciseNew = lazy(() => import('./pages/ExerciseNew').then((m) => ({ defa
 const ExerciseSolve = lazy(() => import('./pages/ExerciseSolve').then((m) => ({ default: m.ExerciseSolve })))
 const Progress = lazy(() => import('./pages/Progress').then((m) => ({ default: m.Progress })))
 const CoursePage = lazy(() => import('./pages/CoursePage').then((m) => ({ default: m.CoursePage })))
+const NotionMap = lazy(() => import('./pages/NotionMap').then((m) => ({ default: m.NotionMap })))
+const Flashcards = lazy(() => import('./pages/Flashcards').then((m) => ({ default: m.Flashcards })))
+const StudyPlanPage = lazy(() => import('./pages/StudyPlanPage').then((m) => ({ default: m.StudyPlanPage })))
 
 const loading = <p className="p-6 text-gray-500">Chargement…</p>
 
@@ -100,6 +103,23 @@ function App() {
                 <Suspense fallback={loading}>
                   <CoursePage />
                 </Suspense>
+              </ProtectedRoute>
+            }
+          />
+        ))}
+        {(
+          [
+            ['/carte', <NotionMap />],
+            ['/flashcards/:notionId', <Flashcards />],
+            ['/plan', <StudyPlanPage />],
+          ] as const
+        ).map(([path, page]) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={loading}>{page}</Suspense>
               </ProtectedRoute>
             }
           />

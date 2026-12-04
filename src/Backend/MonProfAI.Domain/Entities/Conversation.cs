@@ -19,6 +19,13 @@ public class Conversation
     /// <summary>Time of the last message, used to sort the student's history.</summary>
     public DateTime UpdatedAt { get; set; }
 
+    /// <summary>
+    /// The tutor's summary of a course (what was done, what to go back over), written when he makes the review.
+    /// The next course starts from it. Null until then.
+    /// </summary>
+    public string? Summary { get; set; }
+    public DateTime? SummarizedAt { get; set; }
+
     public ICollection<ConversationMessage> Messages { get; set; } = new List<ConversationMessage>();
 }
 

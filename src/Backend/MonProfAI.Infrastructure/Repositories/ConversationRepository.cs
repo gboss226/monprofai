@@ -35,6 +35,27 @@ public class ConversationRepository : IConversationRepository
         await _context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Conversation>> ListRecentCoursesAsync(
+        Guid userId, Guid? excludeId, int count, CancellationToken cancellationToken = default)
+    {
+        return await _context.Conversations
+            .AsNoTracking()
+            .Include(c => c.Notion)
+            .Where(c => c.UserId == userId && c.Mode == ConversationMode.Course && c.Id != excludeId && c.Messages.Any())
+            .OrderByDescending(c => c.UpdatedAt)
+            .Take(count)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task SetSummaryAsync(Guid conversationId, Guid userId, string summary, CancellationToken cancellationToken = default)
+    {
+        var conversation = await _context.Conversations
+            .FirstAsync(c => c.Id == conversationId && c.UserId == userId, cancellationToken);
+        conversation.Summary = summary;
+        conversation.SummarizedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
     public Task<Conversation?> GetOwnedAsync(Guid conversationId, Guid userId, CancellationToken cancellationToken = default)
     {
         return _context.Conversations

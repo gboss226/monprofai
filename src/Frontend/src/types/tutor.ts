@@ -3,6 +3,8 @@ export interface NotionDto {
   order: number
   title: string
   shortDescription: string | null
+  /** Notions to master before this one. */
+  prerequisiteIds?: string[]
 }
 
 export interface ChapterDto {

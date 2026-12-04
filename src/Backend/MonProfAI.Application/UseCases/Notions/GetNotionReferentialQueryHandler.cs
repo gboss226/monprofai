@@ -32,7 +32,8 @@ public class GetNotionReferentialQueryHandler : IRequestHandler<GetNotionReferen
                         c.Title,
                         c.Notions
                             .OrderBy(n => n.Order)
-                            .Select(n => new NotionDto(n.Id, n.Order, n.Title, n.ShortDescription))
+                            .Select(n => new NotionDto(n.Id, n.Order, n.Title, n.ShortDescription,
+                                n.Prerequisites.Select(p => p.PrerequisiteNotionId).ToList()))
                             .ToList()))
                     .ToList()))
             .ToList();

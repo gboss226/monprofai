@@ -5,7 +5,7 @@ import { getConversation } from '../api/conversations'
 import { findNotion, getReferential } from '../api/notions'
 import { streamTutorAnswer, TutorError } from '../api/tutor'
 import { BoardPanel } from '../components/BoardPanel'
-import { MathMarkdown } from '../components/MathMarkdown'
+import { ExplainableBlocks, notUnderstoodMessage } from '../components/ExplainableBlocks'
 import { BoardAction, isBoardAction, isBoardEmpty, replayBoard } from '../types/board'
 import { SCHOOL_LEVELS } from '../types/learnerProfile'
 import { ChatMessage, NotionContext } from '../types/tutor'
@@ -263,7 +263,11 @@ export function TutorChat() {
           )}
 
           {messages.map((m) => (
-            <MessageBubble key={m.id} message={m} />
+            <MessageBubble
+              key={m.id}
+              message={m}
+              onNotUnderstood={!streaming && ready ? (block) => send(notUnderstoodMessage(block)) : undefined}
+            />
           ))}
         </div>
       </div>
@@ -314,7 +318,7 @@ export function TutorChat() {
   )
 }
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+function MessageBubble({ message, onNotUnderstood }: { message: ChatMessage; onNotUnderstood?: (block: string) => void }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -336,7 +340,9 @@ function MessageBubble({ message }: { message: ChatMessage }) {
             <span className="typing-dot w-2 h-2 rounded-full bg-gray-500" style={{ animationDelay: '0.3s' }} />
           </span>
         ) : (
-          message.content && <MathMarkdown content={message.content} />
+          message.content && (
+            <ExplainableBlocks content={message.content} onNotUnderstood={message.status === 'done' ? onNotUnderstood : undefined} />
+          )
         )}
         {message.error && (
           <p className={`text-sm text-red-700 ${message.content ? 'mt-2 pt-2 border-t border-gray-100' : ''}`}>

@@ -9,6 +9,7 @@ import { BoardPanel } from '../components/BoardPanel'
 import { CopyCapture } from '../components/CopyCapture'
 import { CourseExerciseCard } from '../components/CourseExerciseCard'
 import { CourseTimer, pauseTimer, resumeTimer, TimerState } from '../components/CourseTimer'
+import { ExplainableBlocks, notUnderstoodMessage } from '../components/ExplainableBlocks'
 import { MathMarkdown } from '../components/MathMarkdown'
 import { StudentSheet } from '../components/StudentSheet'
 import { TutorAvatar, TutorMood } from '../components/TutorAvatar'
@@ -103,6 +104,7 @@ export function CoursePage() {
 
   const conversationIdRef = useRef<string | null>(null)
   const [notionTitle, setNotionTitle] = useState<string | null>(null)
+  const [courseNotionId, setCourseNotionId] = useState<string | null>(params.notionId ?? null)
   const [loading, setLoading] = useState(Boolean(params.conversationId))
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -153,6 +155,7 @@ export function CoursePage() {
       const course: Course = await getCourse(id)
       setExercises(course.exercises)
       if (course.notionTitle) setNotionTitle(course.notionTitle)
+      if (course.notionId) setCourseNotionId(course.notionId)
     } catch {
       // The live events already show what happened; the next refresh will catch up.
     }
@@ -180,6 +183,7 @@ export function CoursePage() {
         setBoardActions(conversation.messages.flatMap((m) => (m.board ?? []).filter(isBoardAction)))
         setExercises(course.exercises)
         setNotionTitle(course.notionTitle)
+        setCourseNotionId(course.notionId)
         setTimer(loadTimer(id))
         timerLoaded.current = true
       })
@@ -267,7 +271,10 @@ export function CoursePage() {
           // With the voice on, a drawing waits for the tutor to reach it in his speech.
           onBoard: (action) => playback.pushBoard(action),
           onCourse: (event) => {
-            if (event.type === 'notion') setNotionTitle(event.titre)
+            if (event.type === 'notion') {
+              setNotionTitle(event.titre)
+              setCourseNotionId(event.notion_id)
+            }
             else if (event.type === 'chrono')
               setTimer(
                 event.action === 'demarrer'
@@ -547,14 +554,25 @@ export function CoursePage() {
                     Exercice {i + 1} : {percent(e.result!.masteryBefore)} → {percent(e.result!.masteryAfter)}
                   </p>
                 ))}
-                <Link to="/progress" className="inline-block mt-1 text-sm font-medium text-blue-700 hover:underline">
-                  Voir ma progression
-                </Link>
+                <div className="mt-1 flex flex-wrap gap-4 text-sm font-medium">
+                  <Link to="/carte" className="text-blue-700 hover:underline">
+                    Voir ma carte des notions
+                  </Link>
+                  {courseNotionId && (
+                    <Link to={`/flashcards/${courseNotionId}`} className="text-violet-700 hover:underline">
+                      🃏 Réviser avec les flashcards
+                    </Link>
+                  )}
+                </div>
               </section>
             )}
 
             {messages.map((m) => (
-              <Bubble key={m.id} message={m} />
+              <Bubble
+                key={m.id}
+                message={m}
+                onNotUnderstood={!streaming && conversationIdRef.current ? (block) => send(notUnderstoodMessage(block)) : undefined}
+              />
             ))}
 
               {exercises.length > 0 && (
@@ -653,7 +671,7 @@ export function CoursePage() {
   )
 }
 
-function Bubble({ message }: { message: ChatMessage }) {
+function Bubble({ message, onNotUnderstood }: { message: ChatMessage; onNotUnderstood?: (block: string) => void }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -675,7 +693,9 @@ function Bubble({ message }: { message: ChatMessage }) {
             <span className="typing-dot w-2 h-2 rounded-full bg-gray-500" style={{ animationDelay: '0.3s' }} />
           </span>
         ) : (
-          message.content && <MathMarkdown content={message.content} />
+          message.content && (
+            <ExplainableBlocks content={message.content} onNotUnderstood={message.status === 'done' ? onNotUnderstood : undefined} />
+          )
         )}
         {message.error && <p className="text-sm text-red-700 mt-1">{message.error}</p>}
       </div>

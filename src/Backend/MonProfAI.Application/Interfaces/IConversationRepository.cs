@@ -26,6 +26,16 @@ public interface IConversationRepository
     /// <summary>Saves a message and moves the conversation's <c>UpdatedAt</c> to its date.</summary>
     Task AddMessageAsync(ConversationMessage message, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The student's latest courses that have at least one message, most recent first, with their notion.
+    /// <paramref name="excludeId"/> (the course in progress) is left out.
+    /// </summary>
+    Task<IReadOnlyList<Conversation>> ListRecentCoursesAsync(
+        Guid userId, Guid? excludeId, int count, CancellationToken cancellationToken = default);
+
+    /// <summary>Saves the tutor's summary of one of the student's courses.</summary>
+    Task SetSummaryAsync(Guid conversationId, Guid userId, string summary, CancellationToken cancellationToken = default);
+
     /// <summary>The student's conversations that have at least one message, most recent first.</summary>
     Task<IReadOnlyList<ConversationSummary>> ListForUserAsync(Guid userId, CancellationToken cancellationToken = default);
 }

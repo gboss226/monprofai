@@ -14,6 +14,12 @@ public interface INotionRepository
     Task<IReadOnlyDictionary<Guid, NotionMastery>> GetMasteriesAsync(
         Guid userId, IReadOnlyCollection<Guid> notionIds, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Sets the student's mastery of the given notions to the given scores (from a diagnostic), creating the missing
+    /// ones. The count of finished exercises does not change.
+    /// </summary>
+    Task SetMasteriesAsync(Guid userId, IReadOnlyDictionary<Guid, double> scores, CancellationToken cancellationToken = default);
+
     /// <summary>Every mastery of the student (one per notion worked on).</summary>
     Task<IReadOnlyList<NotionMastery>> GetAllMasteriesAsync(Guid userId, CancellationToken cancellationToken = default);
 }

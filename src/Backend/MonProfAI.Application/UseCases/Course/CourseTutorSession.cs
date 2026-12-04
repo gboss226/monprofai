@@ -38,7 +38,8 @@ public sealed class CourseTutorSession : ITutorSession
         INotionRepository notions,
         IExerciseRepository exercises,
         IConversationRepository conversations,
-        IReadOnlyList<Exercise>? courseExercises = null)
+        IReadOnlyList<Exercise>? courseExercises = null,
+        string memory = "")
     {
         _conversation = conversation;
         _context = context;
@@ -46,7 +47,7 @@ public sealed class CourseTutorSession : ITutorSession
         _exercises = exercises;
         _conversations = conversations;
         SystemPrompt = TutorPromptBuilder.Build(context) + "\n\n" + CourseTemplate.Value.Replace(
-            "{{COURS}}", DescribeCourse(context) + DescribeExercises(courseExercises ?? []));
+            "{{COURS}}", DescribeCourse(context) + memory + DescribeExercises(courseExercises ?? []));
     }
 
     public string SystemPrompt { get; }
@@ -73,6 +74,9 @@ public sealed class CourseTutorSession : ITutorSession
         Tool("enregistrer_reponse",
             "Enregistre une réponse de l'élève à un exercice du cours et ton analyse, avant de lui répondre : sa progression en dépend. Enregistre chaque erreur (même à une étape intermédiaire) et la réponse finale juste ; une étape intermédiaire juste n'est pas enregistrée (finale=false).",
             """{"type":"object","properties":{"exercice_id":{"type":"string"},"reponse":{"type":"string","description":"Sa réponse ou son étape, telle qu'il l'a donnée."},"analyse":{"type":"string","enum":["juste","erreur_calcul","erreur_methode"],"description":"juste ; erreur_calcul = la méthode est bonne mais un calcul est faux ; erreur_methode = mauvaise méthode ou notion mal comprise."},"finale":{"type":"boolean","description":"true si c'est la réponse à tout l'exercice (défaut), false pour une étape intermédiaire."},"notion_en_difficulte":{"type":"string","description":"Pour erreur_methode : l'identifiant de la notion qui pose problème (défaut : celle de l'exercice)."},"commentaire":{"type":"string","description":"Une phrase : où est l'erreur, ou ce qui est juste."}},"required":["exercice_id","reponse","analyse"]}"""),
+        Tool("enregistrer_bilan",
+            "Enregistre le bilan de la séance, quand tu le fais (fin de séance ou l'élève veut s'arrêter). La prochaine séance commencera à partir de lui.",
+            """{"type":"object","properties":{"resume":{"type":"string","description":"Trois à cinq phrases : ce qu'on a vu, ce qu'il a réussi, où il bloquait."},"a_revoir":{"type":"string","description":"Le point précis à reprendre au début de la prochaine séance (par exemple « l'argument d'un nombre complexe »)."}},"required":["resume"]}"""),
         Tool("chrono",
             "Affiche un chrono à l'élève, ou l'arrête. Pour un exercice : mode indicatif (repère, sans pénalité) ou defi (temps limité). Pour un examen : mode examen avec une partie par exercice ou groupe d'exercices et son temps. L'élève peut le mettre en pause ou le désactiver ; tu es prévenu quand le temps est écoulé.",
             """{"type":"object","properties":{"action":{"type":"string","enum":["demarrer","arreter"]},"mode":{"type":"string","enum":["indicatif","defi","examen"]},"libelle":{"type":"string","description":"Ce que l'on chronomètre (« Exercice 1 », « Examen : nombres complexes »)."},"minutes":{"type":"number","description":"Durée totale, si le chrono n'a pas de parties."},"parties":{"type":"array","description":"Pour un examen : les parties dans l'ordre, chacune avec son temps.","items":{"type":"object","properties":{"libelle":{"type":"string"},"minutes":{"type":"number"}},"required":["libelle","minutes"]}}},"required":["action"]}"""),
@@ -97,6 +101,7 @@ public sealed class CourseTutorSession : ITutorSession
                 "donner_indice" => await GiveHintAsync(input, cancellationToken),
                 "enregistrer_reponse" => await RecordAnswerAsync(input, cancellationToken),
                 "chrono" => Timer(input),
+                "enregistrer_bilan" => await SaveSummaryAsync(input, cancellationToken),
                 _ => Refuse($"L'outil {name} n'existe pas."),
             };
         }
@@ -288,6 +293,15 @@ public sealed class CourseTutorSession : ITutorSession
             : $"Erreur de méthode enregistrée{(difficulty is null ? "" : $" (notion en difficulté : « {difficulty.Title} »)")}."
             : $"Réponse juste enregistrée : exercice réussi. Maîtrise de la notion : {result.MasteryBefore:P0} → {result.MasteryAfter:P0}.";
         return new AiToolOutcome(told, Payload: payload);
+    }
+
+    private async Task<AiToolOutcome> SaveSummaryAsync(JsonElement input, CancellationToken ct)
+    {
+        var summary = Text(input, "resume", 1500);
+        var review = OptionalText(input, "a_revoir", 300);
+        var text = review is null ? summary : $"{summary} À revoir : {review}";
+        await _conversations.SetSummaryAsync(_conversation.Id, _conversation.UserId, text.Length <= 2000 ? text : text[..2000], ct);
+        return new AiToolOutcome("Bilan enregistré : la prochaine séance commencera par là.");
     }
 
     /// <summary>The verdict: <c>analyse</c>, or the older <c>juste</c> boolean when it is missing.</summary>

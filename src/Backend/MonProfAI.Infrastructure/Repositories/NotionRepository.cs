@@ -47,6 +47,27 @@ public class NotionRepository : INotionRepository
             .ToDictionaryAsync(m => m.NotionId, cancellationToken);
     }
 
+    public async Task SetMasteriesAsync(
+        Guid userId, IReadOnlyDictionary<Guid, double> scores, CancellationToken cancellationToken = default)
+    {
+        var ids = scores.Keys.ToList();
+        var existing = await _context.NotionMasteries
+            .Where(m => m.UserId == userId && ids.Contains(m.NotionId))
+            .ToDictionaryAsync(m => m.NotionId, cancellationToken);
+        var now = DateTime.UtcNow;
+        foreach (var (notionId, score) in scores)
+        {
+            if (!existing.TryGetValue(notionId, out var mastery))
+            {
+                mastery = new NotionMastery { UserId = userId, NotionId = notionId, CreatedAt = now };
+                _context.NotionMasteries.Add(mastery);
+            }
+            mastery.MasteryScore = Math.Clamp(score, 0, 1);
+            mastery.LastActivity = now;
+        }
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<NotionMastery>> GetAllMasteriesAsync(
         Guid userId, CancellationToken cancellationToken = default)
     {

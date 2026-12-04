@@ -51,7 +51,10 @@ export function Progress() {
           <Link to="/dashboard" className="text-gray-500 hover:text-gray-800 p-2 -ml-2 rounded" aria-label="Retour au tableau de bord">
             ←
           </Link>
-          <h1 className="text-lg font-semibold text-gray-900">Ma progression</h1>
+          <h1 className="text-lg font-semibold text-gray-900 flex-1">Ma progression</h1>
+          <Link to="/carte" className="text-sm font-medium text-blue-700 hover:underline">
+            🗺️ Carte des notions
+          </Link>
         </div>
       </header>
 
@@ -175,9 +178,14 @@ export function Progress() {
                                     ? `${percent(mastery.score)} · ${mastery.exercisesCount} exercice${mastery.exercisesCount > 1 ? 's' : ''}`
                                     : 'Pas encore travaillée'}
                                 </span>
-                                <Link to={`/cours/n/${notion.id}`} className="font-medium text-blue-700 hover:underline shrink-0">
-                                  Prendre un cours →
-                                </Link>
+                                <span className="flex gap-3 shrink-0">
+                                  <Link to={`/flashcards/${notion.id}`} className="font-medium text-violet-700 hover:underline">
+                                    Flashcards
+                                  </Link>
+                                  <Link to={`/cours/n/${notion.id}`} className="font-medium text-blue-700 hover:underline">
+                                    Prendre un cours →
+                                  </Link>
+                                </span>
                               </p>
                             </li>
                           )
