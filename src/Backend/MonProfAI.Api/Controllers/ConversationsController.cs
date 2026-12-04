@@ -42,6 +42,19 @@ public class ConversationsController : ControllerBase
             : Ok(conversation);
     }
 
+    /// <summary>The exercises of one of my courses (hints, answers, results), for the course page and its summary.</summary>
+    [HttpGet("{id:guid}/course")]
+    public async Task<ActionResult<MonProfAI.Application.UseCases.Course.CourseDto>> GetCourse(Guid id, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+
+        var course = await _mediator.Send(new MonProfAI.Application.UseCases.Course.GetCourseQuery(userId, id), cancellationToken);
+        return course is null
+            ? NotFound(new { code = "ConversationNotFound", message = "Ce cours est introuvable." })
+            : Ok(course);
+    }
+
     private bool TryGetUserId(out Guid userId) =>
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
 }
