@@ -35,6 +35,7 @@ public class MonProfAIDbContext : DbContext
     public DbSet<CourseDocument> CourseDocuments => Set<CourseDocument>();
     public DbSet<ChapterSheet> ChapterSheets => Set<ChapterSheet>();
     public DbSet<SchoolTest> SchoolTests => Set<SchoolTest>();
+    public DbSet<ScheduleEvent> ScheduleEvents => Set<ScheduleEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -272,6 +273,17 @@ public class MonProfAIDbContext : DbContext
             entity.Property(e => e.Subject).IsRequired().HasMaxLength(40);
             entity.Property(e => e.Topic).IsRequired().HasMaxLength(120);
             entity.HasIndex(e => new { e.UserId, e.Date });
+        });
+
+        modelBuilder.Entity<ScheduleEvent>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Kind).IsRequired().HasMaxLength(10);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(80);
+            entity.Property(e => e.Subject).HasMaxLength(40);
+            entity.Property(e => e.Location).HasMaxLength(60);
+            entity.HasIndex(e => e.UserId);
         });
 
         modelBuilder.Entity<CourseDocument>(entity =>

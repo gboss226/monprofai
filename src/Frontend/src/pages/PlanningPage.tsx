@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { addSchoolTest, deleteSchoolTest, getSchoolTests, SchoolTest } from '../api/pages'
 import { AppShell } from '../components/AppShell'
+import { Timetable } from '../components/planning/Timetable'
 import { longDay } from '../components/home/format'
 import { CourseStart } from '../components/home/StartCourseBox'
 import { useAuthStore } from '../store/authStore'
@@ -16,7 +17,7 @@ const today = () => {
 const daysUntil = (date: string) => Math.round((new Date(`${date}T00:00:00`).getTime() - new Date(`${today()}T00:00:00`).getTime()) / 86_400_000)
 
 /**
- * « Comment je m'organise ? » : the tests the student adds (Paul plans for them), and his study plan week by week.
+ * « Comment je m'organise ? » : his timetable (classes, sessions with Paul, reminders), the tests the student adds (Paul plans for them), and his study plan week by week.
  */
 export function PlanningPage() {
   const navigate = useNavigate()
@@ -71,8 +72,9 @@ export function PlanningPage() {
   const past = tests?.filter((t) => daysUntil(t.date) < 0) ?? []
 
   return (
-    <AppShell title="Mon planning" subtitle="Tes contrôles et ton plan d’étude semaine par semaine. Paul s’en sert pour préparer tes séances.">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+    <AppShell title="Mon planning" subtitle="Ton emploi du temps, tes contrôles et ton plan d’étude. Paul s’en sert pour préparer tes séances.">
+      <Timetable tests={tests ?? []} />
+      <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <section aria-labelledby="tests-title">
           <h2 id="tests-title" className="mb-2 text-[17px] font-semibold text-slate-900">
             Mes contrôles

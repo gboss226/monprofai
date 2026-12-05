@@ -49,12 +49,14 @@ public sealed class TutorSessionFactory : ITutorSessionFactory
     private readonly ICoursePlanRepository? _coursePlans;
     private readonly ICourseDocumentRepository? _documents;
     private readonly ISchoolTestRepository? _tests;
+    private readonly IScheduleRepository? _schedule;
 
     public TutorSessionFactory(
         INotionRepository notions, IExerciseRepository exercises, IConversationRepository conversations,
         IStudyPlanRepository? plans = null, ICoursePlanRepository? coursePlans = null, ICourseDocumentRepository? documents = null,
-        ISchoolTestRepository? tests = null)
+        ISchoolTestRepository? tests = null, IScheduleRepository? schedule = null)
     {
+        _schedule = schedule;
         _tests = tests;
         _documents = documents;
         _coursePlans = coursePlans;
@@ -95,6 +97,13 @@ public sealed class TutorSessionFactory : ITutorSessionFactory
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             memory += Planning.SchoolTestRules.Describe(await _tests.ListAsync(conversation.UserId, today, cancellationToken), today);
+        }
+
+        // His timetable: his classes at school and the sessions he planned with the tutor.
+        if (_schedule is not null)
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            memory += Planning.ScheduleRules.Describe(await _schedule.ListAsync(conversation.UserId, today, cancellationToken), today);
         }
 
         // The teacher's course material joined by the student: the tutor follows it.

@@ -6,6 +6,7 @@ import { Dashboard } from './pages/Dashboard'
 import { Onboarding } from './pages/Onboarding'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { TutorPicker } from './pages/TutorPicker'
+import { Reminders } from './components/planning/Reminders'
 
 // Loaded on demand: Markdown + KaTeX weigh more than the rest of the app.
 const TutorChat = lazy(() => import('./pages/TutorChat').then((m) => ({ default: m.TutorChat })))
@@ -26,6 +27,8 @@ const loading = <p className="p-6 text-gray-500">Chargement…</p>
 function App() {
   return (
     <Router>
+      {/* The bells of the timetable ring on every page. */}
+      <Reminders />
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />

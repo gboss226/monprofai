@@ -87,6 +87,49 @@ public class StudentPagesController : ControllerBase
             return Unauthorized();
         return await _mediator.Send(new DeleteSchoolTestCommand(userId, id), ct) ? NoContent() : NotFound();
     }
+
+    /// <summary>His timetable: classes at school, sessions with Paul, other activities, each with its reminder.</summary>
+    [HttpGet("planning/events")]
+    public async Task<ActionResult<IReadOnlyList<ScheduleEventDto>>> Events(CancellationToken ct) =>
+        UserId is { } userId ? Ok(await _mediator.Send(new ListScheduleQuery(userId), ct)) : Unauthorized();
+
+    [HttpPost("planning/events")]
+    public async Task<ActionResult<ScheduleEventDto>> AddEvent([FromBody] ScheduleEventInput body, CancellationToken ct)
+    {
+        if (UserId is not { } userId)
+            return Unauthorized();
+        try
+        {
+            return Ok(await _mediator.Send(new AddScheduleEventCommand(userId, body), ct));
+        }
+        catch (ScheduleException ex)
+        {
+            return Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
+
+    [HttpPut("planning/events/{id:guid}")]
+    public async Task<ActionResult<ScheduleEventDto>> UpdateEvent(Guid id, [FromBody] ScheduleEventInput body, CancellationToken ct)
+    {
+        if (UserId is not { } userId)
+            return Unauthorized();
+        try
+        {
+            return await _mediator.Send(new UpdateScheduleEventCommand(userId, id, body), ct) is { } e ? Ok(e) : NotFound();
+        }
+        catch (ScheduleException ex)
+        {
+            return Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
+
+    [HttpDelete("planning/events/{id:guid}")]
+    public async Task<IActionResult> DeleteEvent(Guid id, CancellationToken ct)
+    {
+        if (UserId is not { } userId)
+            return Unauthorized();
+        return await _mediator.Send(new DeleteScheduleEventCommand(userId, id), ct) ? NoContent() : NotFound();
+    }
 }
 
 public sealed record ChapterSheetBody(string Content);

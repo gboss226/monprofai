@@ -91,4 +91,33 @@ public class HomeRulesTests
         Assert.DoesNotContain("prétérit", text);
         Assert.Equal("", MonProfAI.Application.UseCases.Planning.SchoolTestRules.Describe([], today));
     }
+
+    [Fact]
+    public void TheTimetable_IsToldToPaul_DayByDay()
+    {
+        var monday = new DateOnly(2026, 12, 7);
+        var events = new[]
+        {
+            new MonProfAI.Domain.Entities.ScheduleEvent { Kind = "cours", Title = "Français", Weekly = true, DayOfWeek = 1, Start = new TimeOnly(9, 0), End = new TimeOnly(10, 0) },
+            new MonProfAI.Domain.Entities.ScheduleEvent { Kind = "cours", Title = "Maths", Weekly = true, DayOfWeek = 1, Start = new TimeOnly(8, 0), End = new TimeOnly(9, 0) },
+            new MonProfAI.Domain.Entities.ScheduleEvent { Kind = "paul", Title = "Fractions", Weekly = true, DayOfWeek = 3, Start = new TimeOnly(17, 30), End = new TimeOnly(18, 0) },
+            new MonProfAI.Domain.Entities.ScheduleEvent { Kind = "autre", Title = "Judo", Weekly = true, DayOfWeek = 2, Start = new TimeOnly(18, 0), End = new TimeOnly(19, 0) },
+        };
+        var text = MonProfAI.Application.UseCases.Planning.ScheduleRules.Describe(events, monday);
+        Assert.Contains("- lundi : Maths 8 h–9 h, Français 9 h–10 h", text);
+        Assert.Contains("- mercredi 9 décembre à 17 h 30 : Fractions", text);
+        Assert.DoesNotContain("Judo", text);
+        Assert.Equal("", MonProfAI.Application.UseCases.Planning.ScheduleRules.Describe([], monday));
+    }
+
+    [Fact]
+    public void AOneOffEvent_TakesTheDayOfItsDate()
+    {
+        var e = new MonProfAI.Domain.Entities.ScheduleEvent();
+        MonProfAI.Application.UseCases.Planning.ScheduleRules.Apply(
+            new("autre", "Dentiste", null, null, false, null, new DateOnly(2026, 12, 13), "14:00", "14:30", true, null),
+            e, new DateOnly(2026, 12, 5));
+        Assert.Equal(7, e.DayOfWeek);
+        Assert.Equal(15, e.ReminderMinutes);
+    }
 }

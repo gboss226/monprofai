@@ -130,3 +130,43 @@ export async function addSchoolTest(test: Omit<SchoolTest, 'id'>): Promise<Schoo
 export async function deleteSchoolTest(id: string): Promise<void> {
   await client.delete(`/planning/tests/${id}`)
 }
+
+/** « cours » at school, « paul » a session with Paul, « autre » anything else. */
+export type ScheduleKind = 'cours' | 'paul' | 'autre'
+
+/** One slot of the timetable: every week on `dayOfWeek` (1 = Monday), or once on `date`. Times are « HH:mm ». */
+export interface ScheduleEvent {
+  id: string
+  kind: ScheduleKind
+  title: string
+  subject: string | null
+  location: string | null
+  weekly: boolean
+  dayOfWeek: number
+  date: string | null
+  start: string
+  end: string
+  /** The bell: a reminder `reminderMinutes` before it starts. */
+  reminder: boolean
+  reminderMinutes: number
+}
+
+export type ScheduleEventInput = Omit<ScheduleEvent, 'id'>
+
+export async function getSchedule(): Promise<ScheduleEvent[]> {
+  return (await client.get<ScheduleEvent[]>('/planning/events')).data
+}
+
+export async function saveScheduleEvent(input: ScheduleEventInput, id?: string): Promise<ScheduleEvent> {
+  try {
+    return id
+      ? (await client.put<ScheduleEvent>(`/planning/events/${id}`, input)).data
+      : (await client.post<ScheduleEvent>('/planning/events', input)).data
+  } catch (e) {
+    throw new Error(detail(e, 'L’activité n’a pas pu être enregistrée.'))
+  }
+}
+
+export async function deleteScheduleEvent(id: string): Promise<void> {
+  await client.delete(`/planning/events/${id}`)
+}

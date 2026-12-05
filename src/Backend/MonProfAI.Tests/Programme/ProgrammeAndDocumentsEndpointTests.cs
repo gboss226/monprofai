@@ -281,4 +281,69 @@ public class ProgrammeAndDocumentsEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/planning/tests/{id}")).StatusCode);
         Assert.Empty((await client.GetFromJsonAsync<JsonElement>("/api/planning/tests")).EnumerateArray());
     }
+
+    [Fact]
+    public async Task TheTimetable_IsEditable_ItsBellsAreKept_AndPaulKnowsIt()
+    {
+        var client = await Student(SchoolLevel.Sixieme, "Mathématiques");
+        var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
+
+        // A weekly class at school, and a session with Paul tomorrow with its bell on.
+        var maths = await client.PostAsJsonAsync("/api/planning/events", new
+        {
+            kind = "cours", title = "", subject = "Mathématiques", location = " salle  B12 ", weekly = true, dayOfWeek = 1,
+            start = "08:00", end = "09:00", reminder = false,
+        });
+        Assert.Equal(HttpStatusCode.OK, maths.StatusCode);
+        var course = await maths.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Mathématiques", course.GetProperty("title").GetString());
+        Assert.Equal("salle B12", course.GetProperty("location").GetString());
+        Assert.Equal("08:00", course.GetProperty("start").GetString());
+
+        var paul = await client.PostAsJsonAsync("/api/planning/events", new
+        {
+            kind = "paul", title = "Réviser les fractions", weekly = false, date = tomorrow.ToString("yyyy-MM-dd"),
+            start = "17:30", end = "18:15", reminder = true, reminderMinutes = 10,
+        });
+        var session = await paul.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(session.GetProperty("reminder").GetBoolean());
+        Assert.Equal(10, session.GetProperty("reminderMinutes").GetInt32());
+
+        // Refused: the end before the start, an unknown kind, a time that is not one.
+        foreach (var bad in new object[]
+                 {
+                     new { kind = "cours", subject = "Français", weekly = true, dayOfWeek = 2, start = "10:00", end = "09:00" },
+                     new { kind = "fete", title = "x", weekly = true, dayOfWeek = 2, start = "10:00", end = "11:00" },
+                     new { kind = "autre", title = "Judo", weekly = true, dayOfWeek = 2, start = "midi", end = "13:00" },
+                 })
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/planning/events", bad)).StatusCode);
+
+        // The bell of the class is switched on.
+        var id = course.GetProperty("id").GetGuid();
+        var rung = await client.PutAsJsonAsync($"/api/planning/events/{id}", new
+        {
+            kind = "cours", title = "Mathématiques", subject = "Mathématiques", location = "salle B12", weekly = true, dayOfWeek = 1,
+            start = "08:00", end = "09:00", reminder = true, reminderMinutes = 30,
+        });
+        Assert.True((await rung.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("reminder").GetBoolean());
+        var all = (await client.GetFromJsonAsync<JsonElement>("/api/planning/events")).EnumerateArray().ToList();
+        Assert.Equal(2, all.Count);
+        Assert.All(all, e => Assert.True(e.GetProperty("reminder").GetBoolean()));
+
+        // Paul gets the timetable.
+        await client.PostAsJsonAsync("/api/tutor/ask", new { message = "Salut", mode = "course" });
+        Assert.Contains("- lundi : Mathématiques 8 h–9 h", _ai.LastRequest!.SystemPrompt);
+        Assert.Contains("à 17 h 30 : Réviser les fractions", _ai.LastRequest.SystemPrompt);
+
+        // Somebody else's events can't be seen, changed or deleted.
+        var other = await Student(SchoolLevel.Sixieme);
+        Assert.Empty((await other.GetFromJsonAsync<JsonElement>("/api/planning/events")).EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync($"/api/planning/events/{id}", new
+        {
+            kind = "autre", title = "x", weekly = true, dayOfWeek = 1, start = "08:00", end = "09:00",
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.DeleteAsync($"/api/planning/events/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/planning/events/{id}")).StatusCode);
+        Assert.Single((await client.GetFromJsonAsync<JsonElement>("/api/planning/events")).EnumerateArray());
+    }
 }

@@ -61,3 +61,40 @@ public class SchoolTestRepository : ISchoolTestRepository
         return true;
     }
 }
+
+public class ScheduleRepository : IScheduleRepository
+{
+    private readonly MonProfAIDbContext _context;
+
+    public ScheduleRepository(MonProfAIDbContext context) => _context = context;
+
+    public async Task<IReadOnlyList<ScheduleEvent>> ListAsync(Guid userId, DateOnly from, CancellationToken cancellationToken = default) =>
+        await _context.ScheduleEvents.AsNoTracking()
+            .Where(e => e.UserId == userId && (e.Weekly || e.Date >= from))
+            .OrderBy(e => e.DayOfWeek).ThenBy(e => e.Start)
+            .ToListAsync(cancellationToken);
+
+    public Task<int> CountAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        _context.ScheduleEvents.CountAsync(e => e.UserId == userId, cancellationToken);
+
+    public Task<ScheduleEvent?> GetAsync(Guid id, Guid userId, CancellationToken cancellationToken = default) =>
+        _context.ScheduleEvents.SingleOrDefaultAsync(e => e.Id == id && e.UserId == userId, cancellationToken);
+
+    public async Task AddAsync(ScheduleEvent scheduleEvent, CancellationToken cancellationToken = default)
+    {
+        _context.ScheduleEvents.Add(scheduleEvent);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken = default) => _context.SaveChangesAsync(cancellationToken);
+
+    public async Task<bool> DeleteAsync(Guid id, Guid userId, CancellationToken cancellationToken = default)
+    {
+        var e = await GetAsync(id, userId, cancellationToken);
+        if (e is null)
+            return false;
+        _context.ScheduleEvents.Remove(e);
+        await _context.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+}
