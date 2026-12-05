@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 
 export interface SidebarLink {
   to: string
@@ -31,7 +31,10 @@ export function HomeSidebar({
   return (
     <aside className="shrink-0 border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:flex-col lg:border-b-0 lg:border-r">
       <div className="flex items-center justify-between px-4 pt-4 lg:px-6 lg:pt-8">
-        <p className="text-xl font-bold text-slate-900">MonProfAI</p>
+        <Link to="/dashboard" className="flex items-center gap-2">
+          <img src="/logo-mark.png" alt="" width={40} height={40} className="h-10 w-10" />
+          <span className="text-xl font-bold text-[#14285a]">MonProfAI</span>
+        </Link>
         <button onClick={onLogout} className="text-sm text-slate-500 hover:text-slate-800 lg:hidden">
           Déconnexion
         </button>
