@@ -2,13 +2,17 @@ import { FormEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useLayoutE
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { Course, CourseExercise, CourseRecap, getCourse } from '../api/course'
+import { CoursePlan, CourseSuggestion, currentStep, getCourseSuggestions, goToPlanStep, PlanStep, skipPlanStep } from '../api/coursePlan'
 import { getConversation } from '../api/conversations'
 import { findNotion, getReferential } from '../api/notions'
 import { CourseEvent, streamTutorAnswer, TutorError } from '../api/tutor'
 import { BoardPanel } from '../components/BoardPanel'
 import { CopyCapture } from '../components/CopyCapture'
 import { CourseExerciseCard } from '../components/CourseExerciseCard'
-import { COURSE_STEPS, courseStep, CourseSteps, SessionClock } from '../components/CourseSteps'
+import { SessionClock } from '../components/SessionClock'
+import { MathMarkdown } from '../components/MathMarkdown'
+import { NoPlanState } from '../components/coursePlan/NoPlanState'
+import { PlanBar, PlanHighlight } from '../components/coursePlan/PlanBar'
 import { SessionEnd } from '../components/SessionEnd'
 import { TutorPresence } from '../components/TutorPresence'
 import { CourseTimer, pauseTimer, resumeTimer, TimerState } from '../components/CourseTimer'
@@ -17,7 +21,7 @@ import { StudentSheet } from '../components/StudentSheet'
 import { ArrowLeftIcon, CameraIcon, MicIcon, SendIcon, SpeakerIcon, SpeakerOffIcon, StopIcon } from '../components/icons'
 import { TutorAvatar, TutorMood } from '../components/TutorAvatar'
 import { useAuthStore } from '../store/authStore'
-import { BoardAction, isBoardAction, isBoardEmpty, replayBoard } from '../types/board'
+import { BoardAction, isBoardAction, replayBoard } from '../types/board'
 import { SCHOOL_LEVELS } from '../types/learnerProfile'
 import { ChatMessage } from '../types/tutor'
 import { createSpeechServices } from '../voice/speechServices'
@@ -124,6 +128,12 @@ export function CoursePage() {
   /** The end-of-session screen is open ("Continuer le cours" closes it; the course stays at its last step). */
   const [endOpen, setEndOpen] = useState(false)
   const [recap, setRecap] = useState<CourseRecap | null>(null)
+  // The adaptive plan of the session (null until Paul creates one), what just changed in it, and ideas without plan.
+  const [plan, setPlan] = useState<CoursePlan | null>(null)
+  const [planHighlight, setPlanHighlight] = useState<PlanHighlight | null>(null)
+  const [planBusy, setPlanBusy] = useState(false)
+  const [planError, setPlanError] = useState<string | null>(null)
+  const [suggestions, setSuggestions] = useState<CourseSuggestion[] | null>(null)
   const sessionStart = useRef(Date.now())
   const [timer, setTimer] = useState<TimerState | null>(null)
   const timerLoaded = useRef(false)
@@ -167,6 +177,7 @@ export function CoursePage() {
       const course: Course = await getCourse(id)
       setExercises(course.exercises)
       setRecap(course.recap)
+      setPlan(course.plan ?? null)
       if (course.notionTitle) setNotionTitle(course.notionTitle)
       if (course.notionId) setCourseNotionId(course.notionId)
     } catch {
@@ -196,6 +207,7 @@ export function CoursePage() {
         setBoardActions(conversation.messages.flatMap((m) => (m.board ?? []).filter(isBoardAction)))
         setExercises(course.exercises)
         setRecap(course.recap)
+        setPlan(course.plan ?? null)
         setNotionTitle(course.notionTitle)
         setCourseNotionId(course.notionId)
         setTimer(loadTimer(id))
@@ -289,6 +301,14 @@ export function CoursePage() {
               setNotionTitle(event.titre)
               setCourseNotionId(event.notion_id)
             }
+            else if (event.type === 'plan') {
+              setPlan(event.plan)
+              if (event.notion) {
+                setNotionTitle(event.notion.titre)
+                setCourseNotionId(event.notion.notion_id)
+              }
+              if (event.etape) highlightStep(event.etape, event.changement)
+            }
             else if (event.type === 'chrono')
               setTimer(
                 event.action === 'demarrer'
@@ -323,6 +343,51 @@ export function CoursePage() {
       refreshCourse()
     }
   }
+
+  // A step added, skipped or done glows for a moment.
+  const highlightTimer = useRef<number>()
+  const highlightStep = (step: string, change: PlanHighlight['change']) => {
+    window.clearTimeout(highlightTimer.current)
+    setPlanHighlight({ step, change })
+    highlightTimer.current = window.setTimeout(() => setPlanHighlight(null), 2500)
+  }
+  useEffect(() => () => window.clearTimeout(highlightTimer.current), [])
+
+  /** The student skips a step or goes back to one; Paul is told and adapts. */
+  const changeStep = async (step: PlanStep, action: 'skip' | 'goto') => {
+    const id = conversationIdRef.current
+    if (!id || planBusy) return
+    setPlanBusy(true)
+    setPlanError(null)
+    try {
+      const updated = await (action === 'skip' ? skipPlanStep(id, step.id) : goToPlanStep(id, step.id))
+      setPlan(updated)
+      highlightStep(step.id, action === 'skip' ? 'sautee' : 'retour')
+      const next = currentStep(updated)
+      sendAuto(
+        action === 'skip'
+          ? `[Page] J’ai sauté l’étape ${step.id} « ${step.titre} » depuis ma page.${next ? ` On passe à « ${next.titre} ».` : ' Le plan est terminé.'}`
+          : `[Page] Je veux revenir à l’étape ${step.id} « ${step.titre} » : reprenons-la.`
+      )
+    } catch (error) {
+      setPlanError(
+        isAxiosError(error) && typeof error.response?.data?.message === 'string'
+          ? error.response.data.message
+          : 'Impossible de modifier le plan. Réessaie.'
+      )
+    } finally {
+      setPlanBusy(false)
+    }
+  }
+
+  // Without plan, three ideas from the progression (loaded once).
+  const hasCourse = Boolean(conversationIdRef.current)
+  useEffect(() => {
+    if (plan || suggestions || !hasCourse || loading) return
+    getCourseSuggestions()
+      .then(setSuggestions)
+      .catch(() => setSuggestions([]))
+  }, [plan, suggestions, hasCourse, loading])
 
   // A message from the page waits for the tutor to finish his answer.
   const pendingAuto = useRef<string | null>(null)
@@ -470,7 +535,8 @@ export function CoursePage() {
   const exerciseClock = openExercise && !timer ? openExercise : null
   const showTimer = Boolean(timer && (openExercise || inExam))
 
-  const step = courseStep({ hasBoard: !isBoardEmpty(board), exercises: exercises.length, finished: showSummary })
+  const planStep = currentStep(plan)
+  const planStepIndex = plan && planStep ? plan.etapes.indexOf(planStep) : -1
   const level = SCHOOL_LEVELS.find((l) => l.value === profile?.schoolLevel)?.label
   const hasConversation = Boolean(conversationIdRef.current)
   const showChips = hasConversation && !streaming && !loadError
@@ -478,7 +544,7 @@ export function CoursePage() {
 
   return (
     <div className="h-[100dvh] flex flex-col bg-[#f5f6fa]">
-      <header className="shrink-0 border-b border-slate-200 bg-white">
+      <header className="relative z-20 shrink-0 border-b border-slate-200 bg-white">
         <div className="flex items-center gap-3 px-3 py-3 sm:px-6 lg:gap-6">
           <Link
             to="/dashboard"
@@ -493,8 +559,6 @@ export function CoursePage() {
               {notionTitle ?? (loadError ? 'Introuvable' : loading || params.notionId ? '…' : 'Nouveau cours')}
             </h1>
           </div>
-
-          <CourseSteps current={step} className="hidden lg:flex flex-1 justify-center" />
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {exerciseClock && (
@@ -525,6 +589,28 @@ export function CoursePage() {
             </button>
           </div>
         </div>
+        {/* The plan of the session, under the title (scrolls sideways on a phone). */}
+        {hasConversation && !loading && !loadError && (
+          <div className="border-t border-slate-100 px-3 py-2 sm:px-6">
+            {plan ? (
+              <PlanBar
+                plan={plan}
+                highlight={planHighlight}
+                busy={planBusy || streaming}
+                onSkip={(s) => changeStep(s, 'skip')}
+                onGoTo={(s) => changeStep(s, 'goto')}
+                onAskStep={(message) => send(message)}
+              />
+            ) : (
+              <NoPlanState suggestions={suggestions ?? []} disabled={streaming} onPick={(s) => send(s.message)} />
+            )}
+            {planError && (
+              <p className="mt-1 text-[13px] text-red-700" role="alert">
+                {planError}
+              </p>
+            )}
+          </div>
+        )}
       </header>
 
       {/* Phones: tutor, board, conversation, input, one under the other. Large screens: the tutor and the
@@ -694,7 +780,13 @@ export function CoursePage() {
         <BoardPanel
           board={board}
           title="Tableau de Paul"
-          subtitle={`Étape ${step + 1} sur ${COURSE_STEPS.length} · ${COURSE_STEPS[step]}`}
+          subtitle={
+            plan && planStep
+              ? <>Étape {planStepIndex + 1} sur {plan.etapes.length} · <MathMarkdown content={planStep.titre} inline /></>
+              : plan
+                ? 'Plan terminé'
+                : undefined
+          }
           className="order-2 shrink-0 border-b border-slate-200 lg:min-h-0 lg:overflow-y-auto lg:border-b-0"
         >
           <StudentSheet

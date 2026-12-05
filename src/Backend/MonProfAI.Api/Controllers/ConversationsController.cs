@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MonProfAI.Application.UseCases.Conversations;
+using MonProfAI.Application.UseCases.CoursePlans;
 
 namespace MonProfAI.Api.Controllers;
 
@@ -53,6 +54,33 @@ public class ConversationsController : ControllerBase
         return course is null
             ? NotFound(new { code = "ConversationNotFound", message = "Ce cours est introuvable." })
             : Ok(course);
+    }
+
+    /// <summary>The student skips a step of his plan. 404 if the course or its plan is not his, 409 if the step cannot be skipped.</summary>
+    [HttpPost("{id:guid}/plan/steps/{key}/skip")]
+    public Task<ActionResult<CoursePlanDto>> SkipStep(Guid id, string key, CancellationToken cancellationToken) =>
+        ChangeStepAsync(id, key, StudentPlanAction.Skip, cancellationToken);
+
+    /// <summary>The student goes back to a step of his plan.</summary>
+    [HttpPost("{id:guid}/plan/steps/{key}/goto")]
+    public Task<ActionResult<CoursePlanDto>> GoToStep(Guid id, string key, CancellationToken cancellationToken) =>
+        ChangeStepAsync(id, key, StudentPlanAction.GoTo, cancellationToken);
+
+    private async Task<ActionResult<CoursePlanDto>> ChangeStepAsync(Guid id, string key, StudentPlanAction action, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+        try
+        {
+            var plan = await _mediator.Send(new ChangePlanStepCommand(userId, id, key, action), cancellationToken);
+            return plan is null
+                ? NotFound(new { code = "PlanNotFound", message = "Ce cours n'a pas de plan." })
+                : Ok(plan);
+        }
+        catch (PlanRuleException ex)
+        {
+            return Conflict(new { code = "PlanRule", message = char.ToUpperInvariant(ex.Message[0]) + ex.Message[1..] });
+        }
     }
 
     private bool TryGetUserId(out Guid userId) =>

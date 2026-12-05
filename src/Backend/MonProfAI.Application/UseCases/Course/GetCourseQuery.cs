@@ -1,5 +1,6 @@
 using MediatR;
 using MonProfAI.Application.Interfaces;
+using MonProfAI.Application.UseCases.CoursePlans;
 using MonProfAI.Application.UseCases.Exercises;
 
 namespace MonProfAI.Application.UseCases.Course;
@@ -8,7 +9,8 @@ namespace MonProfAI.Application.UseCases.Course;
 public sealed record GetCourseQuery(Guid UserId, Guid ConversationId) : IRequest<CourseDto?>;
 
 public sealed record CourseDto(
-    Guid ConversationId, Guid? NotionId, string? NotionTitle, IReadOnlyList<CourseExerciseDto> Exercises, CourseRecapDto Recap);
+    Guid ConversationId, Guid? NotionId, string? NotionTitle, IReadOnlyList<CourseExerciseDto> Exercises, CourseRecapDto Recap,
+    CoursePlanDto? Plan = null);
 
 public sealed record CourseExerciseDto(
     Guid Id,
@@ -25,10 +27,13 @@ public class GetCourseQueryHandler : IRequestHandler<GetCourseQuery, CourseDto?>
     private readonly IExerciseRepository _exercises;
     private readonly INotionRepository _notions;
     private readonly IFlashcardRepository _flashcards;
+    private readonly ICoursePlanRepository? _plans;
 
     public GetCourseQueryHandler(
-        IConversationRepository conversations, IExerciseRepository exercises, INotionRepository notions, IFlashcardRepository flashcards)
+        IConversationRepository conversations, IExerciseRepository exercises, INotionRepository notions, IFlashcardRepository flashcards,
+        ICoursePlanRepository? plans = null)
     {
+        _plans = plans;
         _conversations = conversations;
         _exercises = exercises;
         _notions = notions;
@@ -47,6 +52,8 @@ public class GetCourseQueryHandler : IRequestHandler<GetCourseQuery, CourseDto?>
         var notionIds = exercises.Select(e => e.NotionId).Append(conversation.NotionId ?? Guid.Empty).Where(id => id != Guid.Empty).Distinct().ToList();
         var masteries = await _notions.GetMasteriesAsync(request.UserId, notionIds, cancellationToken);
         var flashcards = (await _flashcards.ListAsync(request.UserId, null, cancellationToken)).Where(c => notionIds.Contains(c.NotionId)).ToList();
+        // The plan of the session: an interrupted course picks up where it stopped.
+        var plan = _plans is null ? null : await _plans.GetCurrentAsync(conversation.Id, request.UserId, cancellationToken);
         var recap = CourseRecap.Build(conversation.Summary, exercises, conversation.NotionId, notion?.Title, masteries, flashcards, DateTime.UtcNow);
 
         return new CourseDto(
@@ -62,6 +69,7 @@ public class GetCourseQueryHandler : IRequestHandler<GetCourseQuery, CourseDto?>
                     ExerciseResultDto.From(e.Result),
                     e.CreatedAt))
                 .ToList(),
-            recap);
+            recap,
+            plan is null ? null : CoursePlanRules.ToDto(plan));
     }
 }

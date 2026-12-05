@@ -30,6 +30,8 @@ public class MonProfAIDbContext : DbContext
     public DbSet<DiagnosticQuestion> DiagnosticQuestions => Set<DiagnosticQuestion>();
     public DbSet<StudyPlan> StudyPlans => Set<StudyPlan>();
     public DbSet<StudyPlanItem> StudyPlanItems => Set<StudyPlanItem>();
+    public DbSet<CoursePlan> CoursePlans => Set<CoursePlan>();
+    public DbSet<CoursePlanStep> CoursePlanSteps => Set<CoursePlanStep>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -234,6 +236,35 @@ public class MonProfAIDbContext : DbContext
             entity.HasOne(e => e.StudyPlan).WithMany(p => p.Items).HasForeignKey(e => e.StudyPlanId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(e => e.Notion).WithMany().HasForeignKey(e => e.NotionId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(e => e.Reason).IsRequired().HasMaxLength(300);
+        });
+
+        // The plan of a course: deleted with its conversation; a notion cannot be deleted while a plan uses it.
+        modelBuilder.Entity<CoursePlan>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Conversation).WithMany().HasForeignKey(e => e.ConversationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Notion).WithMany().HasForeignKey(e => e.NotionId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Type).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.ExerciseStatement).HasMaxLength(4000);
+            entity.HasIndex(e => new { e.ConversationId, e.Status });
+            entity.HasIndex(e => new { e.UserId, e.Status, e.UpdatedAt });
+        });
+
+        modelBuilder.Entity<CoursePlanStep>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Plan).WithMany(p => p.Steps).HasForeignKey(e => e.PlanId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Notion).WithMany().HasForeignKey(e => e.NotionId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Key).IsRequired().HasMaxLength(10);
+            entity.Property(e => e.Kind).IsRequired().HasMaxLength(30);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Reason).IsRequired().HasMaxLength(300);
+            entity.Property(e => e.Result).HasMaxLength(300);
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
+            entity.HasIndex(e => new { e.PlanId, e.Key }).IsUnique();
         });
 
         modelBuilder.Entity<ConversationMessage>(entity =>

@@ -47,7 +47,8 @@ public class AskTutorQueryHandler : IStreamRequestHandler<AskTutorQuery, TutorSt
                            ?? throw new ConversationNotFoundException();
 
         var context = await BuildContextAsync(request.UserId, conversation.NotionId, cancellationToken);
-        var session = await _sessions.CreateAsync(conversation, context, cancellationToken);
+        var session = await _sessions.CreateAsync(
+            conversation, context, new StudentTurn(request.Message, request.Images is { Count: > 0 }), cancellationToken);
         var history = await _conversationRepository.GetLastMessagesAsync(conversation.Id, ContextMessages, cancellationToken);
         var messages = ToModelMessages(history, request.Message, request.Images);
 

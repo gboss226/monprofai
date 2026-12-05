@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using MonProfAI.Application.Interfaces;
 using MonProfAI.Application.UseCases.Board;
+using MonProfAI.Application.UseCases.CoursePlans;
 using MonProfAI.Application.UseCases.Exercises;
 using MonProfAI.Application.UseCases.Tutor;
 using MonProfAI.Domain.Entities;
@@ -31,6 +32,7 @@ public sealed class CourseTutorSession : ITutorSession
     private readonly INotionRepository _notions;
     private readonly IExerciseRepository _exercises;
     private readonly IConversationRepository _conversations;
+    private readonly CoursePlanTools? _planTools;
 
     public CourseTutorSession(
         Conversation conversation,
@@ -39,20 +41,24 @@ public sealed class CourseTutorSession : ITutorSession
         IExerciseRepository exercises,
         IConversationRepository conversations,
         IReadOnlyList<Exercise>? courseExercises = null,
-        string memory = "")
+        string memory = "",
+        CoursePlanTools? planTools = null,
+        string plan = "")
     {
         _conversation = conversation;
         _context = context;
         _notions = notions;
         _exercises = exercises;
         _conversations = conversations;
+        _planTools = planTools;
         SystemPrompt = TutorPromptBuilder.Build(context) + "\n\n" + CourseTemplate.Value.Replace(
-            "{{COURS}}", DescribeCourse(context) + memory + DescribeExercises(courseExercises ?? []));
+            "{{COURS}}", DescribeCourse(context) + memory + (plan.Length == 0 ? "" : "\n\n" + plan) + DescribeExercises(courseExercises ?? []));
     }
 
     public string SystemPrompt { get; }
 
-    public IReadOnlyList<AiTool> Tools => BoardTools.Definitions.Concat(CourseTools).ToList();
+    public IReadOnlyList<AiTool> Tools => BoardTools.Definitions.Concat(CourseTools)
+        .Concat(_planTools is null ? [] : CoursePlanTools.Definitions).ToList();
 
     public static readonly IReadOnlyList<AiTool> CourseTools = new[]
     {
@@ -89,6 +95,8 @@ public sealed class CourseTutorSession : ITutorSession
     {
         if (BoardTools.IsBoardTool(name))
             return BoardTools.Execute(name, input);
+        if (_planTools is not null && CoursePlanTools.IsPlanTool(name))
+            return await _planTools.ExecuteAsync(name, input, cancellationToken);
 
         try
         {
@@ -414,12 +422,11 @@ public sealed class CourseTutorSession : ITutorSession
     }
 
     private static string DescribeCourse(TutorPromptContext context) => context.Notion is { } notion
-        ? $"La notion du cours est « {notion.Title} » : elle est fixée, inutile d'appeler choisir_notion sauf si l'élève demande à changer. Appelle lire_progression au début si tu veux le détail de ses prérequis."
+        ? $"La notion du cours est « {notion.Title} ». Appelle lire_progression si tu veux le détail de ses prérequis."
         : """
           **Aucune notion n'est encore choisie : c'est l'élève qui décide de ce qu'on travaille.**
-          - Pour ouvrir la séance, appelle lire_progression, puis salue l'élève par son prénom et demande-lui ce qu'il veut travailler aujourd'hui, en deux ou trois phrases au plus. Tu peux citer en une phrase deux ou trois idées tirées des suggestions (« par exemple… »). N'explique rien, ne dessine rien et ne choisis aucune notion tant qu'il n'a pas répondu.
-          - Quand il dit ce qu'il veut travailler (un chapitre, une notion, un contrôle à préparer, un exercice qui le bloque), trouve la notion avec chercher_notion, puis appelle choisir_notion et annonce-la. S'il te laisse choisir (« je ne sais pas », « ce que tu veux »), prends la première suggestion de lire_progression.
-          - S'il décrit un exercice précis, choisis la notion de cet exercice et travaille-le avec lui.
+          - Pour ouvrir la séance, appelle lire_progression, puis salue l'élève par son prénom et demande-lui ce qu'il veut faire aujourd'hui, en deux ou trois phrases au plus. Tu peux citer en une phrase deux ou trois idées tirées des suggestions (« par exemple… »). N'explique rien, ne dessine rien et ne crée aucun plan tant qu'il n'a pas répondu.
+          - Quand il dit ce qu'il veut faire, trouve la notion avec chercher_notion et crée le plan avec creer_plan (il fixe aussi la notion du cours). S'il te laisse choisir (« je ne sais pas », « ce que tu veux »), propose la première suggestion de lire_progression et attends son accord.
           """;
 
     /// <summary>The exercises already given in this course, with what is needed to go on with them.</summary>

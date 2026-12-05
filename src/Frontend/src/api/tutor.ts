@@ -1,3 +1,4 @@
+import { CoursePlan, PlanChange } from './coursePlan'
 import { API_BASE_URL } from './client'
 import { BoardAction, isBoardAction } from '../types/board'
 
@@ -38,6 +39,7 @@ export interface StreamHandlers {
 
 /** Course events sent by the server's course tools (CourseTutorSession). */
 export type CourseEvent =
+  | PlanEvent
   | { type: 'notion'; notion_id: string; titre: string; chapitre: string }
   | { type: 'exercice'; exercice_id: string; enonce: string }
   | { type: 'indice'; exercice_id: string; niveau: number; titre: string; contenu: string; resultat?: CourseResult }
@@ -59,6 +61,18 @@ export type CourseEvent =
       minutes: number
       parties: { libelle: string; minutes: number }[]
     }
+
+export type PlanEvent = {
+  type: 'plan'
+  changement: PlanChange
+  /** The step that changed, if any. */
+  etape: string | null
+  plan: CoursePlan | null
+  /** When the plan sets the notion of the course. */
+  notion?: { notion_id: string; titre: string; chapitre: string | null }
+  /** When an assessed step moved the mastery of its notion. */
+  maitrise?: { notion_id: string; avant: number | null; apres: number }
+}
 
 export interface CourseResult {
   reussi: boolean

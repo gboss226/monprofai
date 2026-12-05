@@ -50,6 +50,7 @@ builder.Services.AddScoped<MonProfAI.Application.UseCases.Tutor.ITutorSessionFac
 builder.Services.AddScoped<IExerciseRepository, ExerciseRepository>();
 builder.Services.AddScoped<IFlashcardRepository, FlashcardRepository>();
 builder.Services.AddScoped<IStudyPlanRepository, StudyPlanRepository>();
+builder.Services.AddScoped<ICoursePlanRepository, CoursePlanRepository>();
 builder.Services.AddScoped<MonProfAI.Application.UseCases.Exercises.INotionDetector,
     MonProfAI.Application.UseCases.Exercises.AiNotionDetector>();
 builder.Services.AddScoped<DevDataSeeder>();

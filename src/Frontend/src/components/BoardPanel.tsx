@@ -18,7 +18,7 @@ export function BoardPanel({
   /** Title of the board's card ("Tableau de Paul"). */
   title?: string
   /** Shown on the right of the title (the step of the course). */
-  subtitle?: string
+  subtitle?: ReactNode
   /** Placement in the page (the default puts it beside the chat on large screens). */
   className?: string
 }) {

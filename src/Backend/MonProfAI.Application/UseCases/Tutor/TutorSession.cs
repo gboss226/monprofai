@@ -13,10 +13,13 @@ public interface ITutorSession
     Task<AiToolOutcome> ExecuteAsync(string name, JsonElement input, CancellationToken cancellationToken);
 }
 
+/// <summary>The message the tutor is about to answer (its intent shapes the plan of a course).</summary>
+public sealed record StudentTurn(string? Message, bool HasImages = false);
+
 /// <summary>Picks the session that fits a conversation (free chat or guided course).</summary>
 public interface ITutorSessionFactory
 {
-    Task<ITutorSession> CreateAsync(Conversation conversation, TutorPromptContext context, CancellationToken cancellationToken);
+    Task<ITutorSession> CreateAsync(Conversation conversation, TutorPromptContext context, StudentTurn turn, CancellationToken cancellationToken);
 }
 
 /// <summary>The chat: the tutor's prompt and the whiteboard tools.</summary>
@@ -43,10 +46,13 @@ public sealed class TutorSessionFactory : ITutorSessionFactory
     private readonly IExerciseRepository _exercises;
     private readonly IConversationRepository _conversations;
     private readonly IStudyPlanRepository? _plans;
+    private readonly ICoursePlanRepository? _coursePlans;
 
     public TutorSessionFactory(
-        INotionRepository notions, IExerciseRepository exercises, IConversationRepository conversations, IStudyPlanRepository? plans = null)
+        INotionRepository notions, IExerciseRepository exercises, IConversationRepository conversations,
+        IStudyPlanRepository? plans = null, ICoursePlanRepository? coursePlans = null)
     {
+        _coursePlans = coursePlans;
         _notions = notions;
         _exercises = exercises;
         _conversations = conversations;
@@ -54,7 +60,7 @@ public sealed class TutorSessionFactory : ITutorSessionFactory
     }
 
     public async Task<ITutorSession> CreateAsync(
-        Conversation conversation, TutorPromptContext context, CancellationToken cancellationToken)
+        Conversation conversation, TutorPromptContext context, StudentTurn turn, CancellationToken cancellationToken)
     {
         if (conversation.Mode != ConversationMode.Course)
             return new ChatTutorSession(context);
@@ -79,6 +85,19 @@ public sealed class TutorSessionFactory : ITutorSessionFactory
         }
         var memory = Course.CourseMemory.Describe(past, next, DateTime.UtcNow);
 
-        return new Course.CourseTutorSession(conversation, context, _notions, _exercises, _conversations, exercises, memory);
+        if (_coursePlans is null)
+            return new Course.CourseTutorSession(conversation, context, _notions, _exercises, _conversations, exercises, memory);
+
+        // The plan of the session, or a plan to take up, and what the student seems to want.
+        var current = await _coursePlans.GetCurrentAsync(conversation.Id, conversation.UserId, cancellationToken);
+        var unfinished = current is null
+            ? await _coursePlans.GetLatestUnfinishedAsync(conversation.UserId, conversation.Id, cancellationToken)
+            : null;
+        var intent = CoursePlans.CoursePlanPrompt.IsAutomatic(turn.Message)
+            ? null
+            : CoursePlans.IntentDetector.Detect(turn.Message, turn.HasImages);
+        var planText = CoursePlans.CoursePlanPrompt.Describe(current, unfinished, intent);
+        var tools = new CoursePlans.CoursePlanTools(conversation, _coursePlans, _notions, _exercises, _conversations);
+        return new Course.CourseTutorSession(conversation, context, _notions, _exercises, _conversations, exercises, memory, tools, planText);
     }
 }
