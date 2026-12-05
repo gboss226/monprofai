@@ -20,18 +20,21 @@ public sealed class ConversationNotFoundException : Exception
 /// <exception cref="ConversationNotFoundException">ConversationId is not one of the student's.</exception>
 /// <exception cref="ValidationException">NotionId does not exist.</exception>
 /// <param name="Mode">"chat" (default) or "course", for a new conversation.</param>
-public sealed record OpenConversationCommand(Guid UserId, Guid? ConversationId, Guid? NotionId, string? Mode = null)
+/// <param name="StudentChapterId">For a new course: one of the student's own chapters, whose course material the tutor uses.</param>
+public sealed record OpenConversationCommand(Guid UserId, Guid? ConversationId, Guid? NotionId, string? Mode = null, Guid? StudentChapterId = null)
     : IRequest<Guid>;
 
 public class OpenConversationCommandHandler : IRequestHandler<OpenConversationCommand, Guid>
 {
     private readonly IConversationRepository _conversations;
     private readonly INotionRepository _notions;
+    private readonly IStudentChapterRepository? _chapters;
 
-    public OpenConversationCommandHandler(IConversationRepository conversations, INotionRepository notions)
+    public OpenConversationCommandHandler(IConversationRepository conversations, INotionRepository notions, IStudentChapterRepository? chapters = null)
     {
         _conversations = conversations;
         _notions = notions;
+        _chapters = chapters;
     }
 
     public async Task<Guid> Handle(OpenConversationCommand request, CancellationToken cancellationToken)
@@ -52,7 +55,13 @@ public class OpenConversationCommandHandler : IRequestHandler<OpenConversationCo
             _ => throw new ValidationException("Mode inconnu : choisis chat ou course"),
         };
 
+        if (request.StudentChapterId is { } own && (mode != ConversationMode.Course || _chapters is null
+                                                     || await _chapters.GetOwnedAsync(own, request.UserId, cancellationToken) is null))
+            throw new ValidationException("Ce chapitre est introuvable");
+
         var conversation = await _conversations.CreateAsync(request.UserId, request.NotionId, mode, cancellationToken);
+        if (request.StudentChapterId is { } chapterId)
+            await _conversations.UpdateAsync(conversation.Id, request.UserId, c => c.StudentChapterId = chapterId, cancellationToken);
         return conversation.Id;
     }
 }

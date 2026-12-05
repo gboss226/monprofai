@@ -27,6 +27,14 @@ public class ConversationRepository : IConversationRepository
         return conversation;
     }
 
+    public async Task UpdateAsync(Guid conversationId, Guid userId, Action<Conversation> change, CancellationToken cancellationToken = default)
+    {
+        var conversation = await _context.Conversations
+            .FirstAsync(c => c.Id == conversationId && c.UserId == userId, cancellationToken);
+        change(conversation);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task SetNotionAsync(Guid conversationId, Guid userId, Guid notionId, CancellationToken cancellationToken = default)
     {
         var conversation = await _context.Conversations

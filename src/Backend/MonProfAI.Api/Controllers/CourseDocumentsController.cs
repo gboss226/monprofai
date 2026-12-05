@@ -25,12 +25,17 @@ public class CourseDocumentsController : ControllerBase
         _mediator = mediator;
     }
 
-    /// <summary>A PDF, a Word file, a text file or a photo of the course (10 MB at most).</summary>
+    /// <summary>
+    /// A PDF, a Word file, a text file or a photo of the course (10 MB at most). With <paramref name="chapterId"/> (a
+    /// chapter of the programme) or <paramref name="studentChapterId"/> (one of his own), it is filed under that chapter
+    /// and every course on it uses it; otherwise it is joined to a course by the next message.
+    /// </summary>
     [HttpPost]
     [EnableRateLimiting(AiSetup.RateLimitPolicy)]
     [RequestSizeLimit(CourseDocumentRules.MaxFileBytes + 64 * 1024)]
     [RequestFormLimits(MultipartBodyLengthLimit = CourseDocumentRules.MaxFileBytes + 64 * 1024)]
-    public async Task<ActionResult<CourseDocumentDto>> Upload(IFormFile? file, CancellationToken cancellationToken)
+    public async Task<ActionResult<CourseDocumentDto>> Upload(
+        IFormFile? file, [FromQuery] Guid? chapterId, [FromQuery] Guid? studentChapterId, CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return Unauthorized();
@@ -44,7 +49,7 @@ public class CourseDocumentsController : ControllerBase
         try
         {
             return Ok(await _mediator.Send(
-                new UploadCourseDocumentCommand(userId, file.FileName, file.ContentType, buffer.ToArray()), cancellationToken));
+                new UploadCourseDocumentCommand(userId, file.FileName, file.ContentType, buffer.ToArray(), chapterId, studentChapterId), cancellationToken));
         }
         catch (CourseDocumentException ex)
         {

@@ -12,6 +12,9 @@ public interface IConversationRepository
         Guid userId, Guid? notionId, ConversationMode mode = ConversationMode.Chat, CancellationToken cancellationToken = default);
 
     /// <summary>Sets the notion of one of the student's conversations (a course started from the home page picks it).</summary>
+    /// <summary>Changes a conversation of the student (its course material, whether the tutor asked for it) and saves.</summary>
+    Task UpdateAsync(Guid conversationId, Guid userId, Action<Conversation> change, CancellationToken cancellationToken = default);
+
     Task SetNotionAsync(Guid conversationId, Guid userId, Guid notionId, CancellationToken cancellationToken = default);
 
     /// <summary>The conversation if it exists and belongs to <paramref name="userId"/>, without its messages.</summary>

@@ -46,4 +46,10 @@ public class CourseDocumentRepository : ICourseDocumentRepository
                         && notionIds.Contains(d.Conversation.NotionId.Value))
             .OrderByDescending(d => d.CreatedAt)
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<CourseDocument>> ListFiledAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        await _context.CourseDocuments.AsNoTracking()
+            .Where(d => d.UserId == userId && (d.ChapterId != null || d.StudentChapterId != null))
+            .OrderBy(d => d.CreatedAt)
+            .ToListAsync(cancellationToken);
 }

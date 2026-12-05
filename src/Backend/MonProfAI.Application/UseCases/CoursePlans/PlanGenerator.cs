@@ -14,6 +14,7 @@ public sealed record MethodDifficulty(PlanNotion Notion, int Errors);
 /// <param name="Prerequisites">The target's prerequisites, with the student's mastery.</param>
 /// <param name="Chapter">For a revision: the notions of the chapter to revise, with the student's mastery.</param>
 /// <param name="Difficulties">Recent method errors, most recent first.</param>
+/// <param name="Topic">Without a notion of the programme: what the course is about (a chapter of the student's, his teacher's course).</param>
 public sealed record PlanRequest(
     CoursePlanType Type,
     PlanNotion? Target,
@@ -21,7 +22,8 @@ public sealed record PlanRequest(
     IReadOnlyList<MethodDifficulty> Difficulties,
     string? ChapterTitle = null,
     IReadOnlyList<PlanNotion>? Chapter = null,
-    string? ExerciseStatement = null);
+    string? ExerciseStatement = null,
+    string? Topic = null);
 
 /// <summary>A step of a generated plan, before it is saved.</summary>
 public sealed record PlannedStep(string Kind, string Title, Guid? NotionId, string Reason);
@@ -55,6 +57,8 @@ public static class PlanGenerator
 
     private static GeneratedPlan LearnNotion(PlanRequest r)
     {
+        if (r.Target is null && r.Topic is { } topic)
+            return LearnTopic(topic);
         var target = r.Target ?? throw new ArgumentException("A notion plan needs a notion.", nameof(r));
         var m = target.Mastery;
         var steps = new List<PlannedStep>();
@@ -89,6 +93,16 @@ public static class PlanGenerator
         steps.Add(new(PlanStepKinds.Flashcards, "Flashcards", target.Id, "Pour retenir l'essentiel et le revoir dans quelques jours"));
         return new GeneratedPlan(CoursePlanType.Notion, target.Title, steps);
     }
+
+    /// <summary>A course outside the programme's notions, built on the teacher's course: no mastery to start from.</summary>
+    private static GeneratedPlan LearnTopic(string topic) => new(CoursePlanType.Notion, topic, new List<PlannedStep>
+    {
+        new(PlanStepKinds.Diagnostic, "Mini-diagnostic", null, "On regarde ce que tu sais déjà"),
+        new(PlanStepKinds.Lesson, $"Cours : {topic}", null, "En suivant le cours de ton professeur"),
+        new(PlanStepKinds.Example, "Exemple guidé", null, "On le fait ensemble avant que tu essaies"),
+        new(PlanStepKinds.GuidedExercise, "Exercices guidés", null, "Comme ceux de ton cours, pas à pas"),
+        new(PlanStepKinds.Summary, "Bilan", null, "Ce qui est acquis, ce qui reste à revoir"),
+    });
 
     private static GeneratedPlan SolveExercise(PlanRequest r)
     {
@@ -131,7 +145,7 @@ public static class PlanGenerator
     private static GeneratedPlan Revise(PlanRequest r)
     {
         var chapter = r.Chapter is { Count: > 0 } c ? c : r.Target is { } t ? new[] { t } : Array.Empty<PlanNotion>();
-        var title = r.ChapterTitle ?? r.Target?.Title ?? "le contrôle";
+        var title = r.ChapterTitle ?? r.Target?.Title ?? r.Topic ?? "le contrôle";
         var steps = new List<PlannedStep>
         {
             new(PlanStepKinds.Diagnostic, "Diagnostic du chapitre", r.Target?.Id,

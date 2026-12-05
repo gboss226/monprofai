@@ -1,5 +1,5 @@
 import { FormEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { Course, CourseExercise, CourseRecap, getCourse } from '../api/course'
 import { CoursePlan, CourseSuggestion, currentStep, getCourseSuggestions, goToPlanStep, PlanStep, skipPlanStep } from '../api/coursePlan'
@@ -10,6 +10,7 @@ import { BoardPanel } from '../components/BoardPanel'
 import { CopyCapture } from '../components/CopyCapture'
 import { DocumentUpload } from '../components/DocumentUpload'
 import { CourseDocument, documentLabel } from '../api/courseDocuments'
+import { listStudentChapters } from '../api/studentChapters'
 import { CourseExerciseCard } from '../components/CourseExerciseCard'
 import { SessionClock } from '../components/SessionClock'
 import type { CourseStart } from '../components/home/StartCourseBox'
@@ -34,6 +35,9 @@ const MAX_MESSAGE_LENGTH = 2000
 /** Sent (hidden) when a course opens: from a notion the tutor starts on it; otherwise he asks what to work on. */
 const START_ON_NOTION = 'Bonjour, je suis prêt à commencer le cours.'
 const START_FREE = 'Bonjour !'
+const START_ON_CHAPTER = 'Bonjour, je veux travailler ce chapitre.'
+/** « Je n’en ai pas » on Paul’s request for the teacher’s course. */
+const NO_SUPPORT = 'Je n’ai pas le cours de mon professeur : construis le cours toi-même.'
 const END_MESSAGE = 'Je voudrais terminer le cours. Tu peux faire le bilan ?'
 /** Messages sent by the page (not typed by the student) start with one of these: hidden in the transcript. */
 const AUTO_PREFIXES = ['[Chrono]', '[Page]']
@@ -113,13 +117,17 @@ function applyCourseEvent(exercises: CourseExercise[], event: CourseEvent): Cour
  * The guided course. Three entry points, one page:
  * - /cours: from the home page, the tutor reads the progress and picks the notion;
  * - /cours/n/:notionId: from a notion, the course starts on it;
- * - /cours/c/:conversationId: resumes a course.
+ * - /cours/c/:conversationId: resumes a course;
+ * - /cours?chapitre=:id: one of his own chapters (« Mes chapitres »), Paul builds the course on its teacher's course.
  */
 export function CoursePage() {
   const params = useParams<{ notionId?: string; conversationId?: string }>()
   const navigate = useNavigate()
   // Started from the home page with a request or an exercise: it is the first message, and Paul plans from it.
   const location = useLocation()
+  // Started from one of his own chapters: the new course is about it.
+  const [searchParams] = useSearchParams()
+  const studentChapterId = params.conversationId || params.notionId ? null : searchParams.get('chapitre')
   const startRequest = useRef((location.state as { start?: CourseStart } | null)?.start ?? null)
   const profile = useAuthStore((state) => state.profile)
 
@@ -128,6 +136,8 @@ export function CoursePage() {
   // The teacher's course joined by the student (Paul follows it), and the last upload error.
   const [documents, setDocuments] = useState<CourseDocument[]>([])
   const [documentError, setDocumentError] = useState<string | null>(null)
+  // Paul asked for the teacher's course on this subject: a card offers to send it, or to go on without.
+  const [supportRequest, setSupportRequest] = useState<string | null>(null)
   const [courseNotionId, setCourseNotionId] = useState<string | null>(params.notionId ?? null)
   const [loading, setLoading] = useState(Boolean(params.conversationId))
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -213,7 +223,7 @@ export function CoursePage() {
             .filter(
               (m, i) =>
                 m.content.trim() &&
-                !(m.role === 'user' && (isAutoMessage(m.content) || (i === 0 && [START_FREE, START_ON_NOTION].includes(m.content))))
+                !(m.role === 'user' && (isAutoMessage(m.content) || (i === 0 && [START_FREE, START_ON_NOTION, START_ON_CHAPTER].includes(m.content))))
             )
             .map((m) => ({ id: nextId++, role: m.role, content: showDocuments(m.content), status: 'done' }))
         )
@@ -315,7 +325,14 @@ export function CoursePage() {
       await streamTutorAnswer(
         conversationIdRef.current
           ? { message, conversationId: conversationIdRef.current, images: options.images, documentIds: options.documents?.map((d) => d.id) }
-          : { message, mode: 'course', notionId: params.notionId, images: options.images, documentIds: options.documents?.map((d) => d.id) },
+          : {
+              message,
+              mode: 'course',
+              notionId: params.notionId,
+              studentChapterId: studentChapterId ?? undefined,
+              images: options.images,
+              documentIds: options.documents?.map((d) => d.id),
+            },
         {
           onConversation: adoptConversation,
           onChunk: (chunk) => {
@@ -325,7 +342,9 @@ export function CoursePage() {
           // With the voice on, a drawing waits for the tutor to reach it in his speech.
           onBoard: (action) => playback.pushBoard(action),
           onCourse: (event) => {
-            if (event.type === 'notion') {
+            if (event.type === 'supports') setDocuments(event.documents)
+            else if (event.type === 'demande_support') setSupportRequest(event.sujet)
+            else if (event.type === 'notion') {
               setNotionTitle(event.titre)
               setCourseNotionId(event.notion_id)
             }
@@ -478,6 +497,14 @@ export function CoursePage() {
       .catch(() => {})
   }, [params.notionId])
 
+  // Started from one of his chapters: show its title right away.
+  useEffect(() => {
+    if (!studentChapterId) return
+    listStudentChapters()
+      .then((all) => setNotionTitle((current) => current ?? all.find((c) => c.id === studentChapterId)?.title ?? null))
+      .catch(() => {})
+  }, [studentChapterId])
+
   // A new course starts by itself: the tutor greets the student and leads.
   // Deferred by one tick: a mount that is immediately undone (React's strict mode, a fast navigation) cancels the
   // timer instead of aborting a request that was already sent.
@@ -489,7 +516,7 @@ export function CoursePage() {
       started.current = true
       const request = startRequest.current
       if (request) send(request.message, { images: request.images, documents: request.documents })
-      else send(params.notionId ? START_ON_NOTION : START_FREE, { hidden: true })
+      else send(params.notionId ? START_ON_NOTION : studentChapterId ? START_ON_CHAPTER : START_FREE, { hidden: true })
     }, 0)
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -708,6 +735,42 @@ export function CoursePage() {
                 />
               ))}
 
+              {supportRequest && (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3" role="group" aria-label="Le cours de ton professeur">
+                  <p className="text-[15px] text-indigo-950">
+                    📄 Tu as le cours de ton professeur sur <strong>{supportRequest}</strong> ? Paul s’en servira comme base.
+                  </p>
+                  <p className="text-[13px] text-indigo-800">Un PDF, un fichier Word ou des photos des pages.</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <DocumentUpload
+                      disabled={streaming}
+                      onError={setDocumentError}
+                      onUploaded={(d) => {
+                        const topic = supportRequest
+                        setSupportRequest(null)
+                        setDocuments((all) => [...all, d])
+                        send(`Voici le cours de mon professeur sur ${topic} : sers-t’en comme base.`, { documents: [d] })
+                      }}
+                      busyLabel="Lecture du fichier…"
+                      className="rounded-lg bg-indigo-700 px-3 py-2 text-[14px] font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
+                    >
+                      Envoyer mon cours
+                    </DocumentUpload>
+                    <button
+                      type="button"
+                      disabled={streaming}
+                      onClick={() => {
+                        setSupportRequest(null)
+                        send(NO_SUPPORT)
+                      }}
+                      className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-[14px] text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
+                    >
+                      Je n’en ai pas
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {exercises.length > 0 && (
                 <section className="space-y-3" aria-label="Exercices de la séance">
                   {exercises.map((e, i) => (
@@ -786,9 +849,10 @@ export function CoursePage() {
                 className="mb-1 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 px-4 py-2.5 text-base leading-6 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
               <DocumentUpload
-                disabled={streaming || !hasConversation || documents.length >= MAX_DOCUMENTS}
+                disabled={streaming || !hasConversation || documents.filter((d) => !d.filed).length >= MAX_DOCUMENTS}
                 onError={setDocumentError}
                 onUploaded={(d) => {
+                  setSupportRequest(null)
                   setDocuments((all) => [...all, d])
                   send('Voici le cours de mon professeur : suis-le pour la suite.', { documents: [d] })
                 }}

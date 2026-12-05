@@ -79,7 +79,7 @@ public class TutorController : ControllerBase
         try
         {
             conversationId = await _mediator.Send(
-                new OpenConversationCommand(userId, request.ConversationId, request.NotionId, request.Mode), cancellationToken);
+                new OpenConversationCommand(userId, request.ConversationId, request.NotionId, request.Mode, request.StudentChapterId), cancellationToken);
         }
         catch (ConversationNotFoundException)
         {
@@ -212,13 +212,15 @@ public class TutorController : ControllerBase
 /// <param name="Mode">For a new conversation: "chat" (default) or "course" (guided course). Ignored when continuing.</param>
 /// <param name="Images">At most two pictures (base64 or data URL): a capture of the student's sheet, a photo of his copy.</param>
 /// <param name="DocumentIds">Documents uploaded with <c>POST /api/course/documents</c>, joined to the course by this message.</param>
+/// <param name="StudentChapterId">For a new course: one of the student's own chapters (« Mes chapitres »), whose course material Paul uses.</param>
 public record AskTutorRequest(
     string? Message,
     Guid? ConversationId = null,
     Guid? NotionId = null,
     string? Mode = null,
     List<ImageUpload>? Images = null,
-    List<Guid>? DocumentIds = null);
+    List<Guid>? DocumentIds = null,
+    Guid? StudentChapterId = null);
 
 /// <param name="Data">The picture in base64, or a data URL. Its type is read from its bytes.</param>
 public record ImageUpload(string? Data);

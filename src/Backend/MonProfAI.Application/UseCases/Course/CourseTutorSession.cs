@@ -34,6 +34,7 @@ public sealed class CourseTutorSession : ITutorSession
     private readonly IExerciseRepository _exercises;
     private readonly IConversationRepository _conversations;
     private readonly CoursePlanTools? _planTools;
+    private readonly CourseDocuments.CourseSupportTools? _supportTools;
 
     public CourseTutorSession(
         Conversation conversation,
@@ -44,8 +45,10 @@ public sealed class CourseTutorSession : ITutorSession
         IReadOnlyList<Exercise>? courseExercises = null,
         string memory = "",
         CoursePlanTools? planTools = null,
-        string plan = "")
+        string plan = "",
+        CourseDocuments.CourseSupportTools? supportTools = null)
     {
+        _supportTools = supportTools;
         _conversation = conversation;
         _context = context;
         _notions = notions;
@@ -59,7 +62,8 @@ public sealed class CourseTutorSession : ITutorSession
     public string SystemPrompt { get; }
 
     public IReadOnlyList<AiTool> Tools => BoardTools.Definitions.Concat(CourseTools)
-        .Concat(_planTools is null ? [] : CoursePlanTools.Definitions).ToList();
+        .Concat(_planTools is null ? [] : CoursePlanTools.Definitions)
+        .Concat(_supportTools is null ? [] : CourseDocuments.CourseSupportTools.Definitions).ToList();
 
     public static readonly IReadOnlyList<AiTool> CourseTools = new[]
     {
@@ -98,6 +102,8 @@ public sealed class CourseTutorSession : ITutorSession
             return BoardTools.Execute(name, input);
         if (_planTools is not null && CoursePlanTools.IsPlanTool(name))
             return await _planTools.ExecuteAsync(name, input, cancellationToken);
+        if (_supportTools is not null && CourseDocuments.CourseSupportTools.IsSupportTool(name))
+            return await _supportTools.ExecuteAsync(name, input, cancellationToken);
 
         try
         {

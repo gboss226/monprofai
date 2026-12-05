@@ -191,7 +191,9 @@ public class GetChapterQueryHandler : IRequestHandler<GetChapterQuery, ChapterDe
             .OrderBy(c => c.DueAt)
             .Select(c => { c.Notion = chapter.Notions.First(n => n.Id == c.NotionId); return FlashcardDto.From(c); })
             .ToList();
-        var documents = (await _documents.ListForNotionsAsync(request.UserId, notionIds, ct)).Select(CourseDocumentDto.From).ToList();
+        // The teacher's course filed under this chapter, then the one joined to his courses on it.
+        var filed = (await _documents.ListFiledAsync(request.UserId, ct)).Where(d => d.ChapterId == request.ChapterId);
+        var documents = filed.Concat(await _documents.ListForNotionsAsync(request.UserId, notionIds, ct)).Select(CourseDocumentDto.From).ToList();
 
         return new ChapterDetailDto(
             stats.Chapter(chapter, number, sheet is not null), subject.Name, TutorPromptBuilder.LevelLabel(chapter.SchoolLevel),

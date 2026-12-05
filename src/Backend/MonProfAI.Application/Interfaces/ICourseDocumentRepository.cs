@@ -20,4 +20,7 @@ public interface ICourseDocumentRepository
     /// <summary>The student's documents joined to courses on some notions (the course sheets of a chapter).</summary>
     Task<IReadOnlyList<CourseDocument>> ListForNotionsAsync(
         Guid userId, IReadOnlyCollection<Guid> notionIds, CancellationToken cancellationToken = default);
+
+    /// <summary>The course material the student filed under chapters (of the programme or his own), oldest first.</summary>
+    Task<IReadOnlyList<CourseDocument>> ListFiledAsync(Guid userId, CancellationToken cancellationToken = default);
 }

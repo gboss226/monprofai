@@ -55,6 +55,7 @@ builder.Services.AddScoped<ICourseDocumentRepository, CourseDocumentRepository>(
 builder.Services.AddScoped<IChapterSheetRepository, ChapterSheetRepository>();
 builder.Services.AddScoped<ISchoolTestRepository, SchoolTestRepository>();
 builder.Services.AddScoped<IScheduleRepository, ScheduleRepository>();
+builder.Services.AddScoped<IStudentChapterRepository, StudentChapterRepository>();
 builder.Services.AddSingleton<IDocumentTextExtractor, MonProfAI.Infrastructure.Documents.DocumentTextExtractor>();
 builder.Services.AddScoped<MonProfAI.Application.UseCases.Exercises.INotionDetector,
     MonProfAI.Application.UseCases.Exercises.AiNotionDetector>();

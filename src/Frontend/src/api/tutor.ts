@@ -1,3 +1,4 @@
+import type { CourseDocument } from './courseDocuments'
 import { CoursePlan, PlanChange } from './coursePlan'
 import { API_BASE_URL } from './client'
 import { BoardAction, isBoardAction } from '../types/board'
@@ -27,6 +28,8 @@ export interface AskTutorPayload {
   images?: { data: string }[]
   /** The teacher's course uploaded with uploadCourseDocument, joined to the course by this message. */
   documentIds?: string[]
+  /** For a new course: one of the student's own chapters (« Mes chapitres »), whose course Paul uses. */
+  studentChapterId?: string
 }
 
 export interface StreamHandlers {
@@ -54,6 +57,10 @@ export type CourseEvent =
       notion_en_difficulte?: string | null
       resultat?: CourseResult
     }
+  /** Paul takes the teacher's course filed under a chapter. */
+  | { type: 'supports'; documents: CourseDocument[] }
+  /** Paul asks for the teacher's course on the subject: the page shows a button to send it. */
+  | { type: 'demande_support'; sujet: string }
   | { type: 'chrono'; action: 'arreter' }
   | {
       type: 'chrono'

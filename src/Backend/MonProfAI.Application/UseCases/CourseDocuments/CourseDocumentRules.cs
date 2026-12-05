@@ -20,6 +20,9 @@ public static class CourseDocumentRules
 
     public const int MaxPerCourse = 3;
 
+    /// <summary>Documents filed under one chapter.</summary>
+    public const int MaxPerChapter = 5;
+
     public const string Accepted = "PDF, Word (.docx), texte (.txt) ou photo (JPEG, PNG, WebP)";
 
     /// <summary>pdf, docx, texte or image, from the name and the declared type; null when not accepted.</summary>
@@ -106,6 +109,40 @@ public static class CourseDocumentRules
                 sb.Append("\n[… la suite du document n'est pas reprise ici : demande à l'élève de te recopier le passage utile]");
             sb.Append("\n</support>\n");
         }
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// What the tutor is told when the course has no course material yet: the chapters under which the student filed
+    /// some (he uses the one that matches with <c>utiliser_supports</c>), or else to ask for it once (<c>demander_support</c>),
+    /// and to build the course himself when the student has none.
+    /// </summary>
+    public static string DescribeLibrary(IReadOnlyList<FiledChapter> library, bool asked)
+    {
+        var sb = new StringBuilder("\n\n**Le support de cours du professeur.** Aucun support pour cette séance pour l'instant.\n");
+        if (library.Count > 0)
+        {
+            sb.Append("Les chapitres où l'élève a rangé le cours de son professeur :\n");
+            foreach (var c in library)
+                sb.Append($"- [chapitre_id {c.Id}] {c.Subject} · « {Attribute(c.Title)} »{(c.Own ? " (chapitre noté par l'élève)" : "")} : " +
+                          $"{string.Join(", ", c.Documents.Select(d => Attribute(d.FileName)))}\n");
+        }
+        if (asked)
+        {
+            sb.Append("Tu as déjà demandé son support dans cette séance : ne le redemande pas. S'il n'en a pas envoyé, construis le cours toi-même, " +
+                      "à partir du programme de sa classe. Il peut encore l'envoyer avec le bouton 📎.");
+            if (library.Count > 0)
+                sb.Append(" Si un chapitre rangé ci-dessus correspond au sujet, utilise-le avec utiliser_supports.");
+            return sb.ToString();
+        }
+        sb.Append("Dès que tu sais sur quoi l'élève veut travailler (il l'a dit, ou la notion du cours est fixée), et AVANT de créer le plan :\n");
+        sb.Append(library.Count > 0
+            ? "- si un des chapitres ci-dessus correspond, appelle utiliser_supports avec son chapitre_id : tu reçois le texte du support et tu construis le cours dessus ;\n- sinon, "
+            : "- ");
+        sb.Append("appelle demander_support : l'élève voit un bouton pour envoyer le cours de son professeur (PDF, Word ou photo). " +
+                  "Demande-le-lui en une phrase (« Tu as le cours de ton prof sur ce chapitre ? Envoie-le, je m'en servirai comme base. ») et attends sa réponse avant de créer le plan.\n" +
+                  "- S'il n'en a pas, construis le cours toi-même, à partir du programme de sa classe, sans insister.\n" +
+                  "Pas de demande pour une simple question, un exercice qu'il t'envoie ou quand il ne sait pas encore ce qu'il veut.");
         return sb.ToString();
     }
 

@@ -36,6 +36,7 @@ public class MonProfAIDbContext : DbContext
     public DbSet<ChapterSheet> ChapterSheets => Set<ChapterSheet>();
     public DbSet<SchoolTest> SchoolTests => Set<SchoolTest>();
     public DbSet<ScheduleEvent> ScheduleEvents => Set<ScheduleEvent>();
+    public DbSet<StudentChapter> StudentChapters => Set<StudentChapter>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -286,15 +287,28 @@ public class MonProfAIDbContext : DbContext
             entity.HasIndex(e => e.UserId);
         });
 
+        modelBuilder.Entity<StudentChapter>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Subject).IsRequired().HasMaxLength(40);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(120);
+            entity.HasIndex(e => e.UserId);
+        });
+
         modelBuilder.Entity<CourseDocument>(entity =>
         {
             entity.HasKey(e => e.Id);
             entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(e => e.Conversation).WithMany().HasForeignKey(e => e.ConversationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Chapter).WithMany().HasForeignKey(e => e.ChapterId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.StudentChapter).WithMany().HasForeignKey(e => e.StudentChapterId).OnDelete(DeleteBehavior.Cascade);
             entity.Property(e => e.FileName).IsRequired().HasMaxLength(200);
             entity.Property(e => e.Kind).IsRequired().HasMaxLength(10);
             entity.Property(e => e.Text).IsRequired();
             entity.HasIndex(e => e.ConversationId);
+            entity.HasIndex(e => new { e.UserId, e.ChapterId });
+            entity.HasIndex(e => e.StudentChapterId);
             entity.HasIndex(e => new { e.UserId, e.CreatedAt });
         });
 

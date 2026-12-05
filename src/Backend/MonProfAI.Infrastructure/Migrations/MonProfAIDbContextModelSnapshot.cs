@@ -93,12 +93,21 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<Guid?>("NotionId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("StudentChapterId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("SummarizedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Summary")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
+
+                    b.Property<bool>("SupportAsked")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("SupportChapterId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -181,6 +190,9 @@ namespace MonProfAI.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ChapterId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("ConversationId")
                         .HasColumnType("uuid");
 
@@ -203,6 +215,9 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<int>("SizeBytes")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("StudentChapterId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasColumnType("text");
@@ -215,7 +230,13 @@ namespace MonProfAI.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ChapterId");
+
                     b.HasIndex("ConversationId");
+
+                    b.HasIndex("StudentChapterId");
+
+                    b.HasIndex("UserId", "ChapterId");
 
                     b.HasIndex("UserId", "CreatedAt");
 
@@ -851,6 +872,35 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.ToTable("SchoolTests");
                 });
 
+            modelBuilder.Entity("MonProfAI.Domain.Entities.StudentChapter", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("StudentChapters");
+                });
+
             modelBuilder.Entity("MonProfAI.Domain.Entities.StudyPlan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1079,9 +1129,19 @@ namespace MonProfAI.Infrastructure.Migrations
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.CourseDocument", b =>
                 {
+                    b.HasOne("MonProfAI.Domain.Entities.Chapter", "Chapter")
+                        .WithMany()
+                        .HasForeignKey("ChapterId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("MonProfAI.Domain.Entities.Conversation", "Conversation")
                         .WithMany()
                         .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("MonProfAI.Domain.Entities.StudentChapter", "StudentChapter")
+                        .WithMany()
+                        .HasForeignKey("StudentChapterId")
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("MonProfAI.Domain.Entities.User", "User")
@@ -1090,7 +1150,11 @@ namespace MonProfAI.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("Chapter");
+
                     b.Navigation("Conversation");
+
+                    b.Navigation("StudentChapter");
 
                     b.Navigation("User");
                 });
@@ -1337,6 +1401,17 @@ namespace MonProfAI.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.SchoolTest", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.StudentChapter", b =>
                 {
                     b.HasOne("MonProfAI.Domain.Entities.User", "User")
                         .WithMany()

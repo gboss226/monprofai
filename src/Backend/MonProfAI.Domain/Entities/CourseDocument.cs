@@ -15,6 +15,20 @@ public class CourseDocument
     public Guid? ConversationId { get; set; }
     public Conversation? Conversation { get; set; }
 
+    /// <summary>
+    /// Filed under a chapter of the programme (from the chapter page), rather than joined to one course: every course on
+    /// that chapter uses it.
+    /// </summary>
+    public Guid? ChapterId { get; set; }
+    public Chapter? Chapter { get; set; }
+
+    /// <summary>Filed under a chapter the student wrote in himself.</summary>
+    public Guid? StudentChapterId { get; set; }
+    public StudentChapter? StudentChapter { get; set; }
+
+    /// <summary>Filed under a chapter rather than joined to a course.</summary>
+    public bool IsFiled => ChapterId is not null || StudentChapterId is not null;
+
     public string FileName { get; set; } = null!;
 
     /// <summary>pdf, docx, texte or image.</summary>

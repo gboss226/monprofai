@@ -11,7 +11,8 @@ public sealed record GetCourseQuery(Guid UserId, Guid ConversationId) : IRequest
 public sealed record CourseDto(
     Guid ConversationId, Guid? NotionId, string? NotionTitle, IReadOnlyList<CourseExerciseDto> Exercises, CourseRecapDto Recap,
     CoursePlanDto? Plan = null,
-    IReadOnlyList<CourseDocuments.CourseDocumentDto>? Documents = null);
+    IReadOnlyList<CourseDocuments.CourseDocumentDto>? Documents = null,
+    Guid? StudentChapterId = null);
 
 public sealed record CourseExerciseDto(
     Guid Id,
@@ -75,7 +76,9 @@ public class GetCourseQueryHandler : IRequestHandler<GetCourseQuery, CourseDto?>
                 .ToList(),
             recap,
             plan is null ? null : CoursePlanRules.ToDto(plan),
-            _documents is null ? [] : (await _documents.ListForConversationAsync(conversation.Id, cancellationToken))
-                .Select(CourseDocuments.CourseDocumentDto.From).ToList());
+            // The teacher's course it follows: joined to it, or filed under its chapter.
+            _documents is null ? [] : (await new CourseDocuments.CourseSupports(_documents, _notions, null).ForCourseAsync(conversation, cancellationToken))
+                .Select(CourseDocuments.CourseDocumentDto.From).ToList(),
+            conversation.StudentChapterId);
     }
 }

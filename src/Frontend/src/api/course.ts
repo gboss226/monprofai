@@ -46,6 +46,8 @@ export interface Course {
   plan: CoursePlan | null
   /** The teacher's course joined by the student: Paul follows it. */
   documents?: CourseDocument[]
+  /** Started from one of his own chapters. */
+  studentChapterId?: string | null
 }
 
 /** The exercises of one of the student's courses, with hints, answers and results. */

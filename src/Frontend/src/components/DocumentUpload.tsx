@@ -1,5 +1,5 @@
 import { ChangeEvent, ReactNode, useRef, useState } from 'react'
-import { ACCEPTED_DOCUMENTS, CourseDocument, uploadCourseDocument } from '../api/courseDocuments'
+import { ACCEPTED_DOCUMENTS, CourseDocument, DocumentTarget, uploadCourseDocument } from '../api/courseDocuments'
 
 /**
  * « Cours du prof » : picks a file of the teacher's course (PDF, Word, text, photo) and uploads it. The button says
@@ -12,6 +12,7 @@ export function DocumentUpload({
   className,
   children,
   busyLabel = 'Lecture…',
+  target,
 }: {
   onUploaded: (document: CourseDocument) => void
   onError: (message: string | null) => void
@@ -19,6 +20,8 @@ export function DocumentUpload({
   className?: string
   children: ReactNode
   busyLabel?: ReactNode
+  /** File it under a chapter instead of joining it to the next message. */
+  target?: DocumentTarget
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -30,7 +33,7 @@ export function DocumentUpload({
     onError(null)
     setBusy(true)
     try {
-      onUploaded(await uploadCourseDocument(file))
+      onUploaded(await uploadCourseDocument(file, target))
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Le fichier n’a pas pu être envoyé.')
     } finally {

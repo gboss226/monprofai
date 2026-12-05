@@ -47,6 +47,7 @@ public sealed class CoursePlanTools
         "intention":{"type":"string","enum":["notion","exercice","entrainement","revision"],"description":"Ce que l'élève est venu faire."},
         "notion_id":{"type":"string","description":"La notion visée (identifiant de chercher_notion ou lire_progression). Obligatoire sauf pour un exercice dont la notion est inconnue. Pour une révision : une notion du chapitre à réviser."},
         "enonce":{"type":"string","description":"Pour un exercice : son énoncé complet, formules en LaTeX entre $...$."},
+        "sujet":{"type":"string","description":"Seulement quand aucune notion du programme ne correspond (chapitre noté par l'élève, cours de son professeur hors programme) : le titre du chapitre. notion_id peut alors manquer."},
         "echeance":{"type":"string","description":"Pour une révision : la date du contrôle, au format AAAA-MM-JJ (« jeudi » → la date du jeudi qui vient). Elle s'affiche sur l'accueil de l'élève."},
         "reprendre_plan_id":{"type":"string","description":"Facultatif : l'identifiant d'un plan non terminé d'une séance précédente, pour reprendre ses étapes restantes au lieu d'en générer un nouveau."}
         """;
@@ -119,12 +120,13 @@ public sealed class CoursePlanTools
                 ? null
                 : await _notions.GetByIdAsync(Inputs.Guid(input, "notion_id"), ct)
                   ?? throw new PlanRuleException("cette notion n'existe pas ; prends un identifiant de chercher_notion ou lire_progression.");
-            if (notion is null && type != CoursePlanType.Exercise)
-                throw new PlanRuleException("« notion_id » manque : trouve la notion avec chercher_notion d'abord.");
+            var topic = Inputs.OptionalText(input, "sujet", 120);
+            if (notion is null && type != CoursePlanType.Exercise && topic is null)
+                throw new PlanRuleException("« notion_id » manque : trouve la notion avec chercher_notion d'abord (ou, hors programme, passe « sujet »).");
             if (type == CoursePlanType.Exercise && statement is null)
                 throw new PlanRuleException("« enonce » manque : recopie l'énoncé de l'exercice.");
 
-            var generated = PlanGenerator.Generate(await BuildRequestAsync(type, notion, statement, ct));
+            var generated = PlanGenerator.Generate(await BuildRequestAsync(type, notion, statement, ct) with { Topic = notion is null ? topic : null });
             plan = CoursePlanRules.Create(generated, _conversation.UserId, _conversation.Id, notion?.Id, statement, now);
         }
 

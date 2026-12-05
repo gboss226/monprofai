@@ -14,6 +14,18 @@ public class Conversation
 
     public ConversationMode Mode { get; set; }
 
+    /// <summary>
+    /// The chapter of the programme whose filed course material the tutor uses in this course (he picked it, or the
+    /// course started from it). Null: the chapter of <see cref="NotionId"/>, if any.
+    /// </summary>
+    public Guid? SupportChapterId { get; set; }
+
+    /// <summary>The student's own chapter this course is about: the tutor uses its course material.</summary>
+    public Guid? StudentChapterId { get; set; }
+
+    /// <summary>The tutor asked the student for his teacher's course: he does not ask again in this course.</summary>
+    public bool SupportAsked { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     /// <summary>Time of the last message, used to sort the student's history.</summary>

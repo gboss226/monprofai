@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { documentLabel } from '../api/courseDocuments'
 import { KIND_LABELS } from '../api/flashcards'
 import { ChapterDetail, getChapter, writeChapterSheet } from '../api/pages'
 import { AppShell, MasteryBar } from '../components/AppShell'
 import { MathMarkdown } from '../components/MathMarkdown'
+import { ChapterSupports } from '../components/programme/ChapterSupports'
 
 type Tab = 'fiche' | 'exercices' | 'flashcards'
 
@@ -171,16 +171,14 @@ export function ChapterPage() {
                 ))}
               </ul>
             </section>
-            {detail.documents.length > 0 && (
-              <section aria-labelledby="docs-title">
-                <h2 id="docs-title" className="mb-2 text-[17px] font-semibold text-slate-900">Cours de ton professeur</h2>
-                <ul className="space-y-1 text-[14px] text-slate-700">
-                  {detail.documents.map((d) => (
-                    <li key={d.id}>📄 {documentLabel(d)}</li>
-                  ))}
-                </ul>
-              </section>
-            )}
+            <section aria-labelledby="docs-title">
+              <h2 id="docs-title" className="mb-2 text-[17px] font-semibold text-slate-900">Cours de ton professeur</h2>
+              <ChapterSupports
+                documents={detail.documents}
+                target={{ chapterId }}
+                onChange={(documents) => setDetail((d) => (d ? { ...d, documents } : d))}
+              />
+            </section>
           </aside>
         </div>
       )}

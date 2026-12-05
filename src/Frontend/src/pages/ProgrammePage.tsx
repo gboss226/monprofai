@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getProgramme, Programme, ProgrammeChapter } from '../api/pages'
 import { AppShell, MasteryBar } from '../components/AppShell'
+import { subjectChoices } from '../components/planning/EventEditor'
+import { MyChapters } from '../components/programme/MyChapters'
+import { useAuthStore } from '../store/authStore'
 
 /**
  * « Où j'en suis dans le chapitre ? » : the chapters of his class in his subjects, the mastery of each notion, and in
@@ -12,6 +15,9 @@ export function ProgrammePage() {
   const [error, setError] = useState(false)
   const [subject, setSubject] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  const profile = useAuthStore((state) => state.profile)
+  // His subjects first, then the others of his class.
+  const mySubjects = [...subjectChoices(profile?.strugglingSubjects, profile?.schoolLevel), 'Autre']
 
   useEffect(() => {
     getProgramme()
@@ -59,7 +65,7 @@ export function ProgrammePage() {
         <p className="mt-6 rounded-lg bg-slate-50 px-4 py-3 text-[14px] leading-relaxed text-slate-600">
           {programme.missingSubjects.filter((m) => m !== 'Autre').length > 0 &&
             `${programme.missingSubjects.filter((m) => m !== 'Autre').join(', ')} : pas encore de programme détaillé pour ta classe. `}
-          Paul t’aide quand même : commence un cours et joins le support de ton professeur.
+          Paul t’aide quand même : ajoute le chapitre dans « Mes chapitres » avec le support de ton professeur.
         </p>
       )}
       {programme && programme.subjects.length === 0 && programme.missingSubjects.length === 0 && (
@@ -67,6 +73,8 @@ export function ProgrammePage() {
           Pas encore de programme : <Link to="/parametres" className="font-semibold text-blue-700 underline">choisis ta classe et tes matières</Link>.
         </p>
       )}
+
+      {programme && <MyChapters subjects={mySubjects} />}
     </AppShell>
   )
 }

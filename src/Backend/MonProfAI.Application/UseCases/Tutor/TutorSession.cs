@@ -50,12 +50,14 @@ public sealed class TutorSessionFactory : ITutorSessionFactory
     private readonly ICourseDocumentRepository? _documents;
     private readonly ISchoolTestRepository? _tests;
     private readonly IScheduleRepository? _schedule;
+    private readonly IStudentChapterRepository? _studentChapters;
 
     public TutorSessionFactory(
         INotionRepository notions, IExerciseRepository exercises, IConversationRepository conversations,
         IStudyPlanRepository? plans = null, ICoursePlanRepository? coursePlans = null, ICourseDocumentRepository? documents = null,
-        ISchoolTestRepository? tests = null, IScheduleRepository? schedule = null)
+        ISchoolTestRepository? tests = null, IScheduleRepository? schedule = null, IStudentChapterRepository? studentChapters = null)
     {
+        _studentChapters = studentChapters;
         _schedule = schedule;
         _tests = tests;
         _documents = documents;
@@ -106,12 +108,30 @@ public sealed class TutorSessionFactory : ITutorSessionFactory
             memory += Planning.ScheduleRules.Describe(await _schedule.ListAsync(conversation.UserId, today, cancellationToken), today);
         }
 
-        // The teacher's course material joined by the student: the tutor follows it.
+        // The teacher's course material (joined to the course, or filed under its chapter): the tutor follows it.
+        // Without any, he is shown what the student filed under his chapters, or asks him for it once.
+        CourseDocuments.CourseSupportTools? supportTools = null;
         if (_documents is not null)
-            memory += CourseDocuments.CourseDocumentRules.Describe(await _documents.ListForConversationAsync(conversation.Id, cancellationToken));
+        {
+            var supports = new CourseDocuments.CourseSupports(_documents, _notions, _studentChapters);
+            var documents = await supports.ForCourseAsync(conversation, cancellationToken);
+            if (documents.Count > 0)
+                memory += CourseDocuments.CourseDocumentRules.Describe(documents);
+            else
+            {
+                memory += CourseDocuments.CourseDocumentRules.DescribeLibrary(
+                    await supports.LibraryAsync(conversation.UserId, cancellationToken), conversation.SupportAsked);
+                supportTools = new CourseDocuments.CourseSupportTools(conversation, _documents, _conversations);
+            }
+            if (conversation.StudentChapterId is { } own && _studentChapters is not null
+                && await _studentChapters.GetOwnedAsync(own, conversation.UserId, cancellationToken) is { } chapter)
+                memory += $"\n\n**Le chapitre de la séance**, noté par l'élève : {chapter.Subject} · « {chapter.Title} ». " +
+                          "Cherche d'abord la notion du programme qui lui correspond (chercher_notion). S'il n'y en a pas, crée le plan avec « sujet » sans notion_id, " +
+                          "et donne les exercices dans ton message (proposer_exercice demande une notion du programme).";
+        }
 
         if (_coursePlans is null)
-            return new Course.CourseTutorSession(conversation, context, _notions, _exercises, _conversations, exercises, memory);
+            return new Course.CourseTutorSession(conversation, context, _notions, _exercises, _conversations, exercises, memory, supportTools: supportTools);
 
         // The plan of the session, or a plan to take up, and what the student seems to want.
         var current = await _coursePlans.GetCurrentAsync(conversation.Id, conversation.UserId, cancellationToken);
@@ -123,6 +143,6 @@ public sealed class TutorSessionFactory : ITutorSessionFactory
             : CoursePlans.IntentDetector.Detect(turn.Message, turn.HasImages);
         var planText = CoursePlans.CoursePlanPrompt.Describe(current, unfinished, intent, DateTime.UtcNow);
         var tools = new CoursePlans.CoursePlanTools(conversation, _coursePlans, _notions, _exercises, _conversations);
-        return new Course.CourseTutorSession(conversation, context, _notions, _exercises, _conversations, exercises, memory, tools, planText);
+        return new Course.CourseTutorSession(conversation, context, _notions, _exercises, _conversations, exercises, memory, tools, planText, supportTools);
     }
 }
