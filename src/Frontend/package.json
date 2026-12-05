@@ -5,7 +5,11 @@
   "dependencies": {
     "@tanstack/react-query": "^5.28.0",
     "axios": "^1.6.2",
+    "html-to-image": "^1.11.13",
+    "jspdf": "^4.2.1",
     "katex": "^0.16.11",
+    "mafs": "^0.19.0",
+    "mathjs": "^13.2.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-markdown": "^9.0.1",
