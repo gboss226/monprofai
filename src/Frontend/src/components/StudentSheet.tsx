@@ -26,6 +26,10 @@ interface Props {
   onActivity?: () => void
   /** The tutor's name, in the labels ("Montrer à Paul"). */
   tutorName?: string
+  /** False: the sheet is only sent with the button (no « Paul regarde » at each pause). */
+  watchable?: boolean
+  /** The button's label, « Montrer à Paul » by default. */
+  showLabel?: string
   id?: string
 }
 
@@ -67,14 +71,14 @@ function isBlank(ctx: CanvasRenderingContext2D) {
  * A capture (on a white background, without the squares) goes to the tutor when he pauses (if he lets the tutor
  * watch) or when he asks; the tutor's circles appear on top. Captures are not kept.
  */
-export function StudentSheet({ annotations, onShow, canSend, onActivity, tutorName = 'Paul', id }: Props) {
+export function StudentSheet({ annotations, onShow, canSend, onActivity, tutorName = 'Paul', watchable = true, showLabel, id }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const drawing = useRef(false)
   const last = useRef<{ x: number; y: number } | null>(null)
   const history = useRef<ImageData[]>([])
   const [tool, setTool] = useState<'pen' | 'eraser'>('pen')
   const [ink, setInk] = useState(INKS[0].color)
-  const [watching, setWatching] = useState(true)
+  const [watching, setWatching] = useState(watchable)
   const [dirty, setDirty] = useState(false) // written since the last capture
   const [empty, setEmpty] = useState(true)
   const [canUndo, setCanUndo] = useState(false)
@@ -235,6 +239,7 @@ export function StudentSheet({ annotations, onShow, canSend, onActivity, tutorNa
           Effacer tout
         </button>
 
+        {watchable && (
         <button
           type="button"
           onClick={() => setWatching((w) => !w)}
@@ -248,13 +253,14 @@ export function StudentSheet({ annotations, onShow, canSend, onActivity, tutorNa
           </span>
           <span className="xl:hidden">{watching ? `${tutorName} regarde` : 'Pas regardée'}</span>
         </button>
+        )}
         <button
           type="button"
           onClick={capture}
           disabled={empty || !canSend}
-          className="h-10 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-40"
+          className={`${watchable ? '' : 'ml-auto '}h-10 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-40`}
         >
-          Montrer à {tutorName}
+          {showLabel ?? `Montrer à ${tutorName}`}
         </button>
       </div>
 

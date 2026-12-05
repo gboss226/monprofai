@@ -1,10 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
-import { Flashcard, generateFlashcards, KIND_LABELS, listFlashcards, reviewFlashcard } from '../api/flashcards'
+import { Flashcard, FlashcardCheck, generateFlashcards, KIND_LABELS, listFlashcards, reviewFlashcard } from '../api/flashcards'
 import { findNotion, getReferential } from '../api/notions'
 import { FlashcardFace } from '../components/FlashcardFace'
+import { FlashcardAnswer } from '../components/flashcards/FlashcardAnswer'
+import { MathMarkdown } from '../components/MathMarkdown'
 import { exportAnki, exportPdf } from '../flashcards/exportDeck'
+
+const VERDICTS: Record<FlashcardCheck['verdict'], { label: string; box: string }> = {
+  juste: { label: 'Juste !', box: 'border-emerald-200 bg-emerald-50 text-emerald-900' },
+  presque: { label: 'Presque', box: 'border-amber-200 bg-amber-50 text-amber-900' },
+  faux: { label: 'Pas encore', box: 'border-rose-200 bg-rose-50 text-rose-900' },
+}
 
 const errorMessage = (error: unknown) =>
   isAxiosError(error) && typeof error.response?.data?.message === 'string'
@@ -27,6 +35,8 @@ export function Flashcards() {
   const [queue, setQueue] = useState<Flashcard[] | null>(null)
   const [flipped, setFlipped] = useState(false)
   const [knownCount, setKnownCount] = useState(0)
+  // Paul's verdict on the answer he gave for the card shown, if he gave one.
+  const [check, setCheck] = useState<FlashcardCheck | null>(null)
 
   const faceRefs = useRef<Map<string, { front: HTMLDivElement | null; back: HTMLDivElement | null }>>(new Map())
 
@@ -62,6 +72,7 @@ export function Flashcards() {
   const startReview = (all: boolean) => {
     setQueue(all ? [...(cards ?? [])] : [...due])
     setFlipped(false)
+    setCheck(null)
     setKnownCount(0)
   }
 
@@ -69,6 +80,7 @@ export function Flashcards() {
     if (!queue?.length) return
     const [card, ...rest] = queue
     setFlipped(false)
+    setCheck(null)
     // A card he did not know comes back at the end of this session.
     setQueue(known ? rest : [...rest, card])
     if (known) setKnownCount((n) => n + 1)
@@ -164,22 +176,46 @@ export function Flashcards() {
                     </div>
                   </button>
                   {flipped ? (
-                    <div className="flex justify-center gap-3">
-                      <button
-                        onClick={() => answer(false)}
-                        className="rounded-full border border-rose-300 bg-rose-50 px-5 py-2 font-medium text-rose-800 hover:bg-rose-100"
-                      >
-                        À revoir
-                      </button>
-                      <button
-                        onClick={() => answer(true)}
-                        className="rounded-full bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700"
-                      >
-                        Je savais ✓
-                      </button>
+                    <div className="space-y-3">
+                      {check && (
+                        <div className={`mx-auto max-w-xl rounded-xl border px-4 py-3 ${VERDICTS[check.verdict].box}`} role="status">
+                          <p className="font-semibold">{VERDICTS[check.verdict].label}</p>
+                          <div className="text-[15px]">
+                            <MathMarkdown content={check.feedback} />
+                          </div>
+                        </div>
+                      )}
+                      <div className="flex justify-center gap-3">
+                        <button
+                          onClick={() => answer(false)}
+                          className={`rounded-full border border-rose-300 bg-rose-50 px-5 py-2 font-medium text-rose-800 hover:bg-rose-100 ${
+                            check && check.verdict !== 'juste' ? 'ring-2 ring-rose-400 ring-offset-2' : ''
+                          }`}
+                        >
+                          À revoir
+                        </button>
+                        <button
+                          onClick={() => answer(true)}
+                          className={`rounded-full bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700 ${
+                            check?.verdict === 'juste' ? 'ring-2 ring-emerald-400 ring-offset-2' : ''
+                          }`}
+                        >
+                          Je savais ✓
+                        </button>
+                      </div>
                     </div>
                   ) : (
-                    <p className="text-center text-sm text-slate-500">Réponds dans ta tête, puis touche la carte pour la retourner.</p>
+                    <div className="space-y-2">
+                      <FlashcardAnswer
+                        key={current.id}
+                        cardId={current.id}
+                        onChecked={(result) => {
+                          setCheck(result)
+                          setFlipped(true)
+                        }}
+                      />
+                      <p className="text-center text-sm text-slate-500">Ou réponds dans ta tête, puis touche la carte pour la retourner.</p>
+                    </div>
                   )}
                 </div>
               ) : (

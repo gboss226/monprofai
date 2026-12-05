@@ -60,6 +60,22 @@ public class StudentPagesController : ControllerBase
     public async Task<ActionResult<IReadOnlyList<SessionDto>>> Sessions(CancellationToken ct) =>
         UserId is { } userId ? Ok(await _mediator.Send(new ListSessionsQuery(userId), ct)) : Unauthorized();
 
+    /// <summary>Renames one of my sessions (an empty title gives it back its own name).</summary>
+    [HttpPut("sessions/{id:guid}/title")]
+    public async Task<IActionResult> RenameSession(Guid id, [FromBody] RenameSessionInput body, CancellationToken ct)
+    {
+        if (UserId is not { } userId)
+            return Unauthorized();
+        try
+        {
+            return await _mediator.Send(new RenameSessionCommand(userId, id, body.Title), ct) ? NoContent() : NotFound();
+        }
+        catch (FluentValidation.ValidationException ex)
+        {
+            return Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
+
     /// <summary>The tests in my planning, from a week ago on.</summary>
     [HttpGet("planning/tests")]
     public async Task<ActionResult<IReadOnlyList<SchoolTestDto>>> Tests(CancellationToken ct) =>
@@ -148,3 +164,5 @@ public sealed record ChapterSheetBody(string Content);
 public sealed record SchoolTestBody(DateOnly Date, string? Subject, string? Topic);
 
 public sealed record ScheduleImportBody(IReadOnlyList<ScheduleEventInput>? Events, bool ReplaceSchool);
+
+public record RenameSessionInput(string? Title);

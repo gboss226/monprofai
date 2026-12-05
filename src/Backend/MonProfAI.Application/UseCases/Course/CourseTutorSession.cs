@@ -73,6 +73,9 @@ public sealed class CourseTutorSession : ITutorSession
         Tool("chercher_notion",
             "Cherche dans le programme les notions qui correspondent à ce que l'élève veut travailler (ses mots : « les dérivées », « Pythagore », « les nombres complexes »). Renvoie les notions trouvées avec leur identifiant, leur classe et sa maîtrise.",
             """{"type":"object","properties":{"recherche":{"type":"string","description":"Les mots de l'élève sur ce qu'il veut travailler."}},"required":["recherche"]}"""),
+        Tool("chercher_seances",
+            "Cherche dans toutes ses séances précédentes celles qui parlent de quelque chose (une notion, un chapitre, une méthode, un exemple). Renvoie leur date, ton bilan, les exercices faits (réussis ou non) et les formules du tableau : appuie-toi dessus pour expliquer (« tu te souviens, le 12 novembre… »).",
+            """{"type":"object","properties":{"recherche":{"type":"string","description":"Quelques mots : « fractions », « Pythagore », « équations ». "}},"required":["recherche"]}"""),
         Tool("choisir_notion",
             "Fixe la notion du cours (par son identifiant, tiré de lire_progression ou de chercher_notion). Obligatoire avant proposer_exercice.",
             """{"type":"object","properties":{"notion_id":{"type":"string"}},"required":["notion_id"]}"""),
@@ -111,6 +114,7 @@ public sealed class CourseTutorSession : ITutorSession
             {
                 "lire_progression" => await ReadProgressAsync(cancellationToken),
                 "chercher_notion" => await SearchNotionAsync(input, cancellationToken),
+                "chercher_seances" => await SearchSessionsAsync(input, cancellationToken),
                 "choisir_notion" => await ChooseNotionAsync(input, cancellationToken),
                 "proposer_exercice" => await GiveExerciseAsync(input, cancellationToken),
                 "donner_indice" => await GiveHintAsync(input, cancellationToken),
@@ -183,6 +187,54 @@ public sealed class CourseTutorSession : ITutorSession
         foreach (var n in found)
             sb.Append($"- {n.Id} : « {n.Title} » ({n.Chapter.Subject.Name}, {n.Chapter.Title}, {TutorPromptBuilder.LevelLabel(n.Chapter.SchoolLevel)}), maîtrise {Percent(masteries, n.Id)}\n");
         sb.Append("Choisis celle qui correspond à sa demande avec choisir_notion ; si plusieurs conviennent vraiment, demande-lui laquelle.");
+        return new AiToolOutcome(sb.ToString());
+    }
+
+    /// <summary>Past sessions searched by the tool.</summary>
+    public const int SessionsSearched = 60;
+
+    private async Task<AiToolOutcome> SearchSessionsAsync(JsonElement input, CancellationToken ct)
+    {
+        var query = Text(input, "recherche", 200);
+        var past = await _conversations.ListRecentCoursesAsync(_conversation.UserId, _conversation.Id, SessionsSearched, ct);
+        var texts = new List<SessionText>();
+        var exercisesById = new Dictionary<Guid, IReadOnlyList<Exercise>>();
+        foreach (var c in past)
+        {
+            var exercises = await _exercises.ListForConversationAsync(c.Id, _conversation.UserId, ct);
+            exercisesById[c.Id] = exercises;
+            texts.Add(new SessionText(c.Id, c.UpdatedAt, c.Title ?? c.Notion?.Title ?? "Cours particulier", c.Notion?.Title, null, c.Summary,
+                exercises.Select(e => e.Statement).ToList()));
+        }
+
+        var found = SessionSearch.Find(query, texts);
+        if (found.Count == 0)
+            return new AiToolOutcome(past.Count == 0
+                ? "C'est sa première séance avec toi : pas d'historique."
+                : $"Aucune de ses {past.Count} séances précédentes ne parle de « {query} ». Explique à partir de ce qu'il sait déjà (lire_progression).");
+
+        var sb = new StringBuilder($"Séances précédentes sur « {query} » (la plus proche d'abord) :\n");
+        foreach (var f in found)
+        {
+            var course = past.First(c => c.Id == f.Id);
+            sb.Append($"\n- Le {f.Date.ToString("dddd d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))} : « {f.Name} »");
+            if (f.Notion is not null && f.Notion != f.Name)
+                sb.Append($" (notion « {f.Notion} »)");
+            sb.Append('\n');
+            if (!string.IsNullOrWhiteSpace(f.Summary))
+                sb.Append($"  Ton bilan : {f.Summary.ReplaceLineEndings(" ")}\n");
+            foreach (var e in exercisesById[f.Id].Take(4))
+            {
+                var state = e.Result is null ? "pas fini" : e.Result.Succeeded ? "réussi" : "raté";
+                var statement = e.Statement.ReplaceLineEndings(" ");
+                sb.Append($"  Exercice ({state}) : {(statement.Length > 160 ? statement[..160] + "…" : statement)}\n");
+            }
+            var messages = await _conversations.GetLastMessagesAsync(course.Id, 200, ct);
+            var formulas = Home.HomeRules.LastFormulas(messages.Select(m => m.Board), 4);
+            if (formulas.Count > 0)
+                sb.Append($"  Au tableau : {string.Join(" ; ", formulas.Select(x => $"${x}$"))}\n");
+        }
+        sb.Append("\nRappelle-lui en une phrase ce qu'il avait vu ou réussi ce jour-là (l'exemple, la formule, l'erreur), puis relie-le à ce qu'on fait maintenant.");
         return new AiToolOutcome(sb.ToString());
     }
 

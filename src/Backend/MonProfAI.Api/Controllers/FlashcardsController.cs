@@ -70,6 +70,50 @@ public class FlashcardsController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// My answer to a card before I turn it over: typed (<c>answer</c>), and/or a <c>file</c> (the capture of my sheet,
+    /// a photo, or a PDF, Word or text file). Paul says whether it is right; nothing is kept.
+    /// </summary>
+    [HttpPost("{id:guid}/check")]
+    [EnableRateLimiting(AiSetup.RateLimitPolicy)]
+    [RequestSizeLimit(CheckFlashcardAnswerCommandHandler.MaxFileBytes + 64 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = CheckFlashcardAnswerCommandHandler.MaxFileBytes + 64 * 1024)]
+    public async Task<ActionResult<FlashcardCheckDto>> Check(Guid id, [FromForm] string? answer, IFormFile? file, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+        byte[]? content = null;
+        if (file is { Length: > 0 })
+        {
+            if (file.Length > CheckFlashcardAnswerCommandHandler.MaxFileBytes)
+                return BadRequest(new { code = "InvalidAnswer", message = "Le fichier dépasse 10 Mo." });
+            using var buffer = new MemoryStream((int)file.Length);
+            await file.CopyToAsync(buffer, cancellationToken);
+            content = buffer.ToArray();
+        }
+        try
+        {
+            return Ok(await _mediator.Send(
+                new CheckFlashcardAnswerCommand(userId, id, answer, file?.FileName, file?.ContentType, content), cancellationToken));
+        }
+        catch (FlashcardNotFoundException)
+        {
+            return NotFound(new { code = "FlashcardNotFound", message = "Cette carte est introuvable." });
+        }
+        catch (FlashcardAnswerException ex)
+        {
+            return BadRequest(new { code = "InvalidAnswer", message = ex.Message });
+        }
+        catch (MonProfAI.Application.UseCases.CourseDocuments.CourseDocumentException ex)
+        {
+            return BadRequest(new { code = "InvalidAnswer", message = ex.Message });
+        }
+        catch (AiServiceException ex)
+        {
+            return AiErrors.Result(this, ex);
+        }
+    }
+
     private bool TryGetUserId(out Guid userId) =>
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
 }

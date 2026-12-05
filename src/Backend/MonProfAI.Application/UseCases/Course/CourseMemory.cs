@@ -13,7 +13,7 @@ public sealed record PastCourse(Conversation Conversation, IReadOnlyList<Exercis
 /// </summary>
 public static class CourseMemory
 {
-    public const int CoursesRemembered = 3;
+    public const int CoursesRemembered = 5;
 
     public static string Describe(IReadOnlyList<PastCourse> courses, StudyPlanItem? nextSession, DateTime now)
     {
@@ -28,7 +28,9 @@ public static class CourseMemory
             {
                 var c = course.Conversation;
                 sb.Append("- ").Append(When(c.UpdatedAt, now));
-                sb.Append(c.Notion is null ? " — sans notion fixée" : $" — « {c.Notion.Title} »");
+                sb.Append(c.Title is { } name ? $" — « {name} »" : c.Notion is null ? " — sans notion fixée" : $" — « {c.Notion.Title} »");
+                if (c.Title is not null && c.Notion is not null)
+                    sb.Append($" (notion « {c.Notion.Title} »)");
                 sb.Append(" : ").Append(Facts(course.Exercises));
                 if (!string.IsNullOrWhiteSpace(c.Summary))
                     sb.Append(" Ton bilan : ").Append(c.Summary.ReplaceLineEndings(" "));
@@ -36,6 +38,10 @@ public static class CourseMemory
             }
             sb.Append("""
                 Au début de la séance, après le bonjour, rappelle en une phrase la dernière séance et ce qui bloquait, et propose soit de reprendre ce point 5 minutes avant d'avancer (par exemple : « La dernière fois tu bloquais sur l'argument, on reprend 5 minutes avant d'avancer ? »), soit de lui faire un résumé de la séance passée. S'il veut le résumé, fais-le en trois à cinq phrases (ce qu'on a vu, ce qu'il a réussi, ce qui reste à revoir), avec une formule au tableau si elle aide. S'il veut autre chose, suis-le.
+                """);
+            sb.Append("""
+
+                **Suivi personnalisé.** Tu es son prof particulier : tu connais son histoire et tu t'en sers à bon escient. Quand tu expliques une notion ou qu'il bloque, regarde si une séance précédente a vu une notion liée (un prérequis, le même chapitre, la même méthode) : celles ci-dessus, ou les plus anciennes avec chercher_seances. Appuie-toi alors sur ce qu'il a déjà vu (« Tu te souviens, mardi on avait partagé une pizza en 4 : c'est la même idée ici »), reprends ses exemples, ses formules et les erreurs qu'il avait faites, pour les éviter cette fois. Seulement quand ça l'aide à comprendre : ne récite pas l'historique.
                 """);
         }
         if (nextSession is not null)

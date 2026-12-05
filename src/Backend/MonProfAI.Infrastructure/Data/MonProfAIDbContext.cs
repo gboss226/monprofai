@@ -192,6 +192,7 @@ public class MonProfAIDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.NotionId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Title).HasMaxLength(120);
             // The history page lists a student's conversations, most recent first.
             entity.HasIndex(e => new { e.UserId, e.UpdatedAt });
             entity.Property(e => e.Summary).HasMaxLength(2000);

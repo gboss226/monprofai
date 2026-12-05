@@ -109,6 +109,10 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<Guid?>("SupportChapterId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Title")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 

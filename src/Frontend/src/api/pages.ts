@@ -77,6 +77,8 @@ export interface Session {
   plan: string | null
   finished: boolean
   documents: string[]
+  /** He gave it its name (the title is his). */
+  renamed: boolean
 }
 
 export interface SchoolTest {
@@ -113,6 +115,15 @@ export async function writeChapterSheet(id: string, rewrite = false): Promise<st
 
 export async function getSessions(): Promise<Session[]> {
   return (await client.get<Session[]>('/sessions')).data
+}
+
+/** An empty name gives the session back its own (its notion or its plan). */
+export async function renameSession(id: string, title: string): Promise<void> {
+  try {
+    await client.put(`/sessions/${id}/title`, { title })
+  } catch (e) {
+    throw new Error(detail(e, 'La séance n’a pas pu être renommée.'))
+  }
 }
 
 export async function getSchoolTests(): Promise<SchoolTest[]> {

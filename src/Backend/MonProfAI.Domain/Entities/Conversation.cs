@@ -14,6 +14,9 @@ public class Conversation
 
     public ConversationMode Mode { get; set; }
 
+    /// <summary>The name the student gave the session (« Mes séances »). Null: named after its notion or its plan.</summary>
+    public string? Title { get; set; }
+
     /// <summary>
     /// The chapter of the programme whose filed course material the tutor uses in this course (he picked it, or the
     /// course started from it). Null: the chapter of <see cref="NotionId"/>, if any.

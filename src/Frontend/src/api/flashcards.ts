@@ -38,3 +38,24 @@ export async function reviewFlashcard(id: string, known: boolean): Promise<Flash
   const response = await client.post<Flashcard>(`/flashcards/${id}/review`, { known })
   return response.data
 }
+
+export interface FlashcardCheck {
+  verdict: 'juste' | 'presque' | 'faux'
+  /** Paul's words to the student, Markdown with LaTeX. */
+  feedback: string
+}
+
+/** Paul checks my answer before I turn the card over: typed, and/or a file (my sheet, a photo, a PDF, Word or text). */
+export async function checkFlashcardAnswer(id: string, answer: string, file?: { blob: Blob; name: string }): Promise<FlashcardCheck> {
+  const form = new FormData()
+  if (answer.trim()) form.append('answer', answer.trim())
+  if (file) form.append('file', file.blob, file.name)
+  try {
+    return (
+      await client.post<FlashcardCheck>(`/flashcards/${id}/check`, form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120_000 })
+    ).data
+  } catch (e) {
+    const data = (e as { response?: { data?: { message?: string; detail?: string } } }).response?.data
+    throw new Error(data?.message ?? data?.detail ?? 'Paul n’a pas pu lire ta réponse. Réessaie.')
+  }
+}
