@@ -25,6 +25,8 @@ export interface AskTutorPayload {
   mode?: 'chat' | 'course'
   /** At most two pictures as data URLs (a capture of the student's sheet, a photo of his copy). */
   images?: { data: string }[]
+  /** The teacher's course uploaded with uploadCourseDocument, joined to the course by this message. */
+  documentIds?: string[]
 }
 
 export interface StreamHandlers {

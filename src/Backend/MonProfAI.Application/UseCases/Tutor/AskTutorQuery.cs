@@ -11,8 +11,10 @@ namespace MonProfAI.Application.UseCases.Tutor;
 /// <param name="Images">Pictures sent with the question (a capture of the student's sheet, a photo of his copy).
 /// Read by the model for this answer only; never stored.</param>
 /// <exception cref="Conversations.ConversationNotFoundException">The conversation is not one of the student's.</exception>
+/// <param name="Documents">Names of the course documents this message joins (<c>AttachCourseDocumentsCommand</c>), shown in the saved message.</param>
 public sealed record AskTutorQuery(
-    Guid UserId, Guid ConversationId, string Message, IReadOnlyList<Interfaces.AiImage>? Images = null)
+    Guid UserId, Guid ConversationId, string Message, IReadOnlyList<Interfaces.AiImage>? Images = null,
+    IReadOnlyList<string>? Documents = null)
     : IStreamRequest<TutorStreamItem>;
 
 /// <summary>One piece of the tutor's answer: text, a whiteboard action, or a course event (exercise, hint, result).</summary>

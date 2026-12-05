@@ -8,6 +8,7 @@ using MonProfAI.Application.Interfaces;
 using MonProfAI.Application.UseCases.Board;
 using MonProfAI.Application.UseCases.CoursePlans;
 using MonProfAI.Application.UseCases.Exercises;
+using MonProfAI.Application.UseCases.Programme;
 using MonProfAI.Application.UseCases.Tutor;
 using MonProfAI.Domain.Entities;
 
@@ -124,9 +125,7 @@ public sealed class CourseTutorSession : ITutorSession
         var level = _context.Profile is { OnboardingCompleted: true } p ? p.SchoolLevel : (SchoolLevel?)null;
         var masteries = (await _notions.GetAllMasteriesAsync(_conversation.UserId, ct))
             .ToDictionary(m => m.NotionId, m => m.MasteryScore);
-        var notions = (await _notions.GetReferentialAsync(ct))
-            .SelectMany(s => s.Chapters.SelectMany(c => c.Notions.Select(n => { n.Chapter = c; c.Subject = s; return n; })))
-            .ToList();
+        var notions = StudentScope.From(_context.Profile).Notions(await _notions.GetReferentialAsync(ct));
 
         var sb = new StringBuilder();
         sb.Append(level is { } l ? $"Classe de l'élève : {TutorPromptBuilder.LevelLabel(l)}.\n" : "Classe de l'élève inconnue (profil non rempli).\n");
@@ -143,7 +142,7 @@ public sealed class CourseTutorSession : ITutorSession
         var suggestions = CourseRecommender.Suggest(level, notions, masteries, MaxSuggestions);
         sb.Append(suggestions.Count == 0 ? "Aucune suggestion : toutes les notions de sa classe sont maîtrisées.\n" : "Notions suggérées, dans l'ordre :\n");
         foreach (var s in suggestions)
-            sb.Append($"- {s.Notion.Id} : « {s.Notion.Title} » ({s.Notion.Chapter.Title}, {TutorPromptBuilder.LevelLabel(s.Notion.Chapter.SchoolLevel)}), maîtrise {Percent(masteries, s.Notion.Id)}. {s.Reason}\n");
+            sb.Append($"- {s.Notion.Id} : « {s.Notion.Title} » ({s.Notion.Chapter.Subject.Name}, {s.Notion.Chapter.Title}, {TutorPromptBuilder.LevelLabel(s.Notion.Chapter.SchoolLevel)}), maîtrise {Percent(masteries, s.Notion.Id)}. {s.Reason}\n");
 
         var difficulties = await _exercises.ListRecentDifficultiesAsync(_conversation.UserId, 20, ct);
         var byNotion = difficulties.Where(a => a.DifficultyNotion is not null)
@@ -167,18 +166,16 @@ public sealed class CourseTutorSession : ITutorSession
         var level = _context.Profile is { OnboardingCompleted: true } p ? p.SchoolLevel : (SchoolLevel?)null;
         var masteries = (await _notions.GetAllMasteriesAsync(_conversation.UserId, ct))
             .ToDictionary(m => m.NotionId, m => m.MasteryScore);
-        var notions = (await _notions.GetReferentialAsync(ct))
-            .SelectMany(s => s.Chapters.SelectMany(c => c.Notions.Select(n => { n.Chapter = c; c.Subject = s; return n; })))
-            .ToList();
+        var notions = StudentScope.From(_context.Profile).Notions(await _notions.GetReferentialAsync(ct));
 
         var found = NotionSearch.Find(query, notions, level);
         if (found.Count == 0)
             return new AiToolOutcome(
-                "Aucune notion du programme ne correspond. Demande à l'élève de préciser (le chapitre, un exemple d'exercice), ou propose-lui les suggestions de lire_progression.");
+                "Aucune notion du programme de ses matières ne correspond. Si c'est une autre matière ou un point hors programme, aide-le quand même à partir de son cours (sans choisir de notion). Sinon, demande à l'élève de préciser (le chapitre, un exemple d'exercice), ou propose-lui les suggestions de lire_progression.");
 
         var sb = new StringBuilder("Notions trouvées (la plus proche d'abord) :\n");
         foreach (var n in found)
-            sb.Append($"- {n.Id} : « {n.Title} » ({n.Chapter.Title}, {TutorPromptBuilder.LevelLabel(n.Chapter.SchoolLevel)}), maîtrise {Percent(masteries, n.Id)}\n");
+            sb.Append($"- {n.Id} : « {n.Title} » ({n.Chapter.Subject.Name}, {n.Chapter.Title}, {TutorPromptBuilder.LevelLabel(n.Chapter.SchoolLevel)}), maîtrise {Percent(masteries, n.Id)}\n");
         sb.Append("Choisis celle qui correspond à sa demande avec choisir_notion ; si plusieurs conviennent vraiment, demande-lui laquelle.");
         return new AiToolOutcome(sb.ToString());
     }

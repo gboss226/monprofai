@@ -1,6 +1,7 @@
 using MediatR;
 using MonProfAI.Application.Interfaces;
 using MonProfAI.Application.UseCases.Course;
+using MonProfAI.Application.UseCases.Programme;
 using MonProfAI.Application.UseCases.StudyPlans;
 using MonProfAI.Domain.Entities;
 
@@ -36,9 +37,8 @@ public class GetCourseSuggestionsQueryHandler : IRequestHandler<GetCourseSuggest
         var profile = await _profiles.GetByUserIdAsync(request.UserId);
         var level = profile is { OnboardingCompleted: true } ? profile.SchoolLevel : (SchoolLevel?)null;
         var masteries = (await _notions.GetAllMasteriesAsync(request.UserId, cancellationToken)).ToDictionary(m => m.NotionId, m => m.MasteryScore);
-        var notions = (await _notions.GetReferentialAsync(cancellationToken))
-            .SelectMany(s => s.Chapters.SelectMany(c => c.Notions.Select(n => { n.Chapter = c; return n; })))
-            .ToList();
+        // His subjects only (onboarding questionnaire); his class is chosen by the recommender.
+        var notions = StudentScope.From(profile).Notions(await _notions.GetReferentialAsync(cancellationToken));
 
         var suggestions = new List<CourseSuggestionDto>();
         var used = new HashSet<Guid>();

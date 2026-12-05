@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using FluentValidation;
 using MediatR;
+using MonProfAI.Application.UseCases.CourseDocuments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -92,7 +93,22 @@ public class TutorController : ControllerBase
             return;
         }
 
-        var query = new AskTutorQuery(userId, conversationId, message, images);
+        // The teacher's documents uploaded for this course, joined by this message.
+        IReadOnlyList<string> documents = [];
+        if (request.DocumentIds is { Count: > 0 })
+        {
+            try
+            {
+                documents = await _mediator.Send(new AttachCourseDocumentsCommand(userId, conversationId, request.DocumentIds), cancellationToken);
+            }
+            catch (CourseDocumentException ex)
+            {
+                await WriteJsonErrorAsync(StatusCodes.Status400BadRequest, "InvalidDocument", ex.Message, conversationId, cancellationToken);
+                return;
+            }
+        }
+
+        var query = new AskTutorQuery(userId, conversationId, message, images, documents);
         await using var chunks = _mediator.CreateStream(query, cancellationToken).GetAsyncEnumerator(cancellationToken);
 
         // Wait for the first chunk before committing to a stream, so that early failures
@@ -195,12 +211,14 @@ public class TutorController : ControllerBase
 /// <param name="NotionId">Notion of a new conversation. Ignored when continuing one.</param>
 /// <param name="Mode">For a new conversation: "chat" (default) or "course" (guided course). Ignored when continuing.</param>
 /// <param name="Images">At most two pictures (base64 or data URL): a capture of the student's sheet, a photo of his copy.</param>
+/// <param name="DocumentIds">Documents uploaded with <c>POST /api/course/documents</c>, joined to the course by this message.</param>
 public record AskTutorRequest(
     string? Message,
     Guid? ConversationId = null,
     Guid? NotionId = null,
     string? Mode = null,
-    List<ImageUpload>? Images = null);
+    List<ImageUpload>? Images = null,
+    List<Guid>? DocumentIds = null);
 
 /// <param name="Data">The picture in base64, or a data URL. Its type is read from its bytes.</param>
 public record ImageUpload(string? Data);

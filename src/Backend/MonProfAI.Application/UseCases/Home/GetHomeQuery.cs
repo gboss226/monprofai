@@ -2,6 +2,7 @@ using MediatR;
 using MonProfAI.Application.Interfaces;
 using MonProfAI.Application.UseCases.CoursePlans;
 using MonProfAI.Application.UseCases.Course;
+using MonProfAI.Application.UseCases.Programme;
 using MonProfAI.Application.UseCases.StudyPlans;
 using MonProfAI.Application.UseCases.Tutor;
 using MonProfAI.Domain.Entities;
@@ -21,7 +22,8 @@ public sealed record HomeDto(
     IReadOnlyList<ChapterProgressDto> Programme,
     HomeStudyPlanDto? StudyPlan,
     int FlashcardsDue,
-    Guid? FlashcardsNotionId);
+    Guid? FlashcardsNotionId,
+    IReadOnlyList<string> MissingSubjects);
 
 /// <summary>The next test, from a revision plan with a date.</summary>
 public sealed record NextTestDto(DateOnly Date, string Topic, Guid ConversationId);
@@ -41,9 +43,10 @@ public sealed record WeekDayDto(DateOnly Date, int Minutes, bool IsToday);
 
 public sealed record WeekDto(IReadOnlyList<WeekDayDto> Days, int TotalMinutes, string Total);
 
+/// <param name="Number">Its number in the programme of its subject.</param>
 /// <param name="Mastery">Mean mastery of the chapter (0 to 1), null when not started.</param>
 /// <param name="Current">The chapter of the course in progress.</param>
-public sealed record ChapterProgressDto(int Number, Guid Id, string Title, double? Mastery, bool Current);
+public sealed record ChapterProgressDto(int Number, Guid Id, string Title, double? Mastery, bool Current, string Subject);
 
 public sealed record HomeStudyPlanDto(int Done, int Total, string? NextTitle, Guid? NextNotionId, int? NextMinutes, int? NextWeek);
 
@@ -83,16 +86,28 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
 
         var profile = await _profiles.GetByUserIdAsync(request.UserId);
         var level = profile is { OnboardingCompleted: true } ? profile.SchoolLevel : (SchoolLevel?)null;
+        // The programme of his class in his subjects, from the onboarding questionnaire.
+        var scope = StudentScope.From(profile);
         var masteries = (await _notions.GetAllMasteriesAsync(request.UserId, ct)).ToDictionary(m => m.NotionId, m => m.MasteryScore);
-        var chapters = (await _notions.GetReferentialAsync(ct))
-            .SelectMany(s => s.Chapters)
-            .Where(c => level is null || c.SchoolLevel == level)
-            .OrderBy(c => c.SchoolLevel).ThenBy(c => c.Order)
+        var referential = await _notions.GetReferentialAsync(ct);
+        int SubjectRank(Subject subject)
+        {
+            var i = scope.SubjectNames.ToList().FindIndex(name => level is { } l && SchoolSubjects.CodeFor(name, l) == subject.Code);
+            return i < 0 ? int.MaxValue : i;
+        }
+        var chapters = referential
+            .SelectMany(s => s.Chapters.Select(c => { c.Subject = s; return c; }))
+            .Where(scope.Includes)
+            .OrderBy(c => SubjectRank(c.Subject)).ThenBy(c => c.Subject.Code == SchoolSubjects.Maths ? 0 : 1).ThenBy(c => c.Subject.Name)
+            .ThenBy(c => c.SchoolLevel).ThenBy(c => c.Order)
             .ToList();
-        var notions = (await _notions.GetReferentialAsync(ct))
-            .SelectMany(s => s.Chapters.SelectMany(c => c.Notions.Select(n => { n.Chapter = c; return n; })))
+        var notions = referential
+            .SelectMany(s => s.Chapters.SelectMany(c => c.Notions.Select(n => { n.Chapter = c; c.Subject = s; return n; })))
             .ToDictionary(n => n.Id);
-        int ChapterNumber(Guid chapterId) => chapters.FindIndex(c => c.Id == chapterId) + 1;
+        int ChapterNumber(Guid chapterId) =>
+            chapters.FirstOrDefault(c => c.Id == chapterId) is { } chapter
+                ? chapters.Where(c => c.SubjectId == chapter.SubjectId).ToList().IndexOf(chapter) + 1
+                : 0;
 
         // The next test.
         NextTestDto? test = null;
@@ -185,8 +200,9 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
             minutes.Sum(),
             HomeRules.Duration(minutes.Sum()));
 
-        var programme = chapters.Select((c, i) => new ChapterProgressDto(
-                i + 1, c.Id, c.Title, HomeRules.ChapterMastery(c.Notions.Select(n => n.Id), masteries), c.Id == currentChapter))
+        var programme = chapters.Select(c => new ChapterProgressDto(
+                ChapterNumber(c.Id), c.Id, c.Title, HomeRules.ChapterMastery(c.Notions.Select(n => n.Id), masteries), c.Id == currentChapter,
+                c.Subject.Name))
             .ToList();
 
         return new HomeDto(
@@ -198,7 +214,8 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
             programme,
             studyPlan,
             dueCards.Count,
-            dueNotion ?? cards.Select(c => (Guid?)c.NotionId).FirstOrDefault());
+            dueNotion ?? cards.Select(c => (Guid?)c.NotionId).FirstOrDefault(),
+            scope.SubjectsWithoutProgramme(referential));
     }
 
     /// <summary>« Module et argument d'un nombre complexe » → « module et argument d'un nombre complexe », for a list.</summary>

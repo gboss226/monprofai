@@ -32,6 +32,7 @@ public class MonProfAIDbContext : DbContext
     public DbSet<StudyPlanItem> StudyPlanItems => Set<StudyPlanItem>();
     public DbSet<CoursePlan> CoursePlans => Set<CoursePlan>();
     public DbSet<CoursePlanStep> CoursePlanSteps => Set<CoursePlanStep>();
+    public DbSet<CourseDocument> CourseDocuments => Set<CourseDocument>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -252,6 +253,18 @@ public class MonProfAIDbContext : DbContext
             entity.HasIndex(e => new { e.UserId, e.DueDate });
             entity.HasIndex(e => new { e.ConversationId, e.Status });
             entity.HasIndex(e => new { e.UserId, e.Status, e.UpdatedAt });
+        });
+
+        modelBuilder.Entity<CourseDocument>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Conversation).WithMany().HasForeignKey(e => e.ConversationId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.FileName).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Kind).IsRequired().HasMaxLength(10);
+            entity.Property(e => e.Text).IsRequired();
+            entity.HasIndex(e => e.ConversationId);
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt });
         });
 
         modelBuilder.Entity<CoursePlanStep>(entity =>

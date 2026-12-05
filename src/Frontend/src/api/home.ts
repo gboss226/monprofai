@@ -39,7 +39,9 @@ export interface WeekDay {
 }
 
 export interface ChapterProgress {
+  /** Its number in the programme of its subject. */
   number: number
+  subject: string
   id: string
   title: string
   /** 0 to 1; null when not started. */
@@ -63,6 +65,8 @@ export interface Home {
   today: TodayItem[]
   week: { days: WeekDay[]; totalMinutes: number; total: string }
   programme: ChapterProgress[]
+  /** His subjects with no chapter in his class yet (« Autre »…): Paul works from his own course. */
+  missingSubjects: string[]
   studyPlan: HomeStudyPlan | null
   flashcardsDue: number
   flashcardsNotionId: string | null

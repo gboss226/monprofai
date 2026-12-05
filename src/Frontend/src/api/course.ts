@@ -1,3 +1,4 @@
+import { CourseDocument } from './courseDocuments'
 import client from './client'
 import { CoursePlan } from './coursePlan'
 import { ExerciseAttempt, ExerciseHint, ExerciseResult } from '../types/exercise'
@@ -43,6 +44,8 @@ export interface Course {
   recap: CourseRecap
   /** The plan of the session (null until Paul creates one): an interrupted course resumes where it stopped. */
   plan: CoursePlan | null
+  /** The teacher's course joined by the student: Paul follows it. */
+  documents?: CourseDocument[]
 }
 
 /** The exercises of one of the student's courses, with hints, answers and results. */

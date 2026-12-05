@@ -7,7 +7,7 @@ namespace MonProfAI.Infrastructure.Seeding;
 /// (split following the cycle 4 "repères annuels de progression") and a few fictional students.
 /// Never used outside the Development environment.
 /// </summary>
-public static class DevSeedData
+public static partial class DevSeedData
 {
     public const string SubjectCode = "maths";
     public const string SubjectName = "Mathématiques";
@@ -17,7 +17,10 @@ public static class DevSeedData
 
     public sealed record NotionData(string Key, string Title, string? Description = null);
 
-    public sealed record ChapterData(SchoolLevel Level, int Order, string Title, IReadOnlyList<NotionData> Notions);
+    /// <param name="Subject">Code of the subject (<see cref="Subjects"/>), maths by default.</param>
+    public sealed record ChapterData(SchoolLevel Level, int Order, string Title, IReadOnlyList<NotionData> Notions, string Subject = SubjectCode);
+
+    public sealed record SubjectData(string Code, string Name);
 
     /// <summary>A prerequisite edge: <c>NotionKey</c> requires <c>PrerequisiteKey</c>.</summary>
     public sealed record PrerequisiteData(string NotionKey, string PrerequisiteKey);
@@ -35,7 +38,10 @@ public static class DevSeedData
         bool OnboardingCompleted,
         IReadOnlyList<MasteryData> Masteries);
 
-    public static readonly IReadOnlyList<ChapterData> Chapters = new[]
+    /// <summary>Every chapter: maths from 6ème to Terminale, the other collège subjects in 6ème and 5ème.</summary>
+    public static readonly IReadOnlyList<ChapterData> Chapters = MathsChapters().Concat(CollegeChapters()).ToList();
+
+    private static IEnumerable<ChapterData> MathsChapters() => new[]
     {
         // ---------- 4ème ----------
         new ChapterData(SchoolLevel.Quatrieme, 1, "Nombres relatifs", new[]
@@ -216,7 +222,9 @@ public static class DevSeedData
         }),
     };
 
-    public static readonly IReadOnlyList<PrerequisiteData> Prerequisites = new[]
+    public static readonly IReadOnlyList<PrerequisiteData> Prerequisites = MathsPrerequisites().Concat(CollegePrerequisites()).ToList();
+
+    private static IEnumerable<PrerequisiteData> MathsPrerequisites() => new[]
     {
         // 4ème
         new PrerequisiteData("4e.relatifs.diviser", "4e.relatifs.multiplier"),
@@ -349,6 +357,23 @@ public static class DevSeedData
                 new MasteryData("1ere.trigo.cos-sin", 0.55, 4, 40),
                 new MasteryData("tle.complexes.algebrique", 0.70, 5, 6),
                 new MasteryData("tle.complexes.plan", 0.45, 2, 2),
+            }),
+
+        // 6ème, three subjects: the home page, the programme and Paul follow them.
+        new StudentData(
+            Email: "noah.sixieme@monprofai.test",
+            FullName: "Noah Petit",
+            Level: SchoolLevel.Sixieme,
+            StrugglingSubjects: new[] { "Mathématiques", "Français", "SVT" },
+            Goal: LearningGoal.ImproveGrades,
+            Style: LearningStyle.ConcreteExamples,
+            Objectives: "Bien commencer le collège.",
+            OnboardingCompleted: true,
+            Masteries: new[]
+            {
+                new MasteryData("6e.decimaux.ecrire", 0.80, 4, 5),
+                new MasteryData("6e.fractions.partage", 0.45, 3, 2),
+                new MasteryData("6e.fr.classes", 0.60, 2, 3),
             }),
 
         // Fresh account that has not filled in the onboarding questionnaire yet.

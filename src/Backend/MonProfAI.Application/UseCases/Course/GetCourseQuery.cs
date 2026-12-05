@@ -10,7 +10,8 @@ public sealed record GetCourseQuery(Guid UserId, Guid ConversationId) : IRequest
 
 public sealed record CourseDto(
     Guid ConversationId, Guid? NotionId, string? NotionTitle, IReadOnlyList<CourseExerciseDto> Exercises, CourseRecapDto Recap,
-    CoursePlanDto? Plan = null);
+    CoursePlanDto? Plan = null,
+    IReadOnlyList<CourseDocuments.CourseDocumentDto>? Documents = null);
 
 public sealed record CourseExerciseDto(
     Guid Id,
@@ -29,10 +30,13 @@ public class GetCourseQueryHandler : IRequestHandler<GetCourseQuery, CourseDto?>
     private readonly IFlashcardRepository _flashcards;
     private readonly ICoursePlanRepository? _plans;
 
+    private readonly ICourseDocumentRepository? _documents;
+
     public GetCourseQueryHandler(
         IConversationRepository conversations, IExerciseRepository exercises, INotionRepository notions, IFlashcardRepository flashcards,
-        ICoursePlanRepository? plans = null)
+        ICoursePlanRepository? plans = null, ICourseDocumentRepository? documents = null)
     {
+        _documents = documents;
         _plans = plans;
         _conversations = conversations;
         _exercises = exercises;
@@ -70,6 +74,8 @@ public class GetCourseQueryHandler : IRequestHandler<GetCourseQuery, CourseDto?>
                     e.CreatedAt))
                 .ToList(),
             recap,
-            plan is null ? null : CoursePlanRules.ToDto(plan));
+            plan is null ? null : CoursePlanRules.ToDto(plan),
+            _documents is null ? [] : (await _documents.ListForConversationAsync(conversation.Id, cancellationToken))
+                .Select(CourseDocuments.CourseDocumentDto.From).ToList());
     }
 }

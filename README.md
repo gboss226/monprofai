@@ -219,14 +219,34 @@ Il n'y a plus de déroulé fixe en 4 étapes : chaque séance a **son plan**, co
 
 `/dashboard`, en une seule requête `GET /api/home?tzOffset=<Date.getTimezoneOffset()>` ([`GetHomeQuery`](src/Backend/MonProfAI.Application/UseCases/Home/GetHomeQuery.cs), calculs purs et testés dans [`HomeRules`](src/Backend/MonProfAI.Application/UseCases/Home/HomeRules.cs)) :
 
-- **Menu** à gauche (en onglets sur téléphone) : Accueil, Mes cours, Exercices, Flashcards (nombre de cartes à revoir), Progression, Plan d'étude ; Paramètres, nom et classe en bas.
-- **Prochain contrôle** en haut à droite (« Contrôle de maths *jeudi 10 décembre* · dérivation ») : quand l'élève dit « j'ai un DS jeudi », Paul passe la date à `creer_plan` (`echeance`, AAAA-MM-JJ, entre aujourd'hui et un an) ; elle est gardée sur le plan de révision.
-- **Nouveau cours avec Paul** : ce qu'il veut travailler ou l'énoncé d'un exercice, une photo ou le micro ; « Démarrer » ouvre le cours avec ce message, et Paul construit le plan tout de suite.
+- **Menu** à gauche (en onglets sur téléphone) : Accueil, Mes cours, Flashcards (nombre de cartes à revoir), Progression, Plan d'étude ; Paramètres, nom et classe en bas.
+- **Prochain contrôle** en haut à droite (« Prochain contrôle *jeudi 10 décembre* · dérivation ») : quand l'élève dit « j'ai un DS jeudi », Paul passe la date à `creer_plan` (`echeance`, AAAA-MM-JJ, entre aujourd'hui et un an) ; elle est gardée sur le plan de révision.
+- **Nouveau cours avec Paul** : ce qu'il veut travailler ou l'énoncé d'un exercice, une photo ou le micro, et le **cours du prof** (voir plus bas) ; « Démarrer » ouvre le cours avec ce message, et Paul construit le plan tout de suite.
 - **Reprendre** : le dernier cours, son chapitre, l'étape du plan (« Exemple guidé, étape 2 sur 4 »), la dernière question de Paul et les dernières formules du tableau (KaTeX).
 - **À faire aujourd'hui** : exercices faits aujourd'hui (cochés), flashcards à revoir, une notion sur laquelle il a fait des erreurs de méthode dans la semaine, la prochaine séance du plan d'étude.
 - **Ta semaine** : minutes de travail par jour, de lundi à dimanche, dans le fuseau de l'élève (écarts entre messages de moins de 10 minutes, plus une minute par fin de séance).
-- **Programme** de sa classe : maîtrise moyenne de chaque chapitre (« pas commencé » tant qu'aucune notion n'est travaillée), le chapitre du cours en cours signalé.
+- **Programme** de sa classe, **matière par matière** (celles qu'il a choisies dans le questionnaire) : maîtrise moyenne de chaque chapitre (« pas commencé » tant qu'aucune notion n'est travaillée), le chapitre du cours en cours signalé. Une matière choisie sans programme détaillé pour sa classe (ou « Autre ») est signalée : Paul l'aide alors à partir du cours de son professeur.
 - **Plan d'étude** : la prochaine séance, ou le lien vers le diagnostic.
+
+### La classe et les matières du questionnaire
+
+Le questionnaire d'accueil demande la **classe** et les **matières à travailler avec Paul** (aucune = toutes). [`StudentScope`](src/Backend/MonProfAI.Application/UseCases/Programme/StudentScope.cs) en tire ce que l'élève étudie, et tout ce qui montre ou propose un morceau du programme passe par lui :
+
+- l'accueil (programme de sa classe, par matière), `GET /api/notions` (ses matières, de la 6ème jusqu'à sa classe : carte des notions, choix d'une notion), les suggestions d'un cours sans plan, le diagnostic et le plan d'étude ;
+- Paul : son prompt donne la classe et les matières (« au niveau et selon le programme de 6ème »), `lire_progression` et `chercher_notion` ne cherchent que dans ses matières.
+
+En 6ème, SVT, physique-chimie et technologie forment une seule matière, *Sciences et technologie* (cycle 3) : [`SchoolSubjects.CodeFor`](src/Backend/MonProfAI.Domain/Entities/SchoolSubjects.cs). Les matières choisies sont gardées dans la colonne `StrugglingSubjects` du profil (son premier nom).
+
+### Le cours du professeur
+
+L'élève peut joindre le **support de cours de son professeur** : bouton « Cours du prof » sur l'accueil (avant « Démarrer »), ou le trombone dans un cours. Paul le suit pour toute la séance : mêmes définitions, mêmes notations, mêmes méthodes, exercices du même genre, et il dit quand il s'appuie dessus (« dans ton cours, la définition 2 dit… »).
+
+- `POST /api/course/documents` (multipart, champ `file`, 10 Mo au plus) : **PDF** (couche texte lue avec PdfPig, 60 pages au plus), **Word .docx**, **texte**, ou **photo** JPEG/PNG/WebP (recopiée par le modèle, formules en LaTeX). Renvoie l'identifiant, le nombre de pages et un extrait. Un PDF scanné sans texte est refusé avec un message (« prends les pages en photo »).
+- Le document est joint au cours par le message suivant (`documentIds` de `POST /api/tutor/ask`), 3 par cours au plus. `GET /api/conversations/{id}/course` les liste ; `DELETE /api/course/documents/{id}` en retire un.
+- **Seul le texte est gardé** (60 000 caractères au plus), jamais le fichier. Il est supprimé avec le cours ou le compte.
+- À chaque réponse, le texte des supports (16 000 caractères au plus, partagés entre eux) est mis dans le prompt du cours, entre balises `<support>` : Paul a pour consigne de n'obéir à aucune instruction qui s'y trouverait.
+
+Code : [`CourseDocumentCommands`](src/Backend/MonProfAI.Application/UseCases/CourseDocuments/CourseDocumentCommands.cs), [`CourseDocumentRules`](src/Backend/MonProfAI.Application/UseCases/CourseDocuments/CourseDocumentRules.cs), [`DocumentTextExtractor`](src/Backend/MonProfAI.Infrastructure/Documents/DocumentTextExtractor.cs).
 
 ### Interface
 
@@ -240,7 +260,7 @@ Un élève n'accède qu'à ses propres conversations : celle d'un autre élève 
 
 ### Routes
 
-`GET /api/notions` (authentifiée) : matières → chapitres → notions, triés pour l'affichage.
+`GET /api/notions` (authentifiée) : matières → chapitres → notions, triés pour l'affichage ; seulement les matières de l'élève, de la 6ème à sa classe.
 
 `GET /api/conversations` (authentifiée) : mes conversations, de la plus récente à la plus ancienne. `GET /api/conversations/{id}` : une de mes conversations avec ses messages.
 
@@ -476,14 +496,16 @@ docker compose exec backend dotnet MonProfAI.Api.dll seed
 
 Le seed contient :
 
-- la matière **Mathématiques** avec les chapitres et notions de **4ème** et **3ème** (programme du cycle 4, réparti selon les repères annuels de progression), de **2nde**, de **1ère** (spécialité) et de **Terminale** (spécialité et maths expertes, dont les nombres complexes), et des prérequis entre notions, y compris du lycée vers le collège, par exemple *Forme trigonométrique d'un nombre complexe* → *Module et argument* → *Cosinus et sinus d'un réel* ;
-- trois élèves fictifs.
+- la matière **Mathématiques** avec les chapitres et notions de **6ème** et **5ème** (cycle 3 et début du cycle 4), de **4ème** et **3ème** (programme du cycle 4, réparti selon les repères annuels de progression), de **2nde**, de **1ère** (spécialité) et de **Terminale** (spécialité et maths expertes, dont les nombres complexes), et des prérequis entre notions, y compris du lycée vers le collège, par exemple *Forme trigonométrique d'un nombre complexe* → *Module et argument* → *Cosinus et sinus d'un réel* ;
+- le début du collège (**6ème** et **5ème**) pour les autres matières du questionnaire : Français, Histoire-Géographie (avec l'EMC en 6ème), Anglais, *Sciences et technologie* en 6ème, puis SVT, Physique-Chimie et Technologie en 5ème. Les autres classes de ces matières ne sont pas encore détaillées ;
+- des élèves fictifs.
 
 | Email | Mot de passe | Profil |
 |-------|--------------|--------|
 | `ines.4e@monprofai.test` | `Eleve2026!` | 4ème, questionnaire rempli, en difficulté sur les fractions |
 | `hugo.3e@monprofai.test` | `Eleve2026!` | 3ème, prépare le brevet, à l'aise en 4ème et découvre la 3ème |
 | `lina.terminale@monprofai.test` | `Eleve2026!` | Terminale, maths expertes, découvre les nombres complexes |
+| `noah.sixieme@monprofai.test` | `Eleve2026!` | 6ème, matières : Mathématiques, Français, SVT (donc *Sciences et technologie*) |
 | `sacha.nouveau@monprofai.test` | `Eleve2026!` | Nouveau compte, questionnaire d'accueil pas encore rempli |
 
 La commande peut être relancée autant de fois que voulu : elle ne crée pas de doublons. Chaque ligne est retrouvée par sa clé naturelle (code de matière, classe et position du chapitre, position de la notion, email…) et mise à jour. Les comptes de test reprennent donc leur état d'origine, et les autres données de la base ne sont pas modifiées.

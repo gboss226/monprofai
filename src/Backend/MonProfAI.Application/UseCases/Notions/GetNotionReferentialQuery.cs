@@ -2,8 +2,11 @@ using MediatR;
 
 namespace MonProfAI.Application.UseCases.Notions;
 
-/// <summary>The notion referential (subjects → chapters → notions), sorted for display.</summary>
-public record GetNotionReferentialQuery : IRequest<IReadOnlyList<SubjectDto>>;
+/// <summary>
+/// The notion referential (subjects → chapters → notions), sorted for display. With <see cref="UserId"/>, only what the
+/// student's questionnaire says he studies: his subjects, in his class and the earlier ones (to go back over them).
+/// </summary>
+public record GetNotionReferentialQuery(Guid? UserId = null) : IRequest<IReadOnlyList<SubjectDto>>;
 
 public record SubjectDto(Guid Id, string Code, string Name, IReadOnlyList<ChapterDto> Chapters);
 

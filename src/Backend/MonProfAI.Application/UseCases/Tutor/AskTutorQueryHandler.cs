@@ -50,7 +50,11 @@ public class AskTutorQueryHandler : IStreamRequestHandler<AskTutorQuery, TutorSt
         var session = await _sessions.CreateAsync(
             conversation, context, new StudentTurn(request.Message, request.Images is { Count: > 0 }), cancellationToken);
         var history = await _conversationRepository.GetLastMessagesAsync(conversation.Id, ContextMessages, cancellationToken);
-        var messages = ToModelMessages(history, request.Message, request.Images);
+        // A document joined by this message: the model and the history say so (its text is in the prompt).
+        var message = request.Documents is { Count: > 0 } documents
+            ? $"{request.Message}\n\n{CourseDocuments.CourseDocumentRules.Mention(documents)}"
+            : request.Message;
+        var messages = ToModelMessages(history, message, request.Images);
 
         await _conversationRepository.AddMessageAsync(new ConversationMessage
         {
@@ -58,8 +62,8 @@ public class AskTutorQueryHandler : IStreamRequestHandler<AskTutorQuery, TutorSt
             Role = MessageRole.User,
             // The pictures themselves are not kept: only a mention of them, so the history still makes sense.
             Content = request.Images is { Count: > 0 }
-                ? $"{request.Message}\n\n[{request.Images.Count} image(s) envoyée(s) au prof]"
-                : request.Message,
+                ? $"{message}\n\n[{request.Images.Count} image(s) envoyée(s) au prof]"
+                : message,
             CreatedAt = DateTime.UtcNow,
         }, cancellationToken);
 

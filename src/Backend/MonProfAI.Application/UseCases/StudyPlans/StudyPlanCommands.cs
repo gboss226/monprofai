@@ -1,3 +1,4 @@
+using MonProfAI.Application.UseCases.Programme;
 using System.Text;
 using System.Text.Json;
 using FluentValidation;
@@ -90,7 +91,7 @@ public class StartDiagnosticCommandHandler : IRequestHandler<StartDiagnosticComm
 
         var masteries = (await _notions.GetAllMasteriesAsync(request.UserId, cancellationToken))
             .ToDictionary(m => m.NotionId, m => m.MasteryScore);
-        var notions = PickNotions(await LevelNotionsAsync(_notions, profile.SchoolLevel, cancellationToken), masteries, QuestionCount);
+        var notions = PickNotions(await LevelNotionsAsync(_notions, profile, cancellationToken), masteries, QuestionCount);
         if (notions.Count == 0)
             throw new ProfileRequiredException();
 
@@ -117,8 +118,12 @@ public class StartDiagnosticCommandHandler : IRequestHandler<StartDiagnosticComm
             .ToList());
     }
 
-    internal static async Task<IReadOnlyList<Notion>> LevelNotionsAsync(INotionRepository repository, SchoolLevel level, CancellationToken ct) =>
-        (await AllNotionsAsync(repository, ct)).Where(n => n.Chapter.SchoolLevel == level).ToList();
+    /// <summary>The notions of his class in his subjects (onboarding questionnaire).</summary>
+    internal static async Task<IReadOnlyList<Notion>> LevelNotionsAsync(INotionRepository repository, Domain.Entities.LearnerProfile profile, CancellationToken ct)
+    {
+        var scope = StudentScope.From(profile);
+        return (await AllNotionsAsync(repository, ct)).Where(n => n.Chapter.SchoolLevel == profile.SchoolLevel && scope.HasSubject(n.Chapter.Subject)).ToList();
+    }
 
     internal static async Task<IReadOnlyList<Notion>> AllNotionsAsync(INotionRepository repository, CancellationToken ct) =>
         (await repository.GetReferentialAsync(ct))
@@ -280,7 +285,7 @@ public class SubmitDiagnosticCommandHandler : IRequestHandler<SubmitDiagnosticCo
             mastery[id] = score;
         var all = await StartDiagnosticCommandHandler.AllNotionsAsync(_notions, cancellationToken);
         var sessions = StudyPlanBuilder.Build(
-            all.Where(n => n.Chapter.SchoolLevel == profile.SchoolLevel).ToList(), all, mastery, request.SessionsPerWeek);
+            all.Where(n => n.Chapter.SchoolLevel == profile.SchoolLevel && StudentScope.From(profile).HasSubject(n.Chapter.Subject)).ToList(), all, mastery, request.SessionsPerWeek);
 
         var plan = new StudyPlan
         {

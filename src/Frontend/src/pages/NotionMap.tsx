@@ -43,6 +43,11 @@ export function NotionMap() {
 
   const scores = useMemo(() => new Map(progress?.masteries.map((m) => [m.notionId, m.score]) ?? []), [progress])
   const chapters = useMemo(() => subjects?.flatMap((s) => s.chapters) ?? [], [subjects])
+  // Several subjects (questionnaire): each chapter says which one it belongs to.
+  const subjectOf = useMemo(
+    () => new Map((subjects ?? []).flatMap((s) => s.chapters.map((c) => [c.id, s.name] as const))),
+    [subjects]
+  )
   const notions = useMemo(() => {
     const all = new Map<string, { notion: NotionDto; chapter: ChapterDto }>()
     chapters.forEach((chapter) => chapter.notions.forEach((notion) => all.set(notion.id, { notion, chapter })))
@@ -153,7 +158,9 @@ export function NotionMap() {
                 {shown.map((chapter) => (
                   <section key={chapter.id} className="bg-white rounded-xl border border-slate-200 shadow-sm px-4 pt-3 pb-4">
                     <h2 className="font-semibold text-slate-900">
-                      <span className="block text-[11px] uppercase tracking-wide text-slate-500">Chapitre {chapter.order}</span>
+                      <span className="block text-[11px] uppercase tracking-wide text-slate-500">
+                        {(subjects?.length ?? 0) > 1 ? `${subjectOf.get(chapter.id)} · ` : ''}Chapitre {chapter.order}
+                      </span>
                       {chapter.title}
                     </h2>
                     {/* The chapter's path: one stop per notion, in programme order. */}

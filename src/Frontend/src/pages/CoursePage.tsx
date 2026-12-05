@@ -8,6 +8,8 @@ import { findNotion, getReferential } from '../api/notions'
 import { CourseEvent, streamTutorAnswer, TutorError } from '../api/tutor'
 import { BoardPanel } from '../components/BoardPanel'
 import { CopyCapture } from '../components/CopyCapture'
+import { DocumentUpload } from '../components/DocumentUpload'
+import { CourseDocument, documentLabel } from '../api/courseDocuments'
 import { CourseExerciseCard } from '../components/CourseExerciseCard'
 import { SessionClock } from '../components/SessionClock'
 import type { CourseStart } from '../components/home/StartCourseBox'
@@ -19,7 +21,7 @@ import { TutorPresence } from '../components/TutorPresence'
 import { CourseTimer, pauseTimer, resumeTimer, TimerState } from '../components/CourseTimer'
 import { ExplainableBlocks, notUnderstoodMessage } from '../components/ExplainableBlocks'
 import { StudentSheet } from '../components/StudentSheet'
-import { ArrowLeftIcon, CameraIcon, MicIcon, SendIcon, SpeakerIcon, SpeakerOffIcon, StopIcon } from '../components/icons'
+import { ArrowLeftIcon, CameraIcon, ClipIcon, MicIcon, SendIcon, SpeakerIcon, SpeakerOffIcon, StopIcon } from '../components/icons'
 import { TutorAvatar, TutorMood } from '../components/TutorAvatar'
 import { useAuthStore } from '../store/authStore'
 import { BoardAction, isBoardAction, replayBoard } from '../types/board'
@@ -36,6 +38,9 @@ const END_MESSAGE = 'Je voudrais terminer le cours. Tu peux faire le bilan ?'
 /** Messages sent by the page (not typed by the student) start with one of these: hidden in the transcript. */
 const AUTO_PREFIXES = ['[Chrono]', '[Page]']
 const isAutoMessage = (text: string) => AUTO_PREFIXES.some((p) => text.startsWith(p))
+const MAX_DOCUMENTS = 3
+/** « [Support de cours joint : cours.pdf] », as saved by the server, shown like the page shows it when sending. */
+const showDocuments = (text: string) => text.replace(/\[Support de cours joint : ([^\]]+)\]/g, '📄 $1')
 /** Without any activity for this long on an open exercise, the tutor is asked to offer a hint. */
 const IDLE_MS = 3 * 60_000
 const MAX_NUDGES_PER_EXERCISE = 2
@@ -120,6 +125,9 @@ export function CoursePage() {
 
   const conversationIdRef = useRef<string | null>(null)
   const [notionTitle, setNotionTitle] = useState<string | null>(null)
+  // The teacher's course joined by the student (Paul follows it), and the last upload error.
+  const [documents, setDocuments] = useState<CourseDocument[]>([])
+  const [documentError, setDocumentError] = useState<string | null>(null)
   const [courseNotionId, setCourseNotionId] = useState<string | null>(params.notionId ?? null)
   const [loading, setLoading] = useState(Boolean(params.conversationId))
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -182,6 +190,7 @@ export function CoursePage() {
       setExercises(course.exercises)
       setRecap(course.recap)
       setPlan(course.plan ?? null)
+      setDocuments(course.documents ?? [])
       if (course.notionTitle) setNotionTitle(course.notionTitle)
       if (course.notionId) setCourseNotionId(course.notionId)
     } catch {
@@ -206,12 +215,13 @@ export function CoursePage() {
                 m.content.trim() &&
                 !(m.role === 'user' && (isAutoMessage(m.content) || (i === 0 && [START_FREE, START_ON_NOTION].includes(m.content))))
             )
-            .map((m) => ({ id: nextId++, role: m.role, content: m.content, status: 'done' }))
+            .map((m) => ({ id: nextId++, role: m.role, content: showDocuments(m.content), status: 'done' }))
         )
         setBoardActions(conversation.messages.flatMap((m) => (m.board ?? []).filter(isBoardAction)))
         setExercises(course.exercises)
         setRecap(course.recap)
         setPlan(course.plan ?? null)
+        setDocuments(course.documents ?? [])
         setNotionTitle(course.notionTitle)
         setCourseNotionId(course.notionId)
         setTimer(loadTimer(id))
@@ -269,7 +279,10 @@ export function CoursePage() {
     lastActivity.current = Date.now()
   }
 
-  const send = async (text: string, options: { images?: { data: string }[]; hidden?: boolean } = {}) => {
+  const send = async (
+    text: string,
+    options: { images?: { data: string }[]; hidden?: boolean; documents?: { id: string; fileName: string }[] } = {}
+  ) => {
     const message = text.trim()
     if (!message || streaming) return
     markActivity()
@@ -279,7 +292,18 @@ export function CoursePage() {
     const answer: ChatMessage = { id: nextId++, role: 'assistant', content: '', status: 'streaming' }
     setMessages((all) => [
       ...all,
-      ...(options.hidden ? [] : [{ id: nextId++, role: 'user' as const, content: options.images?.length ? `${message} 📎` : message, status: 'done' as const }]),
+      ...(options.hidden
+        ? []
+        : [
+            {
+              id: nextId++,
+              role: 'user' as const,
+              content:
+                (options.images?.length ? `${message} 📎` : message) +
+                (options.documents?.length ? `\n\n📄 ${options.documents.map((d) => d.fileName).join(', ')}` : ''),
+              status: 'done' as const,
+            },
+          ]),
       answer,
     ])
     setInput('')
@@ -290,8 +314,8 @@ export function CoursePage() {
     try {
       await streamTutorAnswer(
         conversationIdRef.current
-          ? { message, conversationId: conversationIdRef.current, images: options.images }
-          : { message, mode: 'course', notionId: params.notionId, images: options.images },
+          ? { message, conversationId: conversationIdRef.current, images: options.images, documentIds: options.documents?.map((d) => d.id) }
+          : { message, mode: 'course', notionId: params.notionId, images: options.images, documentIds: options.documents?.map((d) => d.id) },
         {
           onConversation: adoptConversation,
           onChunk: (chunk) => {
@@ -464,7 +488,7 @@ export function CoursePage() {
       if (started.current) return
       started.current = true
       const request = startRequest.current
-      if (request) send(request.message, { images: request.images })
+      if (request) send(request.message, { images: request.images, documents: request.documents })
       else send(params.notionId ? START_ON_NOTION : START_FREE, { hidden: true })
     }, 0)
     return () => window.clearTimeout(timer)
@@ -615,6 +639,11 @@ export function CoursePage() {
                 {planError}
               </p>
             )}
+            {documents.length > 0 && (
+              <p className="mt-1 truncate text-[13px] text-slate-500" title={documents.map((d) => d.preview).join('\n')}>
+                📄 Paul suit le cours de ton professeur : {documents.map(documentLabel).join(', ')}
+              </p>
+            )}
           </div>
         )}
       </header>
@@ -633,7 +662,7 @@ export function CoursePage() {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="leading-tight text-slate-900">
-                  <span className="font-semibold">Paul</span> <span className="text-slate-500">· ton prof de maths</span>
+                  <span className="font-semibold">Paul</span> <span className="text-slate-500">· ton prof particulier</span>
                 </p>
                 {voiceError ? (
                   <p className="mt-1 text-[13px] leading-snug text-red-700" role="alert">
@@ -721,6 +750,11 @@ export function CoursePage() {
           </div>
 
           <form onSubmit={onSubmit} className="order-4 shrink-0 border-t border-slate-200 bg-white" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+            {documentError && (
+              <p className="px-4 pt-2 text-[13px] text-red-700" role="alert">
+                {documentError}
+              </p>
+            )}
             <div className="flex items-end gap-2 px-3 py-3 sm:gap-3 sm:px-4">
               {speech.recognizer.supported && (
                 <button
@@ -751,6 +785,19 @@ export function CoursePage() {
                 placeholder="Écris ta réponse…"
                 className="mb-1 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 px-4 py-2.5 text-base leading-6 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
+              <DocumentUpload
+                disabled={streaming || !hasConversation || documents.length >= MAX_DOCUMENTS}
+                onError={setDocumentError}
+                onUploaded={(d) => {
+                  setDocuments((all) => [...all, d])
+                  send('Voici le cours de mon professeur : suis-le pour la suite.', { documents: [d] })
+                }}
+                busyLabel={<span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700" aria-label="Lecture du fichier" />}
+                className="mb-1 grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              >
+                <ClipIcon />
+                <span className="sr-only">Joindre le cours de ton professeur</span>
+              </DocumentUpload>
               <CopyCapture
                 disabled={streaming || !hasConversation}
                 onPhoto={(photo) => send('Voici ma copie, regarde.', { images: [{ data: photo }] })}

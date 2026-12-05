@@ -55,7 +55,6 @@ export function Dashboard() {
   const links = [
     { to: '/dashboard', label: 'Accueil' },
     { to: '/tutor', label: 'Mes cours' },
-    { to: '/exercises/new', label: 'Exercices' },
     { to: home?.flashcardsNotionId ? `/flashcards/${home.flashcardsNotionId}` : '/carte', label: 'Flashcards', badge: home?.flashcardsDue },
     { to: '/progress', label: 'Progression' },
     { to: '/plan', label: 'Plan d’étude' },
@@ -71,7 +70,7 @@ export function Dashboard() {
             <h1 className="text-2xl font-bold text-slate-900 sm:text-[28px]">Bonjour {firstName}</h1>
             {home?.nextTest && (
               <Link to={`/cours/c/${home.nextTest.conversationId}`} className="text-[15px] text-slate-700 hover:underline">
-                Contrôle de maths <mark className="rounded bg-yellow-200 px-1 text-slate-900">{longDay(home.nextTest.date)}</mark> ·{' '}
+                Prochain contrôle <mark className="rounded bg-yellow-200 px-1 text-slate-900">{longDay(home.nextTest.date)}</mark> ·{' '}
                 {home.nextTest.topic}
               </Link>
             )}
@@ -108,7 +107,9 @@ export function Dashboard() {
                     <ResumeCard resume={home.resume} />
                   </section>
                 )}
-                {home.programme.length > 0 && <ProgrammeList chapters={home.programme} level={home.level} />}
+                {(home.programme.length > 0 || home.missingSubjects.length > 0) && (
+                  <ProgrammeList chapters={home.programme} level={home.level} missing={home.missingSubjects} />
+                )}
               </div>
 
               <div className="space-y-8">
