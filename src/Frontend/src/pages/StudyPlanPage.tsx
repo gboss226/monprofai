@@ -300,6 +300,11 @@ function PlanView({ plan, onRedo }: { plan: StudyPlan; onRedo: () => void }) {
           <div className="h-full bg-emerald-500" style={{ width: `${plan.items.length ? (done / plan.items.length) * 100 : 0}%` }} />
         </div>
         {plan.items.length === 0 && <p className="mt-3 text-sm text-slate-600">Tout ton programme est maîtrisé : bravo ! Refais un diagnostic plus tard.</p>}
+        {plan.items.length > 0 && (
+          <Link to="/planning" className="mt-3 inline-block text-sm font-semibold text-emerald-700 underline hover:text-emerald-800">
+            Placer mes séances dans mon emploi du temps →
+          </Link>
+        )}
       </div>
 
       {weeks.map((week) => (

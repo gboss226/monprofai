@@ -121,8 +121,8 @@ export function Dashboard() {
                         <Link to={`/cours/n/${home.studyPlan.nextNotionId}`} className="text-blue-700 underline hover:text-blue-800">
                           Commencer la séance
                         </Link>
-                        <Link to="/plan" className="text-slate-600 underline hover:text-slate-800">
-                          Voir le plan
+                        <Link to="/planning" className="text-slate-600 underline hover:text-slate-800">
+                          Voir dans mon planning
                         </Link>
                       </div>
                     </>

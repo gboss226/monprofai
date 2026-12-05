@@ -42,7 +42,7 @@ export function BellIcon({ on, className = 'h-4 w-4' }: { on: boolean; className
 
 /**
  * The week of the timetable: a column per day, the hours down the side. A click on an empty slot adds an activity there,
- * a click on an activity opens it, and its bell switches its reminder on or off.
+ * a click on an activity opens it, and its bell switches its reminder on or off. Tests sit at the top of their day.
  */
 export function WeekCalendar({
   days,
@@ -51,6 +51,7 @@ export function WeekCalendar({
   onSlot,
   onOpen,
   onBell,
+  onTest,
 }: {
   days: Date[]
   events: ScheduleEvent[]
@@ -58,6 +59,7 @@ export function WeekCalendar({
   onSlot: (day: Date, start: string) => void
   onOpen: (event: ScheduleEvent) => void
   onBell: (event: ScheduleEvent) => void
+  onTest: (test: SchoolTest) => void
 }) {
   const today = isoDate(new Date())
   const shown = events.filter((e) => days.some((d) => occursOn(e, d)))
@@ -81,9 +83,16 @@ export function WeekCalendar({
                 <span className={iso === today ? 'rounded-full bg-blue-700 px-1.5 text-white' : ''}>{d.getDate()}</span>
               </p>
               {dayTests.map((t) => (
-                <p key={t.id} className="mt-1 truncate rounded bg-red-100 px-1 text-[11px] font-semibold text-red-800" title={`Contrôle de ${t.subject} : ${t.topic}`}>
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => onTest(t)}
+                  className="mt-1 block w-full truncate rounded bg-red-100 px-1 text-left text-[11px] font-semibold text-red-800 hover:bg-red-200"
+                  title={`Contrôle de ${t.subject} : ${t.topic}`}
+                  aria-label={`Contrôle de ${t.subject} le ${DAY_NAMES[(d.getDay() + 6) % 7]} ${d.getDate()} : ${t.topic}. Modifier`}
+                >
                   Contrôle · {t.subject}
-                </p>
+                </button>
               ))}
             </div>
           )

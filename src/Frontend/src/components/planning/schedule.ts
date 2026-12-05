@@ -31,13 +31,17 @@ export const occursOn = (e: ScheduleEvent, day: Date) => (e.weekly ? e.dayOfWeek
 
 export const DAY_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
 
-export const KINDS: { value: ScheduleKind; label: string; short: string; block: string; dot: string }[] = [
+/** The kinds of the editor: the three of the timetable, and a test (« contrôle »), which is not a slot of the week. */
+export type EditorKind = ScheduleKind | 'controle'
+
+export const KINDS: { value: EditorKind; label: string; short: string; block: string; dot: string }[] = [
   { value: 'cours', label: 'Cours en classe', short: 'Cours', block: 'border-blue-300 bg-blue-50 text-blue-950', dot: 'bg-blue-600' },
   { value: 'paul', label: 'Séance avec Paul', short: 'Paul', block: 'border-teal-300 bg-teal-50 text-teal-950', dot: 'bg-teal-600' },
   { value: 'autre', label: 'Autre activité', short: 'Autre', block: 'border-orange-300 bg-orange-50 text-orange-950', dot: 'bg-orange-500' },
+  { value: 'controle', label: 'Contrôle', short: 'Contrôle', block: 'border-red-300 bg-red-50 text-red-900', dot: 'bg-red-600' },
 ]
 
-export const kindOf = (kind: ScheduleKind) => KINDS.find((k) => k.value === kind) ?? KINDS[2]
+export const kindOf = (kind: EditorKind) => KINDS.find((k) => k.value === kind) ?? KINDS[2]
 
 export const REMINDER_CHOICES = [
   { minutes: 0, label: 'à l’heure' },

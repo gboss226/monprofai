@@ -236,11 +236,23 @@ Une question par page. Routes dans [`StudentPagesController`](src/Backend/MonPro
 - **La fiche de cours** est écrite par Paul à la demande (`POST /api/programme/chapters/{id}/sheet`, `?rewrite=true` pour la réécrire) : Markdown + LaTeX, une partie par notion, définitions, méthode, exemple corrigé, pièges. Elle est gardée dans `ChapterSheets` et la même pour tous les élèves ; elle s'imprime sans le menu.
 - **Réviser** (`/reviser`, « Je veux m'entraîner ») : les flashcards du jour par notion, des **séries d'exercices** sur les notions les plus fragiles, et le **mode contrôle** (un chapitre, 20 à 60 minutes) qui ouvre un cours où Paul donne un sujet chronométré, corrigé à la fin.
 - **Mes séances** (`/seances`, « On avait vu quoi la dernière fois ? ») : `GET /api/sessions`, ses cours avec Paul, du plus récent au plus ancien : date, durée, chapitre, résumé (ou la dernière question de Paul), formules du tableau, étape du plan, exercices faits et réussis, cours du prof joints. « Continuer » ou « Rouvrir » reprend la séance.
-- **Mon planning** (`/planning`, « Comment je m'organise ? ») :
-  - **Mon emploi du temps** : un calendrier de la semaine, modifiable. Un clic sur un créneau ajoute une activité, un clic sur une activité la modifie ou la supprime. Trois genres : *cours en classe* (son EDT scolaire, matière, salle), *séance avec Paul* (« Commencer maintenant » ouvre le cours) et *autre activité*. Chaque activité revient **chaque semaine** ou a lieu **une seule fois** ; semaine précédente / suivante ; un jour à la fois sur téléphone. Les contrôles s'affichent en haut de leur jour. `GET/POST /api/planning/events`, `PUT/DELETE /api/planning/events/{id}` (heures « HH:mm », 150 activités au plus), table `ScheduleEvents`.
-  - **Rappels** : la **cloche** en haut de chaque activité active ou coupe son rappel (à l'heure, 5 min… 2 h avant, ou la veille). Quand MonProfAI est ouvert, sur n'importe quelle page, le rappel s'affiche en bas de l'écran (« Commencer avec Paul » pour une séance), et en notification du navigateur si l'élève l'a autorisée (demandé quand il active une cloche). Un rappel ne sonne qu'une fois. [`Reminders`](src/Frontend/src/components/planning/Reminders.tsx). Sans service worker ni serveur de notifications, rien ne sonne quand l'application est fermée.
-  - **Mes contrôles** (date, matière, sujet ; `GET/POST /api/planning/tests`, `DELETE /api/planning/tests/{id}`, 30 à venir au plus) et le **plan d'étude** semaine par semaine (`/plan` redirige ici).
-  - **Paul** reçoit dans son prompt l'emploi du temps (ses cours en classe, jour par jour, et les séances prévues avec lui dans la semaine) et les contrôles des trois semaines à venir : il en tient compte pour ses plans et pour proposer quand travailler ([`ScheduleRules`](src/Backend/MonProfAI.Application/UseCases/Planning/ScheduleCommands.cs), [`SchoolTestRules`](src/Backend/MonProfAI.Application/UseCases/Planning/SchoolTestCommands.cs)).
+- **Mon planning** (`/planning`, « Comment je m'organise ? ») : **un seul emploi du temps** où tout se trouve.
+  - **Le calendrier de la semaine**, modifiable. Un clic sur un créneau ou « + Ajouter » ajoute un élément, un clic sur un élément le modifie ou le supprime. Quatre genres :
+    - *cours en classe* : l'EDT scolaire, matière, salle ;
+    - *séance avec Paul* : « Commencer maintenant » ouvre le cours ;
+    - *autre activité* ;
+    - *contrôle* : date, matière, sujet ; il s'affiche en haut de son jour, avec « Réviser avec Paul ».
+  - Les activités reviennent **chaque semaine** ou ont lieu **une seule fois**. On passe à la semaine précédente ou suivante. Sur téléphone, un jour à la fois.
+  - Routes :
+    - activités : `GET/POST /api/planning/events`, `PUT/DELETE /api/planning/events/{id}` (heures « HH:mm », 150 au plus), table `ScheduleEvents` ;
+    - contrôles : `GET/POST /api/planning/tests`, `DELETE /api/planning/tests/{id}` (30 à venir au plus).
+  - **Le plan d'étude** est dans le calendrier : au-dessus de chaque semaine, les séances que le plan prévoit pour cette semaine (et, cette semaine, celles en retard). Un clic sur une séance « à placer » la met dans un créneau comme séance avec Paul (durée du plan, rappel activé). Elle affiche ensuite son jour et son heure, et « Commencer maintenant » ouvre le cours sur sa notion. Le mini-diagnostic, pour faire ou refaire le plan, est sur `/plan`.
+  - **Rappels** :
+    - la **cloche** en haut de chaque activité active ou coupe son rappel (à l'heure, 5 min… 2 h avant, ou la veille) ;
+    - quand MonProfAI est ouvert, sur n'importe quelle page, le rappel s'affiche en bas de l'écran (« Commencer avec Paul » pour une séance), et en notification du navigateur si l'élève l'a autorisée ;
+    - un rappel ne sonne qu'une fois ([`Reminders`](src/Frontend/src/components/planning/Reminders.tsx)) ;
+    - sans service worker ni serveur de notifications, rien ne sonne quand l'application est fermée.
+  - **Paul** reçoit dans son prompt l'emploi du temps et les contrôles des trois semaines à venir. L'emploi du temps comprend ses cours en classe, jour par jour, et les séances prévues avec lui dans la semaine. Il en tient compte pour ses plans et pour proposer quand travailler ([`ScheduleRules`](src/Backend/MonProfAI.Application/UseCases/Planning/ScheduleCommands.cs), [`SchoolTestRules`](src/Backend/MonProfAI.Application/UseCases/Planning/SchoolTestCommands.cs)).
 - **Paramètres** (`/parametres`) : la classe, les matières, l'objectif et la façon d'expliquer (les réponses du questionnaire, modifiables), le compte et la déconnexion.
 
 ### La classe et les matières du questionnaire

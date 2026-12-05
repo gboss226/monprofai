@@ -20,6 +20,7 @@ const ChapterPage = lazy(() => import('./pages/ChapterPage').then((m) => ({ defa
 const RevisePage = lazy(() => import('./pages/RevisePage').then((m) => ({ default: m.RevisePage })))
 const SessionsPage = lazy(() => import('./pages/SessionsPage').then((m) => ({ default: m.SessionsPage })))
 const PlanningPage = lazy(() => import('./pages/PlanningPage').then((m) => ({ default: m.PlanningPage })))
+const StudyPlanRoute = lazy(() => import('./pages/PlanningPage').then((m) => ({ default: m.StudyPlanRoute })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 
 const loading = <p className="p-6 text-gray-500">Chargement…</p>
@@ -92,7 +93,6 @@ function App() {
         />
         {/* The old pages live on in the new menu. */}
         <Route path="/progress" element={<Navigate to="/programme" replace />} />
-        <Route path="/plan" element={<Navigate to="/planning" replace />} />
         {/* The guided course: from the home page, from a notion, or resumed. Same element for the three paths. */}
         {['/cours', '/cours/n/:notionId', '/cours/c/:conversationId'].map((path) => (
           <Route
@@ -116,6 +116,7 @@ function App() {
             ['/reviser', <RevisePage />],
             ['/seances', <SessionsPage />],
             ['/planning', <PlanningPage />],
+            ['/plan', <StudyPlanRoute />],
             ['/parametres', <SettingsPage />],
           ] as const
         ).map(([path, page]) => (
