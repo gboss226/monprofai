@@ -12,6 +12,8 @@ export interface SpeechRecognizer {
   /** Listens until the student stops talking. Partial text comes as he speaks; the final text once at the end. */
   start(handlers: { onPartial: (text: string) => void; onFinal: (text: string) => void; onEnd: () => void; onError: (message: string) => void }): void
   stop(): void
+  /** Optional: loudness of the student's voice right now (0 to 1), null when unknown. Moves the listening wave. */
+  level?(): number | null
 }
 
 export interface SpeechSynthesizer {
@@ -255,6 +257,16 @@ const MAX_RECORDING_MS = 60000
  */
 class ServerRecognizer implements SpeechRecognizer {
   private recorder: MediaRecorder | null = null
+  private analyser: AnalyserNode | null = null
+  private levelSamples: Float32Array<ArrayBuffer> | null = null
+
+  level(): number | null {
+    if (!this.analyser || !this.levelSamples) return null
+    this.analyser.getFloatTimeDomainData(this.levelSamples)
+    let sum = 0
+    for (const s of this.levelSamples) sum += s * s
+    return Math.min(1, Math.sqrt(sum / this.levelSamples.length) * 8)
+  }
 
   get supported() {
     return typeof window !== 'undefined' && typeof MediaRecorder !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
@@ -282,6 +294,8 @@ class ServerRecognizer implements SpeechRecognizer {
     analyser.fftSize = 1024
     context.createMediaStreamSource(stream).connect(analyser)
     const samples = new Float32Array(analyser.fftSize)
+    this.analyser = analyser
+    this.levelSamples = new Float32Array(analyser.fftSize)
     const startedAt = performance.now()
     let heardSpeech = false
     let lastSound = startedAt
@@ -303,6 +317,8 @@ class ServerRecognizer implements SpeechRecognizer {
       stream.getTracks().forEach((t) => t.stop())
       context.close().catch(() => {})
       this.recorder = null
+      this.analyser = null
+      this.levelSamples = null
       if (!heardSpeech || chunks.length === 0) {
         handlers.onError("Je n'ai rien entendu. Rapproche-toi du micro et réessaie.")
         handlers.onEnd()
@@ -402,6 +418,10 @@ class AutoRecognizer implements SpeechRecognizer {
     this.stopped = true
     this.server.stop()
     this.browser.stop()
+  }
+
+  level() {
+    return this.server.level()
   }
 }
 

@@ -7,7 +7,8 @@ namespace MonProfAI.Application.UseCases.Course;
 /// <summary>The exercises of one of the student's courses, for the course page and its summary. Null if not his.</summary>
 public sealed record GetCourseQuery(Guid UserId, Guid ConversationId) : IRequest<CourseDto?>;
 
-public sealed record CourseDto(Guid ConversationId, Guid? NotionId, string? NotionTitle, IReadOnlyList<CourseExerciseDto> Exercises);
+public sealed record CourseDto(
+    Guid ConversationId, Guid? NotionId, string? NotionTitle, IReadOnlyList<CourseExerciseDto> Exercises, CourseRecapDto Recap);
 
 public sealed record CourseExerciseDto(
     Guid Id,
@@ -15,19 +16,23 @@ public sealed record CourseExerciseDto(
     string Status,
     IReadOnlyList<HintDto> Hints,
     IReadOnlyList<AttemptDto> Attempts,
-    ExerciseResultDto? Result);
+    ExerciseResultDto? Result,
+    DateTime CreatedAt);
 
 public class GetCourseQueryHandler : IRequestHandler<GetCourseQuery, CourseDto?>
 {
     private readonly IConversationRepository _conversations;
     private readonly IExerciseRepository _exercises;
     private readonly INotionRepository _notions;
+    private readonly IFlashcardRepository _flashcards;
 
-    public GetCourseQueryHandler(IConversationRepository conversations, IExerciseRepository exercises, INotionRepository notions)
+    public GetCourseQueryHandler(
+        IConversationRepository conversations, IExerciseRepository exercises, INotionRepository notions, IFlashcardRepository flashcards)
     {
         _conversations = conversations;
         _exercises = exercises;
         _notions = notions;
+        _flashcards = flashcards;
     }
 
     public async Task<CourseDto?> Handle(GetCourseQuery request, CancellationToken cancellationToken)
@@ -39,6 +44,11 @@ public class GetCourseQueryHandler : IRequestHandler<GetCourseQuery, CourseDto?>
         var notion = conversation.NotionId is { } id ? await _notions.GetByIdAsync(id, cancellationToken) : null;
         var exercises = await _exercises.ListForConversationAsync(conversation.Id, request.UserId, cancellationToken);
 
+        var notionIds = exercises.Select(e => e.NotionId).Append(conversation.NotionId ?? Guid.Empty).Where(id => id != Guid.Empty).Distinct().ToList();
+        var masteries = await _notions.GetMasteriesAsync(request.UserId, notionIds, cancellationToken);
+        var flashcards = (await _flashcards.ListAsync(request.UserId, null, cancellationToken)).Where(c => notionIds.Contains(c.NotionId)).ToList();
+        var recap = CourseRecap.Build(conversation.Summary, exercises, conversation.NotionId, notion?.Title, masteries, flashcards, DateTime.UtcNow);
+
         return new CourseDto(
             conversation.Id,
             conversation.NotionId,
@@ -49,7 +59,9 @@ public class GetCourseQueryHandler : IRequestHandler<GetCourseQuery, CourseDto?>
                     e.Status.ToString(),
                     e.Hints.OrderBy(h => h.Level).Select(UnlockHintCommandHandler.ToDto).ToList(),
                     e.Attempts.OrderBy(a => a.CreatedAt).Select(AttemptDto.From).ToList(),
-                    ExerciseResultDto.From(e.Result)))
-                .ToList());
+                    ExerciseResultDto.From(e.Result),
+                    e.CreatedAt))
+                .ToList(),
+            recap);
     }
 }

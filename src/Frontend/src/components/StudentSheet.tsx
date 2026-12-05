@@ -29,6 +29,32 @@ interface Props {
   id?: string
 }
 
+/**
+ * A light ruler under the student's writing, on the capture only: lines every tenth, numbered from 0 to 1 on the edges.
+ * The tutor reads the place of a mistake from it, so his red loop lands on the right spot.
+ */
+function drawRuler(ctx: CanvasRenderingContext2D) {
+  ctx.save()
+  ctx.strokeStyle = '#dbe4f3'
+  ctx.lineWidth = 1
+  ctx.fillStyle = '#7b8db5'
+  ctx.font = '15px sans-serif'
+  for (let i = 1; i < 10; i++) {
+    const x = (WIDTH * i) / 10
+    const y = (HEIGHT * i) / 10
+    ctx.beginPath()
+    ctx.moveTo(x, 0)
+    ctx.lineTo(x, HEIGHT)
+    ctx.moveTo(0, y)
+    ctx.lineTo(WIDTH, y)
+    ctx.stroke()
+    const label = `0,${i}`
+    ctx.fillText(label, x + 3, 15)
+    ctx.fillText(label, 3, y - 4)
+  }
+  ctx.restore()
+}
+
 /** True when nothing is drawn on the canvas (every pixel transparent). */
 function isBlank(ctx: CanvasRenderingContext2D) {
   const data = ctx.getImageData(0, 0, WIDTH, HEIGHT).data
@@ -53,6 +79,11 @@ export function StudentSheet({ annotations, onShow, canSend, onActivity, tutorNa
   const [empty, setEmpty] = useState(true)
   const [canUndo, setCanUndo] = useState(false)
   const pauseTimer = useRef<number | null>(null)
+  // "Effacer tout" also wipes the tutor's red marks: only the ones made after it stay.
+  const [shownFrom, setShownFrom] = useState(0)
+  useEffect(() => {
+    if (annotations.length < shownFrom) setShownFrom(0) // the tutor erased his marks: count again from zero
+  }, [annotations.length, shownFrom])
 
   const context = () => canvasRef.current?.getContext('2d', { willReadFrequently: true }) ?? null
 
@@ -73,7 +104,8 @@ export function StudentSheet({ annotations, onShow, canSend, onActivity, tutorNa
     ctx.clearRect(0, 0, WIDTH, HEIGHT)
     setEmpty(true)
     setDirty(false)
-  }, [])
+    setShownFrom(annotations.length)
+  }, [annotations.length])
 
   const undo = () => {
     const ctx = context()
@@ -97,6 +129,7 @@ export function StudentSheet({ annotations, onShow, canSend, onActivity, tutorNa
     const ctx = out.getContext('2d')!
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, WIDTH, HEIGHT)
+    drawRuler(ctx)
     ctx.drawImage(canvas, 0, 0)
     onShow(out.toDataURL('image/png'))
     setDirty(false)
@@ -240,20 +273,77 @@ export function StudentSheet({ annotations, onShow, canSend, onActivity, tutorNa
         <p className="pointer-events-none absolute bottom-3 left-4 text-[13px] text-slate-500">
           Écris ton calcul ici, au stylet, à la souris ou au doigt.
         </p>
-        {annotations.map((a, i) => (
-          <div
-            key={i}
-            className="pointer-events-none absolute rounded-xl border-[3px] border-red-500/80"
-            style={{ left: `${a.x * 100}%`, top: `${a.y * 100}%`, width: `${a.largeur * 100}%`, height: `${a.hauteur * 100}%` }}
-          >
-            {a.commentaire && (
-              <span className="absolute left-0 top-full mt-1 whitespace-nowrap rounded bg-red-600 px-1.5 py-0.5 text-[11px] text-white">
-                {a.commentaire}
-              </span>
-            )}
-          </div>
-        ))}
+        <SheetCorrections annotations={annotations.slice(shownFrom)} />
       </div>
     </section>
+  )
+}
+
+/** A loop drawn by hand around a zone: a slightly uneven ellipse that overshoots where it started. */
+function loopPath(cx: number, cy: number, rx: number, ry: number, seed: number) {
+  const points: string[] = []
+  const start = -0.35 + (seed % 3) * 0.1
+  const steps = 48
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const angle = start + t * Math.PI * 2 * 1.08
+    const wobble = 1 + 0.035 * Math.sin(t * 7 + seed) + (t > 0.9 ? 0.06 * (t - 0.9) * 10 : 0)
+    points.push(`${(cx + rx * wobble * Math.cos(angle)).toFixed(1)},${(cy + ry * wobble * Math.sin(angle)).toFixed(1)}`)
+  }
+  return `M${points.join(' L')}`
+}
+
+/**
+ * The tutor's corrections on the sheet, like a red pen: a loop around each mistake, drawn stroke by stroke, and his
+ * short note beside it (on the right when there is room, under it otherwise).
+ */
+function SheetCorrections({ annotations }: { annotations: Annotation[] }) {
+  if (annotations.length === 0) return null
+  return (
+    <>
+      <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden>
+        {annotations.map((a, i) => {
+          const cx = (a.x + a.largeur / 2) * WIDTH
+          const cy = (a.y + a.hauteur / 2) * HEIGHT
+          const rx = (a.largeur * WIDTH) / 2 + 14
+          const ry = (a.hauteur * HEIGHT) / 2 + 10
+          return (
+            <path
+              key={i}
+              d={loopPath(cx, cy, rx, ry, i + 1)}
+              pathLength={1}
+              className="red-loop"
+              style={{ animationDelay: `${i * 0.5}s` }}
+              fill="none"
+              stroke="#dc2626"
+              strokeWidth={4}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )
+        })}
+      </svg>
+      {annotations.map((a, i) => {
+        if (!a.commentaire) return null
+        const beside = a.x + a.largeur < 0.68
+        return (
+          <p
+            key={i}
+            className="red-note pointer-events-none absolute max-w-[30%] text-[clamp(13px,2vw,20px)] leading-tight"
+            style={{
+              left: `${(beside ? a.x + a.largeur + 0.025 : a.x) * 100}%`,
+              top: `${(beside ? a.y + a.hauteur / 2 - 0.03 : Math.min(a.y + a.hauteur + 0.03, 0.9)) * 100}%`,
+              animationDelay: `${i * 0.5 + 0.6}s`,
+            }}
+          >
+            {a.commentaire}
+          </p>
+        )
+      })}
+      <p className="sr-only" role="status">
+        {annotations.length === 1 ? 'Paul a entouré une erreur sur ta feuille' : `Paul a entouré ${annotations.length} erreurs sur ta feuille`}
+        {annotations.filter((a) => a.commentaire).map((a) => ` : ${a.commentaire}`).join('')}
+      </p>
+    </>
   )
 }

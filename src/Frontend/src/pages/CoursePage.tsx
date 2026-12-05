@@ -1,7 +1,7 @@
 import { FormEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
-import { Course, CourseExercise, getCourse } from '../api/course'
+import { Course, CourseExercise, CourseRecap, getCourse } from '../api/course'
 import { getConversation } from '../api/conversations'
 import { findNotion, getReferential } from '../api/notions'
 import { CourseEvent, streamTutorAnswer, TutorError } from '../api/tutor'
@@ -9,6 +9,8 @@ import { BoardPanel } from '../components/BoardPanel'
 import { CopyCapture } from '../components/CopyCapture'
 import { CourseExerciseCard } from '../components/CourseExerciseCard'
 import { COURSE_STEPS, courseStep, CourseSteps, SessionClock } from '../components/CourseSteps'
+import { SessionEnd } from '../components/SessionEnd'
+import { TutorPresence } from '../components/TutorPresence'
 import { CourseTimer, pauseTimer, resumeTimer, TimerState } from '../components/CourseTimer'
 import { ExplainableBlocks, notUnderstoodMessage } from '../components/ExplainableBlocks'
 import { StudentSheet } from '../components/StudentSheet'
@@ -17,7 +19,6 @@ import { TutorAvatar, TutorMood } from '../components/TutorAvatar'
 import { useAuthStore } from '../store/authStore'
 import { BoardAction, isBoardAction, isBoardEmpty, replayBoard } from '../types/board'
 import { SCHOOL_LEVELS } from '../types/learnerProfile'
-import { percent } from '../types/progress'
 import { ChatMessage } from '../types/tutor'
 import { createSpeechServices } from '../voice/speechServices'
 import { usePlayback } from '../voice/usePlayback'
@@ -59,7 +60,7 @@ let nextId = 1
 function applyCourseEvent(exercises: CourseExercise[], event: CourseEvent): CourseExercise[] {
   switch (event.type) {
     case 'exercice':
-      return [...exercises, { id: event.exercice_id, statement: event.enonce, status: 'ToSolve', hints: [], attempts: [], result: null }]
+      return [...exercises, { id: event.exercice_id, statement: event.enonce, status: 'ToSolve', hints: [], attempts: [], result: null, createdAt: new Date().toISOString() }]
     case 'indice':
     case 'reponse':
       return exercises.map((e) => {
@@ -120,6 +121,10 @@ export function CoursePage() {
   const board = useMemo(() => replayBoard(boardActions), [boardActions])
   const [exercises, setExercises] = useState<CourseExercise[]>([])
   const [showSummary, setShowSummary] = useState(false)
+  /** The end-of-session screen is open ("Continuer le cours" closes it; the course stays at its last step). */
+  const [endOpen, setEndOpen] = useState(false)
+  const [recap, setRecap] = useState<CourseRecap | null>(null)
+  const sessionStart = useRef(Date.now())
   const [timer, setTimer] = useState<TimerState | null>(null)
   const timerLoaded = useRef(false)
   /** Exercises for which the student already chose (or skipped) a timer. */
@@ -161,6 +166,7 @@ export function CoursePage() {
     try {
       const course: Course = await getCourse(id)
       setExercises(course.exercises)
+      setRecap(course.recap)
       if (course.notionTitle) setNotionTitle(course.notionTitle)
       if (course.notionId) setCourseNotionId(course.notionId)
     } catch {
@@ -189,6 +195,7 @@ export function CoursePage() {
         )
         setBoardActions(conversation.messages.flatMap((m) => (m.board ?? []).filter(isBoardAction)))
         setExercises(course.exercises)
+        setRecap(course.recap)
         setNotionTitle(course.notionTitle)
         setCourseNotionId(course.notionId)
         setTimer(loadTimer(id))
@@ -410,6 +417,7 @@ export function CoursePage() {
 
   const finish = () => {
     setShowSummary(true)
+    setEndOpen(true)
     if (!streaming && conversationIdRef.current) send(END_MESSAGE)
   }
 
@@ -452,14 +460,15 @@ export function CoursePage() {
           ? 'speaking'
           : 'thinking'
         : 'idle'
-  const status = voiceError
-    ? voiceError
-    : {
-        listening: 'Paul t’écoute… parle puis fais une pause',
-        speaking: voiceOn ? 'Paul parle — appuie sur le micro pour l’interrompre' : 'Paul t’écrit sa réponse…',
-        thinking: 'Paul réfléchit…',
-        idle: conversationIdRef.current ? 'À toi ! Réponds au micro ou par écrit' : 'Paul arrive…',
-      }[mood]
+  const presenceHint = {
+    listening: input === '…' ? 'Il a entendu, il écrit ta phrase…' : 'Parle, puis fais une pause',
+    speaking: voiceOn ? 'Appuie sur le micro pour l’interrompre' : 'Il t’écrit sa réponse',
+    thinking: 'Il a bien reçu ton message',
+    idle: conversationIdRef.current ? 'Réponds au micro ou par écrit' : 'Paul arrive…',
+  }[mood]
+  // The clock only matters during an exercise: during an explanation it would only add stress.
+  const exerciseClock = openExercise && !timer ? openExercise : null
+  const showTimer = Boolean(timer && (openExercise || inExam))
 
   const step = courseStep({ hasBoard: !isBoardEmpty(board), exercises: exercises.length, finished: showSummary })
   const level = SCHOOL_LEVELS.find((l) => l.value === profile?.schoolLevel)?.label
@@ -488,7 +497,14 @@ export function CoursePage() {
           <CourseSteps current={step} className="hidden lg:flex flex-1 justify-center" />
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            <SessionClock className="hidden h-11 rounded-xl border border-slate-200 px-4 font-medium text-slate-800 sm:inline-flex" />
+            {exerciseClock && (
+              <SessionClock
+                key={exerciseClock.id}
+                since={exerciseClock.createdAt}
+                label="Temps sur l’exercice"
+                className="hidden h-11 rounded-xl border border-slate-200 px-4 font-medium text-slate-800 sm:inline-flex"
+              />
+            )}
             {speech.synthesizer.supported && (
               <button
                 onClick={toggleVoice}
@@ -527,12 +543,21 @@ export function CoursePage() {
                 <p className="leading-tight text-slate-900">
                   <span className="font-semibold">Paul</span> <span className="text-slate-500">· ton prof de maths</span>
                 </p>
-                <p className={`mt-0.5 flex items-start gap-1.5 text-[13px] leading-snug ${voiceError ? 'text-red-700' : 'text-indigo-700'}`} role="status">
-                  {!voiceError && <MoodBars mood={mood} />}
-                  <span>{status}</span>
-                </p>
+                {voiceError ? (
+                  <p className="mt-1 text-[13px] leading-snug text-red-700" role="alert">
+                    {voiceError}
+                  </p>
+                ) : (
+                  <TutorPresence
+                    mood={mood}
+                    hint={presenceHint}
+                    getTutorLevel={speech.synthesizer.level ? () => speech.synthesizer.level!() : undefined}
+                    getStudentLevel={speech.recognizer.level ? () => speech.recognizer.level!() : undefined}
+                  />
+                )}
               </div>
             </div>
+            {/* Kept mounted outside exercises so that its end is still noticed, but only shown during one. */}
             {timer && (
               <CourseTimer
                 timer={timer}
@@ -540,7 +565,7 @@ export function CoursePage() {
                 onResume={() => setTimer((t) => (t ? resumeTimer(t) : t))}
                 onDisable={disableTimer}
                 onEnd={onTimerEnd}
-                className="mt-3"
+                className={showTimer ? 'mt-3' : 'hidden'}
               />
             )}
           </section>
@@ -570,30 +595,14 @@ export function CoursePage() {
                 </section>
               )}
 
-              {showSummary && (
-                <section className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3" aria-label="Bilan du cours">
-                  <h2 className="mb-1 font-semibold text-emerald-900">Bilan de la séance</h2>
-                  <p className="text-sm text-emerald-900">
-                    {exercises.length === 0
-                      ? "Pas encore d'exercice dans cette séance."
-                      : `${succeeded} exercice${succeeded > 1 ? 's' : ''} réussi${succeeded > 1 ? 's' : ''} sur ${exercises.length}.`}
-                  </p>
-                  {exercises.filter((e) => e.result).map((e, i) => (
-                    <p key={e.id} className="text-sm text-emerald-900">
-                      Exercice {i + 1} : {percent(e.result!.masteryBefore)} → {percent(e.result!.masteryAfter)}
-                    </p>
-                  ))}
-                  <div className="mt-1 flex flex-wrap gap-4 text-sm font-medium">
-                    <Link to="/carte" className="text-indigo-700 hover:underline">
-                      Voir ma carte des notions
-                    </Link>
-                    {courseNotionId && (
-                      <Link to={`/flashcards/${courseNotionId}`} className="text-violet-700 hover:underline">
-                        🃏 Réviser avec les flashcards
-                      </Link>
-                    )}
-                  </div>
-                </section>
+              {showSummary && !endOpen && (
+                <button
+                  type="button"
+                  onClick={() => setEndOpen(true)}
+                  className="w-full rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-left text-sm font-medium text-indigo-800 hover:bg-indigo-100"
+                >
+                  🎉 Revoir le bilan de la séance
+                </button>
               )}
 
               {showChips && (
@@ -697,6 +706,18 @@ export function CoursePage() {
           />
         </BoardPanel>
       </div>
+
+      {endOpen && (
+        <SessionEnd
+          recap={recap}
+          preparing={streaming}
+          succeeded={succeeded}
+          exercises={exercises.length}
+          minutes={Math.max(1, Math.round((Date.now() - sessionStart.current) / 60_000))}
+          notionId={courseNotionId}
+          onContinue={() => setEndOpen(false)}
+        />
+      )}
     </div>
   )
 }
@@ -710,22 +731,6 @@ function Chip({ children, onClick }: { children: ReactNode; onClick: () => void 
     >
       {children}
     </button>
-  )
-}
-
-/** Little sound bars beside the status: they move while the tutor speaks or listens. */
-function MoodBars({ mood }: { mood: TutorMood }) {
-  const moving = mood === 'speaking' || mood === 'listening'
-  return (
-    <span className={`mt-0.5 flex h-3.5 shrink-0 items-end gap-[2px] ${mood === 'listening' ? 'text-red-600' : ''}`} aria-hidden>
-      {[0.55, 1, 0.7, 0.9].map((h, i) => (
-        <span
-          key={i}
-          className={`w-[3px] rounded-sm bg-current ${moving ? 'mood-bar' : ''}`}
-          style={{ height: `${(moving ? h : 0.35) * 100}%`, animationDelay: `${i * 0.12}s` }}
-        />
-      ))}
-    </span>
   )
 }
 

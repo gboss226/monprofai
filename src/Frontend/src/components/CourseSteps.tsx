@@ -54,19 +54,22 @@ const clock = (ms: number) => {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`
 }
 
-/** Time spent in the session since the page opened. */
-export function SessionClock({ className = '' }: { className?: string }) {
-  const [start] = useState(() => Date.now())
-  const [now, setNow] = useState(start)
+/** Time spent since `since` (an ISO date; the moment it is shown when absent). */
+export function SessionClock({ since, label = 'Durée de la séance', className = '' }: { since?: string; label?: string; className?: string }) {
+  const [start] = useState(() => {
+    const at = since ? Date.parse(since) : NaN
+    return Number.isNaN(at) || at > Date.now() ? Date.now() : at
+  })
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(id)
   }, [])
   return (
-    <span className={`inline-flex items-center gap-2 tabular-nums ${className}`} title="Durée de la séance">
+    <span className={`inline-flex items-center gap-2 tabular-nums ${className}`} title={label}>
       <TimerIcon size={17} />
       {clock(now - start)}
-      <span className="sr-only">de séance</span>
+      <span className="sr-only">{label}</span>
     </span>
   )
 }
