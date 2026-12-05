@@ -63,8 +63,18 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("Mode")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("NotionId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("SummarizedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -86,6 +96,9 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Board")
+                        .HasColumnType("text");
 
                     b.Property<string>("Content")
                         .IsRequired()
@@ -138,10 +151,80 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.ToTable("Courses");
                 });
 
+            modelBuilder.Entity("MonProfAI.Domain.Entities.Diagnostic", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("Diagnostics");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.DiagnosticQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("AnswerIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ChoicesJson")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("CorrectIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("DiagnosticId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Explanation")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("NotionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DiagnosticId");
+
+                    b.HasIndex("NotionId");
+
+                    b.ToTable("DiagnosticQuestions");
+                });
+
             modelBuilder.Entity("MonProfAI.Domain.Entities.Exercise", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ConversationId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAt")
@@ -166,6 +249,8 @@ namespace MonProfAI.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ConversationId");
+
                     b.HasIndex("NotionId");
 
                     b.HasIndex("UserId", "CreatedAt");
@@ -187,6 +272,12 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("DifficultyNotionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ErrorKind")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("ExerciseId")
                         .HasColumnType("uuid");
 
@@ -198,6 +289,8 @@ namespace MonProfAI.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DifficultyNotionId");
 
                     b.HasIndex("ExerciseId", "CreatedAt");
 
@@ -232,6 +325,95 @@ namespace MonProfAI.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_ExerciseHints_Level", "\"Level\" BETWEEN 1 AND 4");
                         });
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.ExerciseResult", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ExerciseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("HintsUsed")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("MasteryAfter")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("MasteryBefore")
+                        .HasColumnType("double precision");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExerciseId")
+                        .IsUnique();
+
+                    b.ToTable("ExerciseResults", t =>
+                        {
+                            t.HasCheckConstraint("CK_ExerciseResults_Counts", "\"HintsUsed\" >= 0 AND \"Attempts\" >= 0");
+
+                            t.HasCheckConstraint("CK_ExerciseResults_Mastery", "\"MasteryBefore\" BETWEEN 0 AND 1 AND \"MasteryAfter\" BETWEEN 0 AND 1");
+                        });
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.Flashcard", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Back")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Box")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("DueAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Front")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("LastReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("NotionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NotionId");
+
+                    b.HasIndex("UserId", "NotionId", "Order");
+
+                    b.ToTable("Flashcards");
                 });
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.LearnerProfile", b =>
@@ -395,6 +577,78 @@ namespace MonProfAI.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MonProfAI.Domain.Entities.StudyPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DiagnosticId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Goal")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("SessionMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SessionsPerWeek")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DiagnosticId");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("StudyPlans");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.StudyPlanItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<double?>("MasteryAtStart")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("NotionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid>("StudyPlanId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Week")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NotionId");
+
+                    b.HasIndex("StudyPlanId");
+
+                    b.ToTable("StudyPlanItems");
+                });
+
             modelBuilder.Entity("MonProfAI.Domain.Entities.Subject", b =>
                 {
                     b.Property<Guid>("Id")
@@ -538,7 +792,103 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Navigation("Teacher");
                 });
 
+            modelBuilder.Entity("MonProfAI.Domain.Entities.Diagnostic", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.DiagnosticQuestion", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.Diagnostic", "Diagnostic")
+                        .WithMany("Questions")
+                        .HasForeignKey("DiagnosticId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MonProfAI.Domain.Entities.Notion", "Notion")
+                        .WithMany()
+                        .HasForeignKey("NotionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Diagnostic");
+
+                    b.Navigation("Notion");
+                });
+
             modelBuilder.Entity("MonProfAI.Domain.Entities.Exercise", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.Conversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("MonProfAI.Domain.Entities.Notion", "Notion")
+                        .WithMany()
+                        .HasForeignKey("NotionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MonProfAI.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
+
+                    b.Navigation("Notion");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.ExerciseAttempt", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.Notion", "DifficultyNotion")
+                        .WithMany()
+                        .HasForeignKey("DifficultyNotionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("MonProfAI.Domain.Entities.Exercise", "Exercise")
+                        .WithMany("Attempts")
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DifficultyNotion");
+
+                    b.Navigation("Exercise");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.ExerciseHint", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.Exercise", "Exercise")
+                        .WithMany("Hints")
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Exercise");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.ExerciseResult", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.Exercise", "Exercise")
+                        .WithOne("Result")
+                        .HasForeignKey("MonProfAI.Domain.Entities.ExerciseResult", "ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Exercise");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.Flashcard", b =>
                 {
                     b.HasOne("MonProfAI.Domain.Entities.Notion", "Notion")
                         .WithMany()
@@ -555,28 +905,6 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Navigation("Notion");
 
                     b.Navigation("User");
-                });
-
-            modelBuilder.Entity("MonProfAI.Domain.Entities.ExerciseAttempt", b =>
-                {
-                    b.HasOne("MonProfAI.Domain.Entities.Exercise", "Exercise")
-                        .WithMany("Attempts")
-                        .HasForeignKey("ExerciseId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Exercise");
-                });
-
-            modelBuilder.Entity("MonProfAI.Domain.Entities.ExerciseHint", b =>
-                {
-                    b.HasOne("MonProfAI.Domain.Entities.Exercise", "Exercise")
-                        .WithMany("Hints")
-                        .HasForeignKey("ExerciseId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Exercise");
                 });
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.LearnerProfile", b =>
@@ -650,6 +978,43 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Navigation("PrerequisiteNotion");
                 });
 
+            modelBuilder.Entity("MonProfAI.Domain.Entities.StudyPlan", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.Diagnostic", "Diagnostic")
+                        .WithMany()
+                        .HasForeignKey("DiagnosticId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("MonProfAI.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Diagnostic");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.StudyPlanItem", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.Notion", "Notion")
+                        .WithMany()
+                        .HasForeignKey("NotionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MonProfAI.Domain.Entities.StudyPlan", "StudyPlan")
+                        .WithMany("Items")
+                        .HasForeignKey("StudyPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Notion");
+
+                    b.Navigation("StudyPlan");
+                });
+
             modelBuilder.Entity("MonProfAI.Domain.Entities.UserCourse", b =>
                 {
                     b.HasOne("MonProfAI.Domain.Entities.Course", "Course")
@@ -686,11 +1051,18 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Navigation("Lessons");
                 });
 
+            modelBuilder.Entity("MonProfAI.Domain.Entities.Diagnostic", b =>
+                {
+                    b.Navigation("Questions");
+                });
+
             modelBuilder.Entity("MonProfAI.Domain.Entities.Exercise", b =>
                 {
                     b.Navigation("Attempts");
 
                     b.Navigation("Hints");
+
+                    b.Navigation("Result");
                 });
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.Notion", b =>
@@ -698,6 +1070,11 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Navigation("Prerequisites");
 
                     b.Navigation("RequiredBy");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.StudyPlan", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.Subject", b =>

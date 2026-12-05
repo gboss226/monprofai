@@ -10,4 +10,5 @@ public record SubjectDto(Guid Id, string Code, string Name, IReadOnlyList<Chapte
 /// <param name="SchoolLevel">Enum name, e.g. "Quatrieme", as in the learner profile.</param>
 public record ChapterDto(Guid Id, string SchoolLevel, int Order, string Title, IReadOnlyList<NotionDto> Notions);
 
-public record NotionDto(Guid Id, int Order, string Title, string? ShortDescription);
+/// <param name="PrerequisiteIds">Notions to master before this one (for the notion map).</param>
+public record NotionDto(Guid Id, int Order, string Title, string? ShortDescription, IReadOnlyList<Guid>? PrerequisiteIds = null);

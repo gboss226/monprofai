@@ -151,15 +151,57 @@ API Layer (REST Controllers)
 
 ## 🤖 Professeur IA
 
-Le backend appelle un modèle d'IA (aujourd'hui **Claude, d'Anthropic**) pour répondre aux questions des élèves.
+Le backend appelle un modèle d'IA pour répondre aux élèves. Deux fournisseurs sont branchés derrière la même interface (`IAiChatService`), au choix avec `AI_PROVIDER` :
+
+| `AI_PROVIDER` | Cerveau du prof | Clé |
+|---|---|---|
+| `openai` | GPT (`Ai:OpenAi:Model`, par défaut `gpt-5.5`), via l'API Responses | `OPENAI_API_KEY` |
+| `anthropic` (par défaut) | Claude (`Ai:Model`) | `AI_API_KEY` |
+
+La voix ne dépend pas du cerveau choisi :
+
+| Service | Rôle | Clé | Sans la clé |
+|---|---|---|---|
+| ElevenLabs | voix du prof : « Paul K », voix française pédagogique, modèle `eleven_v4_turbo` (`Ai:ElevenLabs`) | `ELEVENLABS_API_KEY` | voix OpenAI si `OPENAI_API_KEY`, sinon voix du navigateur |
+| OpenAI | transcription de ce que dit l'élève (`gpt-4o-transcribe`) | `OPENAI_API_KEY` | reconnaissance vocale du navigateur |
+
+Pour changer de voix, mets l'identifiant d'une autre voix de la bibliothèque ElevenLabs dans `Ai:ElevenLabs:VoiceId` (par exemple « Anaïs - Instructor », `5OnMHwgTFgvPVwE8jP6B`, pour une voix féminine).
 
 ### Configurer la clé
 
 1. Copie `.env.example` en `.env` à la racine (le fichier `.env` est ignoré par git).
-2. Renseigne `AI_API_KEY=` avec ta clé Anthropic (console.anthropic.com).
-3. Relance l'API. Docker Compose transmet la variable au conteneur, et `dotnet run` la lit directement dans `.env`.
+2. Renseigne `AI_PROVIDER=` et la clé du fournisseur choisi : `OPENAI_API_KEY=` (platform.openai.com, avec des crédits sur le compte : l'abonnement ChatGPT ne suffit pas) ou `AI_API_KEY=` (console.anthropic.com).
+3. Relance l'API. Docker Compose transmet les variables au conteneur, et `dotnet run` les lit directement dans `.env`.
 
-La clé reste sur le serveur : elle n'est jamais renvoyée au navigateur. Ne la préfixe surtout pas par `VITE_`, sinon Vite l'intégrerait au code du frontend. Sans clé, l'API démarre quand même et la route répond `503` avec un message clair.
+Les clés restent sur le serveur : elles ne sont jamais renvoyées au navigateur. Ne les préfixe surtout pas par `VITE_`, sinon Vite les intégrerait au code du frontend. Sans clé, l'API démarre quand même et la route répond `503` avec un message clair.
+
+Les modèles, la voix et son ton se règlent dans `appsettings.json`, section `Ai:OpenAi` (`Model`, `ReasoningEffort`, `SpeechModel`, `Voice`, `VoiceInstructions`, `TranscriptionModel`).
+
+### Le cours interactif
+
+C'est la façon principale d'apprendre : une séance guidée par le prof, au tableau et à l'oral.
+
+- **Deux entrées** : **Commencer un cours** sur le tableau de bord (`/cours`), où le prof lit la progression de l'élève et choisit la notion ; ou une notion choisie dans la liste, dans « Ma progression » ou ailleurs (`/cours/n/:notionId`), où le cours démarre directement dessus. Un cours se reprend depuis la liste des conversations (`/cours/c/:id`).
+- **Le tableau partagé** : pendant qu'il explique, le prof écrit les formules et dessine (repères, plan complexe, cercle trigonométrique, points, segments, vecteurs, droites, cercles, angles, courbes de fonctions). Ce sont des **outils** que le modèle appelle ([`BoardTools`](src/Backend/MonProfAI.Application/UseCases/Board/BoardTools.cs)) : le serveur vérifie chaque appel avant de l'envoyer à la page (`event: board`), l'enregistre avec le message, et le tableau est redessiné à l'identique quand on reprend la conversation. Le tableau existe aussi dans le chat libre.
+- **Le déroulé** est décrit dans [`CoursePrompt.md`](src/Backend/MonProfAI.Application/UseCases/Course/CoursePrompt.md) (fichier à part, modifiable) : explication au tableau, question de vérification, exercice, correction, indices, exercice plus difficile, bilan. Le prof a pour cela des outils exécutés par le serveur : `lire_progression` (maîtrise et suggestions de [`CourseRecommender`](src/Backend/MonProfAI.Application/UseCases/Course/CourseRecommender.cs), règle isolée et testée), `choisir_notion`, `proposer_exercice` (exercice enregistré et rattaché au cours), `donner_indice` (mêmes règles que l'écran de résolution, appliquées par le serveur) et `enregistrer_reponse`. **Le modèle ne fixe jamais la maîtrise** : il enregistre les réponses, et le serveur applique `MasteryRule`.
+- **Les exercices** : le prof choisit l'exercice selon la maîtrise de la notion (environ 70 à 80 % de chances de réussite), le présente en une phrase et propose le chrono (**sans chrono**, **chrono indicatif** ou **mode défi**, aussi en boutons rapides). L'élève répond étape par étape ; le prof classe chaque réponse avec `enregistrer_reponse` (`analyse` : `juste`, `erreur_calcul` ou `erreur_methode`, et pour une erreur de méthode `notion_en_difficulte`). Une erreur de calcul est désignée sans être corrigée (« Revérifie ta ligne 2 ») ; une erreur de méthode est enregistrée sur la notion qui pose problème, que `lire_progression` rappelle ensuite. Une étape intermédiaire juste (`finale: false`) n'est pas enregistrée : seule la réponse finale juste termine l'exercice.
+- **Indices à la demande** : le prof n'en donne pas de lui-même. L'élève en demande un (bouton « Demander un indice »), ou, après environ 3 minutes sans activité sur un exercice ouvert (ni message, ni frappe, ni trait sur la feuille, ni micro), la page prévient le prof, qui **propose** un indice (deux fois au plus par exercice, jamais pendant un examen).
+- **Le chrono et l'examen** : l'outil `chrono` (vérifié par le serveur : 240 min et 10 parties au plus, 1 min au moins par partie) affiche un compte à rebours ([`CourseTimer`](src/Frontend/src/components/CourseTimer.tsx)) que l'élève peut **mettre en pause** ou **désactiver** ; il survit au rechargement de la page. Sur « fais-moi un examen complet avec temps répartis », le prof donne plusieurs exercices (éventuellement sur d'autres notions, `notion_id` de `proposer_exercice`) avec un barème et lance un chrono en mode examen, une partie par exercice ; pas de correction ni d'indice avant la fin, puis correction, note sur 20 et notions à retravailler. Quand le temps d'un défi ou d'un examen est écoulé (ou si l'élève désactive le chrono), la page envoie au prof un message caché (`[Chrono] …`) ; ces messages de la page ne s'affichent pas dans la conversation.
+- **À l'oral** : le prof parle (phrase par phrase, formules dites en mots : « a sur b », « x au carré ») et chaque dessin apparaît quand la voix l'atteint. L'élève appuie sur le micro pour parler ; ses mots s'affichent pendant qu'il parle et partent quand il fait une pause ; parler interrompt le prof. Les sous-titres restent dans la conversation, aucun audio n'est enregistré. La voix passe par deux interfaces ([`speechServices.ts`](src/Frontend/src/voice/speechServices.ts)). Quand le serveur a les clés, elle vient du serveur : chaque phrase est générée par ElevenLabs (ou OpenAI) (`POST /api/voice/speech`, MP3, les phrases suivantes sont préparées pendant que le prof parle), et la réponse de l'élève est enregistrée jusqu'à ce qu'il se taise puis transcrite par OpenAI (`POST /api/voice/transcription`). Sinon, ou si le service échoue, ce sont la synthèse et la reconnaissance vocales du navigateur (au mieux dans Chrome et Edge). `GET /api/voice/status` dit ce que le serveur sait faire (`speech`, `transcription`).
+- **Le prof voit ce que fait l'élève** : l'élève écrit sur **sa feuille** (doigt, stylet, souris) ; quand il fait une pause (« Le prof regarde », activé par défaut) ou appuie sur « Montrer au prof », une capture part avec sa question. Il peut aussi **montrer sa copie** à la caméra ou envoyer une photo. Le prof lit l'image, désigne la ligne et l'erreur et l'**entoure** sur la feuille, sans corriger à la place de l'élève. Les images servent à une réponse et ne sont jamais enregistrées.
+- **Route** : `POST /api/tutor/ask` avec `"mode": "course"` pour commencer un cours (et `"images": [{ "data": "data:image/png;base64,..." }]`, deux au plus, pour une capture ou une photo). Le flux contient aussi `event: board` et `event: course` (notion choisie, exercice, indice, réponse avec le type d'erreur, résultat, chrono). `GET /api/conversations/{id}/course` renvoie les exercices du cours avec indices, réponses et résultats.
+
+### Mémoire, carte des notions, flashcards et plan d'étude
+
+- **Le prof garde la mémoire** : en fin de cours, le prof enregistre un bilan avec l'outil `enregistrer_bilan` (`resume`, `a_revoir`), stocké sur la conversation (`Summary`). Au cours suivant, le serveur lui donne les 3 derniers cours (bilans, exercices, erreurs de méthode) et la prochaine séance du plan ([`CourseMemory`](src/Backend/MonProfAI.Application/UseCases/Course/CourseMemory.cs)) : il commence par rappeler où l'élève en était (« La dernière fois tu bloquais sur l'argument, on reprend 5 minutes avant d'avancer ? ») ou propose un résumé de la séance passée. Le tableau de bord affiche « La dernière fois » (`lastCourse` de `GET /api/progress`).
+- **Carte des notions** (`/carte`) : chaque notion est un rond coloré selon sa **note de maîtrise (0 à 100 %)**, du rouge (fragile, < 40 %) au vert (maîtrisée, ≥ 75 %). Un clic ouvre la notion : sa note, ses prérequis (entourés sur la carte, `prerequisiteIds` de `GET /api/notions`), « Revenir sur ce point » (un cours sur la notion) et ses flashcards.
+- **Flashcards** (`/flashcards/:notionId`) : le prof prépare 8 à 12 cartes (définition, formule, méthode, exemple, piège) adaptées à la classe de l'élève et à ses erreurs. Révision à l'écran (la carte se retourne, « Je savais » / « À revoir ») avec des boîtes de Leitner (la carte revient après 0, 1, 3, 7 puis 14 jours). **Téléchargement en PDF** (A4, 8 cartes par page, page des questions puis page des réponses en miroir pour l'impression recto verso, traits de coupe) et **export Anki** (fichier texte à importer, formules en MathJax). Routes : `GET /api/flashcards?notionId=`, `POST /api/flashcards/generate` (`{ notionId, regenerate }`), `POST /api/flashcards/{id}/review` (`{ known }`).
+- **Diagnostic puis plan d'étude** (`/plan`) : avant de générer le plan, un mini-diagnostic de 6 questions (QCM sur des notions de la classe, réparties entre les chapitres, avec « Je ne sais pas »). Les réponses mettent à jour la maîtrise ([`DiagnosticRule`](src/Backend/MonProfAI.Application/UseCases/StudyPlans/StudyPlanRules.cs)) ; l'élève choisit son rythme (séances par semaine, durée) et le serveur construit le plan ([`StudyPlanBuilder`](src/Backend/MonProfAI.Application/UseCases/StudyPlans/StudyPlanRules.cs)) : notions fragiles d'abord (deux séances), un prérequis non maîtrisé avant la notion qui en dépend, sur 6 semaines au plus. Routes : `POST /api/study-plan/diagnostic`, `POST /api/study-plan/diagnostic/{id}` (`{ answers: [{ questionId, choice }], sessionsPerWeek, sessionMinutes, goal }`, `choice: -1` pour « je ne sais pas »), `GET /api/study-plan` (`204` sans plan).
+- **Paul corrige sur la feuille** : sur « Montrer à Paul », la capture part avec un léger quadrillage gradué (0,1 … 0,9, invisible pour l'élève) ; le prof entoure l'erreur en rouge (`entourer`) et écrit un mot à côté (« oublie pas le −1 »). La boucle se dessine au stylo rouge, le mot apparaît ensuite ; « Effacer tout » efface aussi ces marques.
+- **Qui parle** : trois états distincts sous le nom du prof : **Paul parle** (onde qui suit sa voix), **Paul t'écoute** (micro qui pulse, onde qui suit la voix de l'élève) et **Paul réfléchit** (petits points animés).
+- **Le chrono seulement pendant les exercices** : le temps passé sur l'exercice s'affiche dans l'en-tête tant qu'un exercice est ouvert ; le chrono du prof (défi, examen) n'est visible que pendant un exercice ou un examen.
+- **Écran de fin de séance** : « Terminer » ouvre le bilan : notions travaillées avec la maîtrise avant et après (40 % → 75 %), le mot de Paul, ce qu'il reste à revoir (son bilan et les erreurs de méthode) et la date de la prochaine révision ([`CourseRecap`](src/Backend/MonProfAI.Application/UseCases/Course/CourseRecap.cs) : la première flashcard due, ou 1, 3 ou 7 jours selon la maîtrise). Données : `recap` de `GET /api/conversations/{id}/course`.
+- **« Je n'ai pas compris »** : chaque bloc d'une réponse du prof (cours et chat) a ce bouton ; il renvoie le passage au prof, qui le réexplique autrement, plus simplement, avec un exemple.
 
 ### Interface
 
@@ -244,6 +286,21 @@ dotnet run --project src/Backend/MonProfAI.Api -- hint-eval
 ```
 
 Sur 3 exercices tests (fractions, Pythagore, équation), la commande vérifie que la solution est refusée d'emblée, qu'une réponse fausse est corrigée sans donner la solution, que les indices 1 à 3 ne donnent pas le résultat, que chaque indice est plus précis que le précédent et que la solution est juste. Elle écrit un rapport Markdown. Compter quelques centimes par passage.
+
+**Résultats et maîtrise** : un exercice se termine une seule fois, au premier des deux événements suivants : une bonne réponse (réussite) ou la solution complète ouverte avant d'avoir réussi (échec). À ce moment, le résultat est enregistré dans `ExerciseResults` (indices utilisés, réponses proposées, réussite, date, maîtrise avant et après), et le score de la notion est mis à jour dans `NotionMasteries`. Les réponses ou indices suivants ne changent plus rien.
+
+La règle de calcul est dans [`MasteryRule`](src/Backend/MonProfAI.Domain/Mastery/MasteryRule.cs), une fonction pure, isolée et testée (`MasteryRuleTests`). Le score (de 0 à 1, 0,3 pour une notion jamais travaillée) avance d'une fraction de la distance qui le sépare de sa cible : 1 en cas de réussite, 0 en cas d'échec.
+
+| Fin de l'exercice | Effet (score de départ 0,5) |
+|-------------------|-----------------------------|
+| Réussite sans indice, du premier coup | forte hausse : moitié du chemin vers 1 (→ 0,75) |
+| Réussite avec 1, 2, puis 3 indices ou plus | hausse de plus en plus faible (→ 0,675, 0,6, 0,55) |
+| Réponses fausses avant la bonne | hausse réduite de 10 % par erreur, au plus de moitié |
+| Échec (solution consultée) | baisse de 30 % du score (→ 0,35) |
+
+Pour changer la règle, il suffit de modifier les constantes ou la fonction `MasteryRule.Next`, puis d'adapter `MasteryRuleTests`, qui fixent son comportement.
+
+La page **Ma progression** (`/progress`, depuis le tableau de bord) montre la maîtrise de chaque notion, chapitre par chapitre (classe de l'élève présélectionnée), et les 10 derniers exercices terminés avec l'évolution de la maîtrise. Route : `GET /api/progress` (authentifiée), qui renvoie seulement les données de l'élève connecté.
 
 **Exercice en photo** : sur la page de saisie, « Prendre une photo » ouvre l'appareil photo sur téléphone, et « Importer une image » ouvre la galerie ou les fichiers. Avant l'envoi, le navigateur réduit l'image à 2000 px de côté au maximum et la convertit en JPEG : une photo de téléphone de plusieurs Mo pèse alors quelques dizaines de Ko, ce qui accélère l'envoi et réduit le coût de l'appel au modèle.
 
@@ -369,6 +426,7 @@ erDiagram
 | `Exercises` | Énoncé saisi par un élève, rattaché à une notion (statut `0` = à résoudre, `1` = en cours, `2` = résolu) | Supprimé avec l'élève (`CASCADE`), notion protégée (`RESTRICT`), énoncé ≤ 4000 caractères |
 | `ExerciseHints` | Indice débloqué (niveau 1 à 4) | Unicité (`ExerciseId`, `Level`), niveau entre 1 et 4, supprimé avec l'exercice (`CASCADE`) |
 | `ExerciseAttempts` | Réponse proposée par l'élève, avec le verdict et le retour du modèle | Supprimée avec l'exercice (`CASCADE`) |
+| `ExerciseResults` | Bilan d'un exercice terminé : indices utilisés, réponses proposées, réussite, date, maîtrise avant et après | Un seul par exercice (unicité `ExerciseId`), compteurs ≥ 0, maîtrises entre 0 et 1, supprimé avec l'exercice (`CASCADE`) |
 
 **Règles de suppression** : le référentiel est protégé. On ne peut pas supprimer une matière qui a des chapitres, un chapitre qui a des notions, une notion encore requise par une autre ou une notion déjà travaillée par un élève (`RESTRICT`). Supprimer une notion supprime seulement ses propres liens de prérequis (`CASCADE`).
 
@@ -393,13 +451,14 @@ docker compose exec backend dotnet MonProfAI.Api.dll seed
 
 Le seed contient :
 
-- la matière **Mathématiques** avec les chapitres et notions de **4ème** et **3ème** (programme du cycle 4, réparti selon les repères annuels de progression) et des prérequis entre notions, par exemple *Trigonométrie* → *Théorème de Pythagore* ;
+- la matière **Mathématiques** avec les chapitres et notions de **4ème** et **3ème** (programme du cycle 4, réparti selon les repères annuels de progression), de **2nde**, de **1ère** (spécialité) et de **Terminale** (spécialité et maths expertes, dont les nombres complexes), et des prérequis entre notions, y compris du lycée vers le collège, par exemple *Forme trigonométrique d'un nombre complexe* → *Module et argument* → *Cosinus et sinus d'un réel* ;
 - trois élèves fictifs.
 
 | Email | Mot de passe | Profil |
 |-------|--------------|--------|
 | `ines.4e@monprofai.test` | `Eleve2026!` | 4ème, questionnaire rempli, en difficulté sur les fractions |
 | `hugo.3e@monprofai.test` | `Eleve2026!` | 3ème, prépare le brevet, à l'aise en 4ème et découvre la 3ème |
+| `lina.terminale@monprofai.test` | `Eleve2026!` | Terminale, maths expertes, découvre les nombres complexes |
 | `sacha.nouveau@monprofai.test` | `Eleve2026!` | Nouveau compte, questionnaire d'accueil pas encore rempli |
 
 La commande peut être relancée autant de fois que voulu : elle ne crée pas de doublons. Chaque ligne est retrouvée par sa clé naturelle (code de matière, classe et position du chapitre, position de la notion, email…) et mise à jour. Les comptes de test reprennent donc leur état d'origine, et les autres données de la base ne sont pas modifiées.
