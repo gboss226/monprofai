@@ -25,8 +25,8 @@ public sealed record HomeDto(
     Guid? FlashcardsNotionId,
     IReadOnlyList<string> MissingSubjects);
 
-/// <summary>The next test, from a revision plan with a date.</summary>
-public sealed record NextTestDto(DateOnly Date, string Topic, Guid ConversationId);
+/// <summary>The next test: one he noted in his planning, or the date of a revision plan (then its course).</summary>
+public sealed record NextTestDto(DateOnly Date, string Topic, Guid? ConversationId, string? Subject = null);
 
 /// <summary>The latest course, to take it up where it stopped.</summary>
 /// <param name="Step">« Exemple guidé, étape 2 sur 4 », from the plan.</param>
@@ -62,11 +62,14 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
     private readonly IFlashcardRepository _flashcards;
     private readonly IStudyPlanRepository _studyPlans;
     private readonly ILearnerProfileRepository _profiles;
+    private readonly ISchoolTestRepository? _tests;
 
     public GetHomeQueryHandler(
         INotionRepository notions, IExerciseRepository exercises, IConversationRepository conversations, ICoursePlanRepository plans,
-        IFlashcardRepository flashcards, IStudyPlanRepository studyPlans, ILearnerProfileRepository profiles)
+        IFlashcardRepository flashcards, IStudyPlanRepository studyPlans, ILearnerProfileRepository profiles,
+        ISchoolTestRepository? tests = null)
     {
+        _tests = tests;
         _notions = notions;
         _exercises = exercises;
         _conversations = conversations;
@@ -116,6 +119,9 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
             var topic = revision.Notion?.Chapter?.Title ?? revision.Title.Replace("Réviser · ", "");
             test = new NextTestDto(due, topic.ToLower(System.Globalization.CultureInfo.GetCultureInfo("fr-FR")), revision.ConversationId);
         }
+        if (_tests is not null && (await _tests.ListAsync(request.UserId, today, ct)).FirstOrDefault() is { } noted
+            && (test is null || noted.Date < test.Date))
+            test = new NextTestDto(noted.Date, noted.Topic, null, noted.Subject);
 
         // Where the latest course stopped.
         ResumeDto? resume = null;

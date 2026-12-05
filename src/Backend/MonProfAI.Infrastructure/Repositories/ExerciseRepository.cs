@@ -144,4 +144,15 @@ public class ExerciseRepository : IExerciseRepository
         var exercise = await _context.Exercises.FirstAsync(e => e.Id == exerciseId, cancellationToken);
         exercise.Status = status;
     }
+
+    public async Task<IReadOnlyList<Exercise>> ListForUserAsync(
+        Guid userId, IReadOnlyCollection<Guid>? notionIds, CancellationToken cancellationToken = default) =>
+        await _context.Exercises
+            .AsNoTracking()
+            .Include(e => e.Result)
+            .Include(e => e.Notion)
+            .Where(e => e.UserId == userId && (notionIds == null || notionIds.Contains(e.NotionId)))
+            .OrderByDescending(e => e.CreatedAt)
+            .Take(500)
+            .ToListAsync(cancellationToken);
 }

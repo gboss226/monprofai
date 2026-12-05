@@ -204,4 +204,81 @@ public class ProgrammeAndDocumentsEndpointTests : IDisposable
         var selfie = await Upload(client, "moi.jpg", [0xFF, 0xD8, 0xFF, 0xE0, 1, 2], "image/jpeg");
         Assert.Equal(HttpStatusCode.UnprocessableEntity, selfie.StatusCode);
     }
+
+    [Fact]
+    public async Task TheProgrammePage_ListsHisChapters_AndAChapterHasItsSheet()
+    {
+        var client = await Student(SchoolLevel.Sixieme, "Mathématiques");
+
+        var programme = await client.GetFromJsonAsync<JsonElement>("/api/programme");
+        var subject = Assert.Single(programme.GetProperty("subjects").EnumerateArray());
+        Assert.Equal("Mathématiques", subject.GetProperty("name").GetString());
+        var chapters = subject.GetProperty("chapters").EnumerateArray().ToList();
+        Assert.Equal(new[] { "Nombres décimaux", "Fractions" }, chapters.Select(c => c.GetProperty("title").GetString()));
+        Assert.False(chapters[1].GetProperty("hasSheet").GetBoolean());
+        var chapterId = chapters[1].GetProperty("id").GetGuid();
+
+        _ai.Transcription = "## Fraction\n\nUne fraction $\\frac{a}{b}$ est le quotient de $a$ par $b$. " + new string('x', 120);
+        var sheet = await client.PostAsync($"/api/programme/chapters/{chapterId}/sheet", null);
+        Assert.Equal(HttpStatusCode.OK, sheet.StatusCode);
+        Assert.Contains("Fractions", _ai.LastRequest!.Messages[0].Content);
+        Assert.Contains("programme de 6ème", _ai.LastRequest.Messages[0].Content);
+
+        // Written once for everyone: another student reads it without asking the model again.
+        _ai.Transcription = "autre";
+        var other = await Student(SchoolLevel.Sixieme, "Mathématiques");
+        var detail = await other.GetFromJsonAsync<JsonElement>($"/api/programme/chapters/{chapterId}");
+        Assert.StartsWith("## Fraction", detail.GetProperty("sheet").GetString());
+        Assert.True(detail.GetProperty("chapter").GetProperty("hasSheet").GetBoolean());
+        Assert.Equal(2, detail.GetProperty("chapter").GetProperty("number").GetInt32());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/programme/chapters/{Guid.NewGuid()}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task MySessions_ListMyCourses_WithTheirDocuments()
+    {
+        var client = await Student(SchoolLevel.Sixieme, "Mathématiques");
+        var upload = await (await Upload(client, "cours.txt", Encoding.UTF8.GetBytes("Définition : une fraction est un quotient de deux entiers."), "text/plain"))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        await client.PostAsJsonAsync("/api/tutor/ask",
+            new { message = "On travaille mon cours", mode = "course", documentIds = new[] { upload.GetProperty("id").GetGuid() } });
+
+        var sessions = await client.GetFromJsonAsync<JsonElement>("/api/sessions");
+
+        var session = Assert.Single(sessions.EnumerateArray());
+        Assert.Equal("Cours particulier", session.GetProperty("title").GetString());
+        Assert.Equal(new[] { "cours.txt" }, session.GetProperty("documents").EnumerateArray().Select(d => d.GetString()));
+        Assert.True(session.GetProperty("minutes").GetInt32() >= 1);
+        Assert.Empty((await (await Student(SchoolLevel.Sixieme)).GetFromJsonAsync<JsonElement>("/api/sessions")).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task ATestInThePlanning_IsOnTheHomePage_AndPaulKnowsIt()
+    {
+        var client = await Student(SchoolLevel.Sixieme, "Mathématiques");
+        var date = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(4);
+
+        var added = await client.PostAsJsonAsync("/api/planning/tests", new { date = date.ToString("yyyy-MM-dd"), subject = "Mathématiques", topic = "  les   fractions " });
+        Assert.Equal(HttpStatusCode.OK, added.StatusCode);
+        var test = await added.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("les fractions", test.GetProperty("topic").GetString());
+
+        var refused = await client.PostAsJsonAsync("/api/planning/tests", new { date = "2020-01-01", subject = "Mathématiques", topic = "x" });
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync("/api/planning/tests", new { date = date.ToString("yyyy-MM-dd"), subject = "Latin", topic = "x" })).StatusCode);
+
+        var home = await client.GetFromJsonAsync<JsonElement>("/api/home?tzOffset=0");
+        Assert.Equal("les fractions", home.GetProperty("nextTest").GetProperty("topic").GetString());
+        Assert.Equal("Mathématiques", home.GetProperty("nextTest").GetProperty("subject").GetString());
+
+        await client.PostAsJsonAsync("/api/tutor/ask", new { message = "Salut", mode = "course" });
+        Assert.Contains("Contrôles notés par l'élève", _ai.LastRequest!.SystemPrompt);
+        Assert.Contains("(dans 4 jours) : Mathématiques, « les fractions »", _ai.LastRequest.SystemPrompt);
+
+        var id = test.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.NotFound, (await (await Student(SchoolLevel.Sixieme)).DeleteAsync($"/api/planning/tests/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/planning/tests/{id}")).StatusCode);
+        Assert.Empty((await client.GetFromJsonAsync<JsonElement>("/api/planning/tests")).EnumerateArray());
+    }
 }

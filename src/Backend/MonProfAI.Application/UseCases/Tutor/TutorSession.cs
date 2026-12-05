@@ -48,11 +48,14 @@ public sealed class TutorSessionFactory : ITutorSessionFactory
     private readonly IStudyPlanRepository? _plans;
     private readonly ICoursePlanRepository? _coursePlans;
     private readonly ICourseDocumentRepository? _documents;
+    private readonly ISchoolTestRepository? _tests;
 
     public TutorSessionFactory(
         INotionRepository notions, IExerciseRepository exercises, IConversationRepository conversations,
-        IStudyPlanRepository? plans = null, ICoursePlanRepository? coursePlans = null, ICourseDocumentRepository? documents = null)
+        IStudyPlanRepository? plans = null, ICoursePlanRepository? coursePlans = null, ICourseDocumentRepository? documents = null,
+        ISchoolTestRepository? tests = null)
     {
+        _tests = tests;
         _documents = documents;
         _coursePlans = coursePlans;
         _notions = notions;
@@ -86,6 +89,13 @@ public sealed class TutorSessionFactory : ITutorSessionFactory
             next = plan.Items.FirstOrDefault(i => i.Id == nextId);
         }
         var memory = Course.CourseMemory.Describe(past, next, DateTime.UtcNow);
+
+        // The tests he noted in his planning: the tutor plans for them.
+        if (_tests is not null)
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            memory += Planning.SchoolTestRules.Describe(await _tests.ListAsync(conversation.UserId, today, cancellationToken), today);
+        }
 
         // The teacher's course material joined by the student: the tutor follows it.
         if (_documents is not null)

@@ -11,11 +11,15 @@ import { TutorPicker } from './pages/TutorPicker'
 const TutorChat = lazy(() => import('./pages/TutorChat').then((m) => ({ default: m.TutorChat })))
 const ExerciseNew = lazy(() => import('./pages/ExerciseNew').then((m) => ({ default: m.ExerciseNew })))
 const ExerciseSolve = lazy(() => import('./pages/ExerciseSolve').then((m) => ({ default: m.ExerciseSolve })))
-const Progress = lazy(() => import('./pages/Progress').then((m) => ({ default: m.Progress })))
 const CoursePage = lazy(() => import('./pages/CoursePage').then((m) => ({ default: m.CoursePage })))
 const NotionMap = lazy(() => import('./pages/NotionMap').then((m) => ({ default: m.NotionMap })))
 const Flashcards = lazy(() => import('./pages/Flashcards').then((m) => ({ default: m.Flashcards })))
-const StudyPlanPage = lazy(() => import('./pages/StudyPlanPage').then((m) => ({ default: m.StudyPlanPage })))
+const ProgrammePage = lazy(() => import('./pages/ProgrammePage').then((m) => ({ default: m.ProgrammePage })))
+const ChapterPage = lazy(() => import('./pages/ChapterPage').then((m) => ({ default: m.ChapterPage })))
+const RevisePage = lazy(() => import('./pages/RevisePage').then((m) => ({ default: m.RevisePage })))
+const SessionsPage = lazy(() => import('./pages/SessionsPage').then((m) => ({ default: m.SessionsPage })))
+const PlanningPage = lazy(() => import('./pages/PlanningPage').then((m) => ({ default: m.PlanningPage })))
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 
 const loading = <p className="p-6 text-gray-500">Chargement…</p>
 
@@ -83,16 +87,9 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/progress"
-          element={
-            <ProtectedRoute>
-              <Suspense fallback={loading}>
-                <Progress />
-              </Suspense>
-            </ProtectedRoute>
-          }
-        />
+        {/* The old pages live on in the new menu. */}
+        <Route path="/progress" element={<Navigate to="/programme" replace />} />
+        <Route path="/plan" element={<Navigate to="/planning" replace />} />
         {/* The guided course: from the home page, from a notion, or resumed. Same element for the three paths. */}
         {['/cours', '/cours/n/:notionId', '/cours/c/:conversationId'].map((path) => (
           <Route
@@ -111,7 +108,12 @@ function App() {
           [
             ['/carte', <NotionMap />],
             ['/flashcards/:notionId', <Flashcards />],
-            ['/plan', <StudyPlanPage />],
+            ['/programme', <ProgrammePage />],
+            ['/programme/:chapterId', <ChapterPage />],
+            ['/reviser', <RevisePage />],
+            ['/seances', <SessionsPage />],
+            ['/planning', <PlanningPage />],
+            ['/parametres', <SettingsPage />],
           ] as const
         ).map(([path, page]) => (
           <Route

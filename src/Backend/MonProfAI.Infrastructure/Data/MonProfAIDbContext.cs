@@ -33,6 +33,8 @@ public class MonProfAIDbContext : DbContext
     public DbSet<CoursePlan> CoursePlans => Set<CoursePlan>();
     public DbSet<CoursePlanStep> CoursePlanSteps => Set<CoursePlanStep>();
     public DbSet<CourseDocument> CourseDocuments => Set<CourseDocument>();
+    public DbSet<ChapterSheet> ChapterSheets => Set<ChapterSheet>();
+    public DbSet<SchoolTest> SchoolTests => Set<SchoolTest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -253,6 +255,23 @@ public class MonProfAIDbContext : DbContext
             entity.HasIndex(e => new { e.UserId, e.DueDate });
             entity.HasIndex(e => new { e.ConversationId, e.Status });
             entity.HasIndex(e => new { e.UserId, e.Status, e.UpdatedAt });
+        });
+
+        modelBuilder.Entity<ChapterSheet>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Chapter).WithMany().HasForeignKey(e => e.ChapterId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Content).IsRequired();
+            entity.HasIndex(e => e.ChapterId).IsUnique();
+        });
+
+        modelBuilder.Entity<SchoolTest>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Subject).IsRequired().HasMaxLength(40);
+            entity.Property(e => e.Topic).IsRequired().HasMaxLength(120);
+            entity.HasIndex(e => new { e.UserId, e.Date });
         });
 
         modelBuilder.Entity<CourseDocument>(entity =>

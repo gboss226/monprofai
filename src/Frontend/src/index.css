@@ -294,3 +294,25 @@ body {
     animation: none;
   }
 }
+
+/* The course sheet of a chapter: a title per notion. */
+.chapter-sheet h2 {
+  margin-top: 1.4em;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+.chapter-sheet h2:first-child {
+  margin-top: 0;
+}
+.chapter-sheet h3 {
+  margin-top: 1em;
+  font-weight: 600;
+}
+@media print {
+  aside,
+  nav,
+  [role='tablist'] {
+    display: none !important;
+  }
+}

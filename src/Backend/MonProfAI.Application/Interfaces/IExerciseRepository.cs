@@ -39,4 +39,8 @@ public interface IExerciseRepository
     /// <summary>The student's latest finished exercises, most recent first, with their notion.</summary>
     Task<IReadOnlyList<ExerciseResult>> GetRecentResultsAsync(
         Guid userId, int count, CancellationToken cancellationToken = default);
+
+    /// <summary>The student's exercises on some notions (all of them when null), with their result, newest first.</summary>
+    Task<IReadOnlyList<Exercise>> ListForUserAsync(
+        Guid userId, IReadOnlyCollection<Guid>? notionIds, CancellationToken cancellationToken = default);
 }

@@ -54,6 +54,30 @@ namespace MonProfAI.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MonProfAI.Domain.Entities.ChapterSheet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChapterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChapterId")
+                        .IsUnique();
+
+                    b.ToTable("ChapterSheets");
+                });
+
             modelBuilder.Entity("MonProfAI.Domain.Entities.Conversation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -737,6 +761,38 @@ namespace MonProfAI.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MonProfAI.Domain.Entities.SchoolTest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Date");
+
+                    b.ToTable("SchoolTests");
+                });
+
             modelBuilder.Entity("MonProfAI.Domain.Entities.StudyPlan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -910,6 +966,17 @@ namespace MonProfAI.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Subject");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.ChapterSheet", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.Chapter", "Chapter")
+                        .WithMany()
+                        .HasForeignKey("ChapterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Chapter");
                 });
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.Conversation", b =>
@@ -1198,6 +1265,17 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Navigation("Notion");
 
                     b.Navigation("PrerequisiteNotion");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.SchoolTest", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.StudyPlan", b =>

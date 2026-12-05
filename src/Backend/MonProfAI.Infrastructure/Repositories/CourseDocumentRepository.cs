@@ -38,4 +38,12 @@ public class CourseDocumentRepository : ICourseDocumentRepository
         await _context.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    public async Task<IReadOnlyList<CourseDocument>> ListForNotionsAsync(
+        Guid userId, IReadOnlyCollection<Guid> notionIds, CancellationToken cancellationToken = default) =>
+        await _context.CourseDocuments.AsNoTracking()
+            .Where(d => d.UserId == userId && d.Conversation != null && d.Conversation.NotionId != null
+                        && notionIds.Contains(d.Conversation.NotionId.Value))
+            .OrderByDescending(d => d.CreatedAt)
+            .ToListAsync(cancellationToken);
 }

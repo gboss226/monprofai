@@ -4,6 +4,8 @@ export interface SidebarLink {
   to: string
   label: string
   badge?: number
+  /** Only in the row of tabs of a phone (on large screens it sits at the bottom of the menu). */
+  mobileOnly?: boolean
 }
 
 /**
@@ -36,14 +38,18 @@ export function HomeSidebar({
       </div>
       <nav className="flex gap-1 overflow-x-auto px-2 py-3 [scrollbar-width:none] lg:mt-6 lg:flex-col lg:px-3" aria-label="Menu">
         {links.map((l) => (
-          <NavLink key={l.label} to={l.to} end className={item}>
+          <NavLink key={l.label} to={l.to} end={l.to === '/dashboard'} className={(state) => `${item(state)} ${l.mobileOnly ? 'lg:hidden' : ''}`}>
             {l.label}
-            {l.badge ? <span className="text-xs text-slate-500">{l.badge}</span> : null}
+            {l.badge ? (
+              <span className="ml-auto min-w-[1.25rem] rounded-full bg-blue-700 px-1.5 text-center text-xs font-semibold text-white" aria-label={`${l.badge} à faire`}>
+                {l.badge}
+              </span>
+            ) : null}
           </NavLink>
         ))}
       </nav>
       <div className="mt-auto hidden border-t border-slate-200 px-6 py-5 lg:block">
-        <NavLink to="/onboarding" className="block text-[15px] text-slate-700 hover:text-slate-900">
+        <NavLink to="/parametres" className={({ isActive }) => `block text-[15px] ${isActive ? 'font-semibold text-blue-700' : 'text-slate-700 hover:text-slate-900'}`}>
           Paramètres
         </NavLink>
         <p className="mt-2 truncate text-[13px] text-slate-500">

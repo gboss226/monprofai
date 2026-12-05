@@ -37,6 +37,19 @@ public static class HomeRules
         return seconds.Select(s => (int)Math.Round(s / 60)).ToArray();
     }
 
+    /// <summary>Minutes spent in one course, from the times of its messages (same rule as <see cref="MinutesPerDay"/>).</summary>
+    public static int SessionMinutes(IEnumerable<DateTime> times)
+    {
+        var ordered = times.OrderBy(t => t).ToList();
+        var seconds = 0.0;
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var gap = i + 1 < ordered.Count ? ordered[i + 1] - ordered[i] : TimeSpan.MaxValue;
+            seconds += (gap <= MaxGap ? gap : PerMessage).TotalSeconds;
+        }
+        return (int)Math.Round(seconds / 60);
+    }
+
     /// <summary>« 1 h 20 », « 45 min ».</summary>
     public static string Duration(int minutes) =>
         minutes >= 60 ? $"{minutes / 60} h{(minutes % 60 == 0 ? "" : $" {minutes % 60:00}")}" : $"{minutes} min";

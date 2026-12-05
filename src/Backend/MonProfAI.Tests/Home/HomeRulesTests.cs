@@ -72,4 +72,23 @@ public class HomeRulesTests
         Assert.Equal("Exercice 47 p. 112", HomeRules.ExerciseLabel("Exercice 47 p. 112\nSoit f(x) = x^2."));
         Assert.Equal("Calculer la dérivée de…", HomeRules.ExerciseLabel("Calculer la dérivée de $f(x) = \\frac{3x^2 + 2x - 1}{x^2 + 1}$ sur R", 30));
     }
+
+    [Fact]
+    public void ASession_LastsItsActiveMinutes() =>
+        Assert.Equal(11, HomeRules.SessionMinutes(new[] { At(10, 9), At(10, 0), At(10, 4), At(15, 0) }));
+
+    [Fact]
+    public void ATest_IsToldToPaul_OnlyWhenItIsSoon()
+    {
+        var today = new DateOnly(2026, 12, 7);
+        var tests = new[]
+        {
+            new MonProfAI.Domain.Entities.SchoolTest { Date = today.AddDays(1), Subject = "Français", Topic = "le conte" },
+            new MonProfAI.Domain.Entities.SchoolTest { Date = today.AddDays(40), Subject = "Anglais", Topic = "prétérit" },
+        };
+        var text = MonProfAI.Application.UseCases.Planning.SchoolTestRules.Describe(tests, today);
+        Assert.Contains("mardi 8 décembre (demain) : Français, « le conte »", text);
+        Assert.DoesNotContain("prétérit", text);
+        Assert.Equal("", MonProfAI.Application.UseCases.Planning.SchoolTestRules.Describe([], today));
+    }
 }

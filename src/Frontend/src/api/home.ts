@@ -5,7 +5,9 @@ export interface NextTest {
   /** AAAA-MM-JJ */
   date: string
   topic: string
-  conversationId: string
+  /** The course of the revision plan; null for a test noted in the planning. */
+  conversationId: string | null
+  subject?: string | null
 }
 
 /** Where the latest course stopped. */

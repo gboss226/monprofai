@@ -16,4 +16,8 @@ public interface ICourseDocumentRepository
 
     /// <returns>False when the document is not the student's.</returns>
     Task<bool> DeleteAsync(Guid id, Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>The student's documents joined to courses on some notions (the course sheets of a chapter).</summary>
+    Task<IReadOnlyList<CourseDocument>> ListForNotionsAsync(
+        Guid userId, IReadOnlyCollection<Guid> notionIds, CancellationToken cancellationToken = default);
 }

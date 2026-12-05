@@ -219,14 +219,25 @@ Il n'y a plus de déroulé fixe en 4 étapes : chaque séance a **son plan**, co
 
 `/dashboard`, en une seule requête `GET /api/home?tzOffset=<Date.getTimezoneOffset()>` ([`GetHomeQuery`](src/Backend/MonProfAI.Application/UseCases/Home/GetHomeQuery.cs), calculs purs et testés dans [`HomeRules`](src/Backend/MonProfAI.Application/UseCases/Home/HomeRules.cs)) :
 
-- **Menu** à gauche (en onglets sur téléphone) : Accueil, Mes cours, Flashcards (nombre de cartes à revoir), Progression, Plan d'étude ; Paramètres, nom et classe en bas.
-- **Prochain contrôle** en haut à droite (« Prochain contrôle *jeudi 10 décembre* · dérivation ») : quand l'élève dit « j'ai un DS jeudi », Paul passe la date à `creer_plan` (`echeance`, AAAA-MM-JJ, entre aujourd'hui et un an) ; elle est gardée sur le plan de révision.
+- **Menu** à gauche (en onglets sur téléphone), commun à toutes les pages ([`AppShell`](src/Frontend/src/components/AppShell.tsx)) : Accueil, Programme, Réviser (nombre de flashcards à revoir), Mes séances, Mon planning ; Paramètres, nom et classe en bas.
+- **Prochain contrôle** en haut à droite (« Prochain contrôle *jeudi 10 décembre* · dérivation ») : le plus proche entre celui que Paul a noté (quand l'élève dit « j'ai un DS jeudi », il passe la date à `creer_plan`, `echeance` AAAA-MM-JJ) et ceux que l'élève a ajoutés dans **Mon planning**.
 - **Nouveau cours avec Paul** : ce qu'il veut travailler ou l'énoncé d'un exercice, une photo ou le micro, et le **cours du prof** (voir plus bas) ; « Démarrer » ouvre le cours avec ce message, et Paul construit le plan tout de suite.
 - **Reprendre** : le dernier cours, son chapitre, l'étape du plan (« Exemple guidé, étape 2 sur 4 »), la dernière question de Paul et les dernières formules du tableau (KaTeX).
 - **À faire aujourd'hui** : exercices faits aujourd'hui (cochés), flashcards à revoir, une notion sur laquelle il a fait des erreurs de méthode dans la semaine, la prochaine séance du plan d'étude.
 - **Ta semaine** : minutes de travail par jour, de lundi à dimanche, dans le fuseau de l'élève (écarts entre messages de moins de 10 minutes, plus une minute par fin de séance).
 - **Programme** de sa classe, **matière par matière** (celles qu'il a choisies dans le questionnaire) : maîtrise moyenne de chaque chapitre (« pas commencé » tant qu'aucune notion n'est travaillée), le chapitre du cours en cours signalé. Une matière choisie sans programme détaillé pour sa classe (ou « Autre ») est signalée : Paul l'aide alors à partir du cours de son professeur.
 - **Plan d'étude** : la prochaine séance, ou le lien vers le diagnostic.
+
+### Les pages du menu
+
+Une question par page. Routes dans [`StudentPagesController`](src/Backend/MonProfAI.Api/Controllers/StudentPagesController.cs), toutes authentifiées et limitées aux données de l'élève.
+
+- **Programme** (`/programme`, « Où j'en suis dans le chapitre ? ») : ses matières, chapitre par chapitre, avec la maîtrise de chaque chapitre et de chaque notion, le nombre d'exercices et de flashcards. `GET /api/programme`. Un chapitre s'ouvre sur `/programme/:chapterId` (`GET /api/programme/chapters/{id}`) : la **fiche de cours**, ses exercices et ses flashcards, les cours du prof joints à ce chapitre, et « Travailler ce chapitre avec Paul ». Remplace les anciennes pages Exercices, Flashcards et Progression (`/progress` redirige ici).
+- **La fiche de cours** est écrite par Paul à la demande (`POST /api/programme/chapters/{id}/sheet`, `?rewrite=true` pour la réécrire) : Markdown + LaTeX, une partie par notion, définitions, méthode, exemple corrigé, pièges. Elle est gardée dans `ChapterSheets` et la même pour tous les élèves ; elle s'imprime sans le menu.
+- **Réviser** (`/reviser`, « Je veux m'entraîner ») : les flashcards du jour par notion, des **séries d'exercices** sur les notions les plus fragiles, et le **mode contrôle** (un chapitre, 20 à 60 minutes) qui ouvre un cours où Paul donne un sujet chronométré, corrigé à la fin.
+- **Mes séances** (`/seances`, « On avait vu quoi la dernière fois ? ») : `GET /api/sessions`, ses cours avec Paul, du plus récent au plus ancien : date, durée, chapitre, résumé (ou la dernière question de Paul), formules du tableau, étape du plan, exercices faits et réussis, cours du prof joints. « Continuer » ou « Rouvrir » reprend la séance.
+- **Mon planning** (`/planning`, « Comment je m'organise ? ») : les **contrôles** que l'élève ajoute (date, matière, sujet ; `GET/POST /api/planning/tests`, `DELETE /api/planning/tests/{id}`, 30 à venir au plus) et le plan d'étude semaine par semaine (`/plan` redirige ici). Les contrôles des trois semaines à venir sont donnés à Paul dans son prompt : il en tient compte pour ses plans et propose de les préparer. Table `SchoolTests`.
+- **Paramètres** (`/parametres`) : la classe, les matières, l'objectif et la façon d'expliquer (les réponses du questionnaire, modifiables), le compte et la déconnexion.
 
 ### La classe et les matières du questionnaire
 

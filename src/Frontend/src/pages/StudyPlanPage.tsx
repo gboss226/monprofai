@@ -26,7 +26,8 @@ const message = (error: unknown, fallback: string) =>
  * The study plan. Before the plan is made, a mini-diagnostic: a few quick questions on the student's class (with
  * « je ne sais pas »), then his rhythm. The answers set a first mastery and the plan follows, week by week.
  */
-export function StudyPlanPage() {
+/** The study plan: diagnostic, then the plan week by week. Embedded in « Mon planning », or alone at /plan. */
+export function StudyPlanPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [step, setStep] = useState<Step>('loading')
   const [plan, setPlan] = useState<StudyPlan | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -95,7 +96,8 @@ export function StudyPlanPage() {
   const question = diagnostic?.questions[index]
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className={embedded ? '' : 'min-h-screen bg-slate-50'}>
+      {!embedded && (
       <header className="bg-gradient-to-r from-emerald-700 to-teal-600 text-white shadow">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
           <Link to="/dashboard" className="text-emerald-100 hover:text-white p-2 -ml-2 rounded" aria-label="Retour au tableau de bord">
@@ -107,8 +109,9 @@ export function StudyPlanPage() {
           </div>
         </div>
       </header>
+      )}
 
-      <main className="max-w-3xl mx-auto px-4 py-6 space-y-5">
+      <main className={embedded ? 'space-y-5' : 'max-w-3xl mx-auto px-4 py-6 space-y-5'}>
         {error && <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">{error}</div>}
         {step === 'loading' && <p className="text-gray-500">Chargement…</p>}
 

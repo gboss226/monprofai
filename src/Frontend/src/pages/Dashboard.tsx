@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import client from '../api/client'
+import { Link } from 'react-router-dom'
 import { getHome, Home } from '../api/home'
 import { getMyProfile } from '../api/learnerProfile'
 import { longDay } from '../components/home/format'
-import { HomeSidebar } from '../components/home/HomeSidebar'
+import { AppShell } from '../components/AppShell'
 import { ProgrammeList } from '../components/home/ProgrammeList'
 import { ResumeCard } from '../components/home/ResumeCard'
 import { StartCourseBox } from '../components/home/StartCourseBox'
@@ -20,8 +19,6 @@ export function Dashboard() {
   const user = useAuthStore((state) => state.user)
   const profile = useAuthStore((state) => state.profile)
   const setProfile = useAuthStore((state) => state.setProfile)
-  const logout = useAuthStore((state) => state.logout)
-  const navigate = useNavigate()
   const [home, setHome] = useState<Home | null>(null)
   const [error, setError] = useState(false)
 
@@ -41,36 +38,18 @@ export function Dashboard() {
     }
   }, [profile, setProfile])
 
-  const handleLogout = async () => {
-    try {
-      await client.post('/auth/logout')
-    } catch (err) {
-      console.error('Logout error:', err)
-    }
-    logout()
-    navigate('/login')
-  }
-
   const firstName = user?.fullName?.trim().split(/\s+/)[0] ?? ''
-  const links = [
-    { to: '/dashboard', label: 'Accueil' },
-    { to: '/tutor', label: 'Mes cours' },
-    { to: home?.flashcardsNotionId ? `/flashcards/${home.flashcardsNotionId}` : '/carte', label: 'Flashcards', badge: home?.flashcardsDue },
-    { to: '/progress', label: 'Progression' },
-    { to: '/plan', label: 'Plan d’étude' },
-  ]
 
   return (
-    <div className="min-h-screen bg-white lg:flex">
-      <HomeSidebar links={links} name={user?.fullName ?? ''} level={home?.level ?? null} onLogout={handleLogout} />
-
-      <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
-        <div className="mx-auto max-w-6xl">
+    <AppShell>
           <header className="flex flex-wrap items-baseline justify-between gap-2">
             <h1 className="text-2xl font-bold text-slate-900 sm:text-[28px]">Bonjour {firstName}</h1>
             {home?.nextTest && (
-              <Link to={`/cours/c/${home.nextTest.conversationId}`} className="text-[15px] text-slate-700 hover:underline">
-                Prochain contrôle <mark className="rounded bg-yellow-200 px-1 text-slate-900">{longDay(home.nextTest.date)}</mark> ·{' '}
+              <Link
+                to={home.nextTest.conversationId ? `/cours/c/${home.nextTest.conversationId}` : '/planning'}
+                className="text-[15px] text-slate-700 hover:underline"
+              >
+                Contrôle{home.nextTest.subject ? ` de ${home.nextTest.subject}` : ''} <mark className="rounded bg-yellow-200 px-1 text-slate-900">{longDay(home.nextTest.date)}</mark> ·{' '}
                 {home.nextTest.topic}
               </Link>
             )}
@@ -168,8 +147,6 @@ export function Dashboard() {
               </div>
             </div>
           )}
-        </div>
-      </main>
-    </div>
+    </AppShell>
   )
 }
