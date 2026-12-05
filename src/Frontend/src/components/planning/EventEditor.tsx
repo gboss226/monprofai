@@ -261,7 +261,7 @@ export function EventEditor({
               )}
             </div>
             {form.reminder && (
-              <p className="mt-1 text-[12px] text-slate-500">Le rappel s’affiche quand MonProfAI est ouvert (et en notification si ton navigateur l’autorise).</p>
+              <p className="mt-1 text-[12px] text-slate-500">Le rappel s’affiche quand MonProfIA est ouvert (et en notification si ton navigateur l’autorise).</p>
             )}
           </>
         )}

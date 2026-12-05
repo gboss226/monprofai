@@ -46,7 +46,7 @@ export const FlashcardFace = forwardRef<HTMLDivElement, Props>(function Flashcar
         </div>
       </div>
       <div className="flex items-center justify-between px-4 pb-2 text-[10px] text-slate-400">
-        <span>MonProfAI</span>
+        <span>MonProfIA</span>
         {number !== undefined && total !== undefined && (
           <span>
             {number}/{total}

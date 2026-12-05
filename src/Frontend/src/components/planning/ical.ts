@@ -25,7 +25,7 @@ const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']
 export function toICalendar(events: ScheduleEvent[], tests: SchoolTest[], now = new Date()): string {
   const utc = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
   const monday = mondayOf(now)
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MonProfAI//Emploi du temps//FR', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Mon emploi du temps']
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MonProfIA//Emploi du temps//FR', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Mon emploi du temps']
 
   for (const e of events) {
     const day = e.weekly ? addDays(monday, e.dayOfWeek - 1) : new Date(`${e.date}T12:00:00`)

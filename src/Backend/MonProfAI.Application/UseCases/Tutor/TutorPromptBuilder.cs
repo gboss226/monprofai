@@ -115,7 +115,7 @@ public static class TutorPromptBuilder
     public static string MasteryLabel(NotionMastery? mastery)
     {
         if (mastery is null || mastery.AttemptCount == 0)
-            return "jamais travaillée sur MonProfAI. Pars des bases et vérifie ce qu'il sait déjà.";
+            return "jamais travaillée sur MonProfIA. Pars des bases et vérifie ce qu'il sait déjà.";
 
         var percent = (int)Math.Round(mastery.MasteryScore * 100);
         var attempts = mastery.AttemptCount.ToString(CultureInfo.InvariantCulture);

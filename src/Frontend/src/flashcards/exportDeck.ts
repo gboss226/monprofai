@@ -45,9 +45,9 @@ export function exportAnki(cards: Flashcard[], title: string) {
     '#separator:tab',
     '#html:true',
     '#notetype:Basic',
-    `#deck:MonProfAI::${title.replace(/[\t\n]/g, ' ')}`,
+    `#deck:MonProfIA::${title.replace(/[\t\n]/g, ' ')}`,
     '#tags column:3',
-    ...cards.map((c) => [toAnkiHtml(c.front), toAnkiHtml(c.back), `MonProfAI ${tag(c.notionTitle)} ${c.kind}`].join('\t')),
+    ...cards.map((c) => [toAnkiHtml(c.front), toAnkiHtml(c.back), `MonProfIA ${tag(c.notionTitle)} ${c.kind}`].join('\t')),
   ]
   download(new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' }), fileName(title, 'txt'))
 }

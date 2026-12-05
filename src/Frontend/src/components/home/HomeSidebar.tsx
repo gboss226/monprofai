@@ -33,7 +33,7 @@ export function HomeSidebar({
       <div className="flex items-center justify-between px-4 pt-4 lg:px-6 lg:pt-8">
         <Link to="/dashboard" className="flex items-center gap-2">
           <img src="/logo-mark.png" alt="" width={40} height={40} className="h-10 w-10" />
-          <span className="text-xl font-bold text-[#14285a]">MonProfAI</span>
+          <span className="text-xl font-bold text-[#14285a]">MonProfIA</span>
         </Link>
         <button onClick={onLogout} className="text-sm text-slate-500 hover:text-slate-800 lg:hidden">
           Déconnexion

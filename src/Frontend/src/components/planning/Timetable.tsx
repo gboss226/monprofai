@@ -285,7 +285,7 @@ export function Timetable() {
         )}
         <span className="font-medium text-slate-800">{range}</span>
         <span className="ml-auto flex flex-wrap gap-3 text-[12px] text-slate-600">
-          {KINDS.map((k) => (
+          {KINDS.filter((k) => k.value !== 'controle').map((k) => (
             <span key={k.value} className="flex items-center gap-1">
               <span className={`h-2.5 w-2.5 rounded-full ${k.dot}`} aria-hidden="true" />
               {k.label}

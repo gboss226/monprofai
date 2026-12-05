@@ -1,4 +1,4 @@
-# MonProfAI - Plateforme d'apprentissage pour étudiants
+# MonProfIA - Plateforme d'apprentissage pour étudiants
 
 Une plateforme web moderne pour accompagner les étudiants dans leur apprentissage avec une architecture clean et scalable.
 
@@ -255,7 +255,7 @@ Une question par page. Routes dans [`StudentPagesController`](src/Backend/MonPro
   - **Le plan d'étude** est dans le calendrier : au-dessus de chaque semaine, les séances que le plan prévoit pour cette semaine (et, cette semaine, celles en retard). Un clic sur une séance « à placer » la met dans un créneau comme séance avec Paul (durée du plan, rappel activé). Elle affiche ensuite son jour et son heure, et « Commencer maintenant » ouvre le cours sur sa notion. Le mini-diagnostic, pour faire ou refaire le plan, est sur `/plan`.
   - **Rappels** :
     - la **cloche** en haut de chaque activité active ou coupe son rappel (à l'heure, 5 min… 2 h avant, ou la veille) ;
-    - quand MonProfAI est ouvert, sur n'importe quelle page, le rappel s'affiche en bas de l'écran (« Commencer avec Paul » pour une séance), et en notification du navigateur si l'élève l'a autorisée ;
+    - quand MonProfIA est ouvert, sur n'importe quelle page, le rappel s'affiche en bas de l'écran (« Commencer avec Paul » pour une séance), et en notification du navigateur si l'élève l'a autorisée ;
     - un rappel ne sonne qu'une fois ([`Reminders`](src/Frontend/src/components/planning/Reminders.tsx)) ;
     - sans service worker ni serveur de notifications, rien ne sonne quand l'application est fermée.
   - **Paul** reçoit dans son prompt l'emploi du temps et les contrôles des trois semaines à venir. L'emploi du temps comprend ses cours en classe, jour par jour, et les séances prévues avec lui dans la semaine. Il en tient compte pour ses plans et pour proposer quand travailler ([`ScheduleRules`](src/Backend/MonProfAI.Application/UseCases/Planning/ScheduleCommands.cs), [`SchoolTestRules`](src/Backend/MonProfAI.Application/UseCases/Planning/SchoolTestCommands.cs)).

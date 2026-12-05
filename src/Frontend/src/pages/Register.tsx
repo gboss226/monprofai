@@ -49,7 +49,7 @@ export function Register() {
     <div className="min-h-screen bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center">
       <div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-md">
         <h1 className="mb-4 flex justify-center">
-          <img src="/logo.webp" alt="MonProfAI" width={512} height={502} className="h-auto w-56" />
+          <img src="/logo.webp" alt="MonProfIA" width={512} height={502} className="h-auto w-56" />
         </h1>
         <p className="text-center text-gray-600 mb-8">
           Créez un compte pour démarrer
