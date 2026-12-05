@@ -15,7 +15,8 @@ public sealed record PlanStepDto(
 
 /// <summary>A plan as the page shows it (French keys, like the tutor's tools).</summary>
 /// <param name="Type">notion, exercice, entrainement or revision.</param>
-public sealed record CoursePlanDto(Guid Id, string Type, string Titre, string? Enonce, IReadOnlyList<PlanStepDto> Etapes);
+/// <param name="Echeance">For a revision: the day of the test.</param>
+public sealed record CoursePlanDto(Guid Id, string Type, string Titre, string? Enonce, IReadOnlyList<PlanStepDto> Etapes, DateOnly? Echeance = null);
 
 /// <summary>
 /// How a plan changes: steps are done, skipped, added, or the student goes back to one. One step at most is in
@@ -70,6 +71,7 @@ public static class CoursePlanRules
         if (remaining.Count == 0)
             throw new PlanRuleException("ce plan est déjà terminé : crée un nouveau plan.");
         var plan = Create(new GeneratedPlan(old.Type, old.Title, remaining), old.UserId, conversationId, old.NotionId, old.ExerciseStatement, now);
+        plan.DueDate = old.DueDate;
         old.Status = CoursePlanStatus.Done;
         old.UpdatedAt = now;
         return plan;
@@ -186,7 +188,8 @@ public static class CoursePlanRules
         plan.Title,
         plan.ExerciseStatement,
         Ordered(plan).Select(s => new PlanStepDto(
-            s.Key, s.Kind, s.Title, s.NotionId, s.Reason, PlanStepKinds.StatusName(s.Status), s.Result, s.AddedDuringSession)).ToList());
+            s.Key, s.Kind, s.Title, s.NotionId, s.Reason, PlanStepKinds.StatusName(s.Status), s.Result, s.AddedDuringSession)).ToList(),
+        plan.DueDate);
 
     /// <summary>The page's event: the whole plan, and what just changed (created, added, skipped, done, replaced, goto).</summary>
     public static JsonObject Event(CoursePlan? plan, string change, string? stepKey = null) => new()
@@ -212,6 +215,8 @@ public static class CoursePlanRules
             };
             lines.Add($"- {s.Key} {mark} {s.Kind} — {s.Title} ({s.Reason}){(s.Result is null ? "" : $" → {s.Result}")}");
         }
+        if (plan.DueDate is { } due)
+            lines.Add($"Contrôle le {due.ToString("dddd d MMMM", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))}.");
         if (plan.ExerciseStatement is { } statement)
             lines.Add($"Énoncé de l'exercice : {statement.ReplaceLineEndings(" ")}");
         lines.Add(Current(plan) is { } current

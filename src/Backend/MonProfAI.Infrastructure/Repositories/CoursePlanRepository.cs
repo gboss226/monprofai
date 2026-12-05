@@ -40,6 +40,14 @@ public class CoursePlanRepository : ICoursePlanRepository
             .OrderByDescending(p => p.UpdatedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
+    public Task<CoursePlan?> GetNextTestAsync(Guid userId, DateOnly today, CancellationToken cancellationToken = default) =>
+        _context.CoursePlans
+            .AsNoTracking()
+            .Include(p => p.Notion!).ThenInclude(n => n.Chapter)
+            .Where(p => p.UserId == userId && p.DueDate != null && p.DueDate >= today)
+            .OrderBy(p => p.DueDate).ThenByDescending(p => p.UpdatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public Task SaveAsync(CancellationToken cancellationToken = default) => _context.SaveChangesAsync(cancellationToken);
 
     private static IQueryable<CoursePlan> WithSteps(IQueryable<CoursePlan> plans) => plans

@@ -215,6 +215,19 @@ Il n'y a plus de déroulé fixe en 4 étapes : chaque séance a **son plan**, co
 - **Reprise** : le plan est enregistré (tables `CoursePlans`, `CoursePlanSteps`) ; une séance interrompue reprend à l'étape où elle s'était arrêtée.
 - **Routes** : `plan` dans `GET /api/conversations/{id}/course` ; `POST /api/conversations/{id}/plan/steps/{etape}/skip` et `…/goto` (`404` si le cours n'est pas à l'élève, `409` si la règle refuse) ; `GET /api/course/suggestions`. Le flux du prof contient `event: course` avec `{"type":"plan","changement":"cree|remplace|ajoutee|sautee|faite","etape":"e3","plan":{…}}`.
 
+### La page d'accueil
+
+`/dashboard`, en une seule requête `GET /api/home?tzOffset=<Date.getTimezoneOffset()>` ([`GetHomeQuery`](src/Backend/MonProfAI.Application/UseCases/Home/GetHomeQuery.cs), calculs purs et testés dans [`HomeRules`](src/Backend/MonProfAI.Application/UseCases/Home/HomeRules.cs)) :
+
+- **Menu** à gauche (en onglets sur téléphone) : Accueil, Mes cours, Exercices, Flashcards (nombre de cartes à revoir), Progression, Plan d'étude ; Paramètres, nom et classe en bas.
+- **Prochain contrôle** en haut à droite (« Contrôle de maths *jeudi 10 décembre* · dérivation ») : quand l'élève dit « j'ai un DS jeudi », Paul passe la date à `creer_plan` (`echeance`, AAAA-MM-JJ, entre aujourd'hui et un an) ; elle est gardée sur le plan de révision.
+- **Nouveau cours avec Paul** : ce qu'il veut travailler ou l'énoncé d'un exercice, une photo ou le micro ; « Démarrer » ouvre le cours avec ce message, et Paul construit le plan tout de suite.
+- **Reprendre** : le dernier cours, son chapitre, l'étape du plan (« Exemple guidé, étape 2 sur 4 »), la dernière question de Paul et les dernières formules du tableau (KaTeX).
+- **À faire aujourd'hui** : exercices faits aujourd'hui (cochés), flashcards à revoir, une notion sur laquelle il a fait des erreurs de méthode dans la semaine, la prochaine séance du plan d'étude.
+- **Ta semaine** : minutes de travail par jour, de lundi à dimanche, dans le fuseau de l'élève (écarts entre messages de moins de 10 minutes, plus une minute par fin de séance).
+- **Programme** de sa classe : maîtrise moyenne de chaque chapitre (« pas commencé » tant qu'aucune notion n'est travaillée), le chapitre du cours en cours signalé.
+- **Plan d'étude** : la prochaine séance, ou le lien vers le diagnostic.
+
 ### Interface
 
 Depuis le tableau de bord, **Travailler avec mon prof IA** ouvre `/tutor`. L'élève y retrouve ses conversations passées (« Reprendre une conversation ») ou choisit une notion, chapitre par chapitre (sa classe est présélectionnée). Une nouvelle séance commence sur `/tutor/:notionId` ; dès la première question, l'adresse devient `/tutor/c/:conversationId`, qu'on peut recharger ou rouvrir plus tard. Les réponses s'affichent au fur et à mesure, en Markdown, et les formules mathématiques sont rendues avec KaTeX.

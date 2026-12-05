@@ -249,6 +249,7 @@ public class MonProfAIDbContext : DbContext
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
             entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
             entity.Property(e => e.ExerciseStatement).HasMaxLength(4000);
+            entity.HasIndex(e => new { e.UserId, e.DueDate });
             entity.HasIndex(e => new { e.ConversationId, e.Status });
             entity.HasIndex(e => new { e.UserId, e.Status, e.UpdatedAt });
         });

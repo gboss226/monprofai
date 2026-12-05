@@ -163,6 +163,9 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("ExerciseStatement")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
@@ -196,6 +199,8 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.HasIndex("NotionId");
 
                     b.HasIndex("ConversationId", "Status");
+
+                    b.HasIndex("UserId", "DueDate");
 
                     b.HasIndex("UserId", "Status", "UpdatedAt");
 

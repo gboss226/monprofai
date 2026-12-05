@@ -1,5 +1,5 @@
 import { FormEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { Course, CourseExercise, CourseRecap, getCourse } from '../api/course'
 import { CoursePlan, CourseSuggestion, currentStep, getCourseSuggestions, goToPlanStep, PlanStep, skipPlanStep } from '../api/coursePlan'
@@ -10,6 +10,7 @@ import { BoardPanel } from '../components/BoardPanel'
 import { CopyCapture } from '../components/CopyCapture'
 import { CourseExerciseCard } from '../components/CourseExerciseCard'
 import { SessionClock } from '../components/SessionClock'
+import type { CourseStart } from '../components/home/StartCourseBox'
 import { MathMarkdown } from '../components/MathMarkdown'
 import { NoPlanState } from '../components/coursePlan/NoPlanState'
 import { PlanBar, PlanHighlight } from '../components/coursePlan/PlanBar'
@@ -112,6 +113,9 @@ function applyCourseEvent(exercises: CourseExercise[], event: CourseEvent): Cour
 export function CoursePage() {
   const params = useParams<{ notionId?: string; conversationId?: string }>()
   const navigate = useNavigate()
+  // Started from the home page with a request or an exercise: it is the first message, and Paul plans from it.
+  const location = useLocation()
+  const startRequest = useRef((location.state as { start?: CourseStart } | null)?.start ?? null)
   const profile = useAuthStore((state) => state.profile)
 
   const conversationIdRef = useRef<string | null>(null)
@@ -459,7 +463,9 @@ export function CoursePage() {
     const timer = window.setTimeout(() => {
       if (started.current) return
       started.current = true
-      send(params.notionId ? START_ON_NOTION : START_FREE, { hidden: true })
+      const request = startRequest.current
+      if (request) send(request.message, { images: request.images })
+      else send(params.notionId ? START_ON_NOTION : START_FREE, { hidden: true })
     }, 0)
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -47,6 +47,7 @@ public sealed class CoursePlanTools
         "intention":{"type":"string","enum":["notion","exercice","entrainement","revision"],"description":"Ce que l'élève est venu faire."},
         "notion_id":{"type":"string","description":"La notion visée (identifiant de chercher_notion ou lire_progression). Obligatoire sauf pour un exercice dont la notion est inconnue. Pour une révision : une notion du chapitre à réviser."},
         "enonce":{"type":"string","description":"Pour un exercice : son énoncé complet, formules en LaTeX entre $...$."},
+        "echeance":{"type":"string","description":"Pour une révision : la date du contrôle, au format AAAA-MM-JJ (« jeudi » → la date du jeudi qui vient). Elle s'affiche sur l'accueil de l'élève."},
         "reprendre_plan_id":{"type":"string","description":"Facultatif : l'identifiant d'un plan non terminé d'une séance précédente, pour reprendre ses étapes restantes au lieu d'en générer un nouveau."}
         """;
 
@@ -125,6 +126,16 @@ public sealed class CoursePlanTools
 
             var generated = PlanGenerator.Generate(await BuildRequestAsync(type, notion, statement, ct));
             plan = CoursePlanRules.Create(generated, _conversation.UserId, _conversation.Id, notion?.Id, statement, now);
+        }
+
+        if (Inputs.OptionalText(input, "echeance", 10) is { } due)
+        {
+            if (!DateOnly.TryParseExact(due, "yyyy-MM-dd", out var date))
+                throw new PlanRuleException("« echeance » doit être une date AAAA-MM-JJ.");
+            var today = DateOnly.FromDateTime(now);
+            if (date < today || date > today.AddDays(366))
+                throw new PlanRuleException($"« echeance » doit être entre aujourd'hui ({today:yyyy-MM-dd}) et dans un an.");
+            plan.DueDate = date;
         }
 
         if (replace && current is not null)

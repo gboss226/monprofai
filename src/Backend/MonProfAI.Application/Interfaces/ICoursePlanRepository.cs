@@ -21,5 +21,8 @@ public interface ICoursePlanRepository
     /// </summary>
     Task<CoursePlan?> GetLatestUnfinishedAsync(Guid userId, Guid excludeConversationId, CancellationToken cancellationToken = default);
 
+    /// <summary>The student's next test (a revision plan with a date, from today on), or null.</summary>
+    Task<CoursePlan?> GetNextTestAsync(Guid userId, DateOnly today, CancellationToken cancellationToken = default);
+
     Task SaveAsync(CancellationToken cancellationToken = default);
 }

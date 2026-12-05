@@ -251,4 +251,40 @@ public class CoursePlanEndpointTests : IDisposable
         Assert.InRange(suggestions!.Count, 1, 3);
         Assert.All(suggestions, s => Assert.StartsWith("Je veux", s.GetProperty("message").GetString()));
     }
+
+    [Fact]
+    public async Task TheHomePage_ShowsTheTest_WhereTheCourseStopped_AndTheWeek()
+    {
+        var (client, _) = await Student(argument: 0.2, module: 0.3);
+        var due = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(6).ToString("yyyy-MM-dd");
+        var (conversationId, _) = await Start(client, "j'ai un DS jeudi sur les complexes",
+            ("creer_plan", $$"""{"intention":"revision","notion_id":"{{_argument}}","echeance":"{{due}}"}"""));
+        Assert.Contains("passe sa date dans « echeance »", _ai.LastRequest!.SystemPrompt);
+        Assert.False(_ai.Calls[^1].Outcome.IsError, _ai.Calls[^1].Outcome.Content);
+        await Say(client, conversationId, "ok", ("terminer_etape", """{"etape_id":"e1","resultat":"fragile"}"""));
+
+        var home = await client.GetFromJsonAsync<JsonElement>("/api/home?tzOffset=-60");
+
+        Assert.Equal(due, home.GetProperty("nextTest").GetProperty("date").GetString());
+        Assert.Equal("nombres complexes", home.GetProperty("nextTest").GetProperty("topic").GetString());
+        var resume = home.GetProperty("resume");
+        Assert.Equal(conversationId, resume.GetProperty("conversationId").GetGuid());
+        Assert.Equal("Ch. 1 Nombres complexes", resume.GetProperty("chapter").GetString());
+        Assert.StartsWith("Reprise : ", resume.GetProperty("step").GetString());
+        Assert.Contains("étape 2 sur", resume.GetProperty("step").GetString());
+        var chapter = Assert.Single(home.GetProperty("programme").EnumerateArray());
+        Assert.True(chapter.GetProperty("current").GetBoolean());
+        Assert.Equal(7, home.GetProperty("week").GetProperty("days").GetArrayLength());
+        Assert.True(home.GetProperty("week").GetProperty("totalMinutes").GetInt32() >= 1);
+    }
+
+    [Fact]
+    public async Task ATestDate_InThePast_IsRefused()
+    {
+        var (client, _) = await Student();
+        await Start(client, "j'ai un DS sur les complexes",
+            ("creer_plan", $$"""{"intention":"revision","notion_id":"{{_argument}}","echeance":"2020-01-01"}"""));
+        Assert.True(_ai.Calls[^1].Outcome.IsError);
+        Assert.Contains("echeance", _ai.Calls[^1].Outcome.Content);
+    }
 }

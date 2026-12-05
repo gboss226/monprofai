@@ -47,6 +47,14 @@ public class ConversationRepository : IConversationRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<DateTime>> ListMessageTimesAsync(Guid userId, DateTime sinceUtc, CancellationToken cancellationToken = default) =>
+        await _context.Messages
+            .AsNoTracking()
+            .Where(m => m.Conversation.UserId == userId && m.CreatedAt >= sinceUtc)
+            .OrderBy(m => m.CreatedAt)
+            .Select(m => m.CreatedAt)
+            .ToListAsync(cancellationToken);
+
     public async Task SetSummaryAsync(Guid conversationId, Guid userId, string summary, CancellationToken cancellationToken = default)
     {
         var conversation = await _context.Conversations

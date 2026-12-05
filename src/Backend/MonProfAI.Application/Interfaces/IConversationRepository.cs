@@ -38,6 +38,9 @@ public interface IConversationRepository
 
     /// <summary>The student's conversations that have at least one message, most recent first.</summary>
     Task<IReadOnlyList<ConversationSummary>> ListForUserAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>When the student's messages (and the tutor's answers) were written since a moment, oldest first: his study time.</summary>
+    Task<IReadOnlyList<DateTime>> ListMessageTimesAsync(Guid userId, DateTime sinceUtc, CancellationToken cancellationToken = default);
 }
 
 public sealed record ConversationSummary(

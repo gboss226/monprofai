@@ -53,6 +53,9 @@ public class CoursePlan
     /// <summary>For an exercise plan: the statement the student brought.</summary>
     public string? ExerciseStatement { get; set; }
 
+    /// <summary>For a revision: the day of the test (« j'ai un DS jeudi »), shown on the home page.</summary>
+    public DateOnly? DueDate { get; set; }
+
     public CoursePlanStatus Status { get; set; }
 
     public DateTime CreatedAt { get; set; }

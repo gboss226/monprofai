@@ -12,7 +12,8 @@ public static class CoursePlanPrompt
     /// <param name="current">The plan of this course (active or done), if any.</param>
     /// <param name="unfinished">A plan left unfinished in an earlier course, offered when this course has none.</param>
     /// <param name="intent">The intent of the student's last message; null for a message sent by the page.</param>
-    public static string Describe(CoursePlan? current, CoursePlan? unfinished, DetectedIntent? intent)
+    /// <param name="now">Today, to turn « jeudi » into the date of the test.</param>
+    public static string Describe(CoursePlan? current, CoursePlan? unfinished, DetectedIntent? intent, DateTime? now = null)
     {
         var sb = new StringBuilder();
         if (current is not null)
@@ -32,7 +33,11 @@ public static class CoursePlanPrompt
         }
 
         if (intent is not null && (current is null || current.Status == CoursePlanStatus.Done || intent.ChangesSubject))
+        {
             sb.Append('\n').Append(IntentDetector.Describe(intent));
+            if (intent.Intent == StudentIntent.Revision && now is { } today)
+                sb.Append($" Nous sommes le {today.ToString("dddd d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))} : si tu connais le jour du contrôle, passe sa date dans « echeance » de creer_plan.");
+        }
         return sb.ToString();
     }
 }

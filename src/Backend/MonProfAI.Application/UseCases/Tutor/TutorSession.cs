@@ -96,7 +96,7 @@ public sealed class TutorSessionFactory : ITutorSessionFactory
         var intent = CoursePlans.CoursePlanPrompt.IsAutomatic(turn.Message)
             ? null
             : CoursePlans.IntentDetector.Detect(turn.Message, turn.HasImages);
-        var planText = CoursePlans.CoursePlanPrompt.Describe(current, unfinished, intent);
+        var planText = CoursePlans.CoursePlanPrompt.Describe(current, unfinished, intent, DateTime.UtcNow);
         var tools = new CoursePlans.CoursePlanTools(conversation, _coursePlans, _notions, _exercises, _conversations);
         return new Course.CourseTutorSession(conversation, context, _notions, _exercises, _conversations, exercises, memory, tools, planText);
     }
