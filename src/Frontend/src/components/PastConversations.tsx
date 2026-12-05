@@ -46,11 +46,14 @@ export function PastConversations() {
         {shown.map((c) => (
           <li key={c.id}>
             <Link
-              to={`/tutor/c/${c.id}`}
+              to={c.mode === 'course' ? `/cours/c/${c.id}` : `/tutor/c/${c.id}`}
               className="block bg-white rounded-lg border border-gray-200 shadow-sm px-4 py-3 hover:border-blue-400 focus:border-blue-400"
             >
               <span className="flex items-baseline justify-between gap-3">
-                <span className="font-medium text-gray-900 truncate">{c.notionTitle ?? 'Discussion libre'}</span>
+                <span className="font-medium text-gray-900 truncate">
+                  {c.mode === 'course' && <span className="text-blue-700">Cours · </span>}
+                  {c.notionTitle ?? (c.mode === 'course' ? 'Notion à choisir' : 'Discussion libre')}
+                </span>
                 <span className="text-xs text-gray-500 shrink-0">{formatWhen(c.updatedAt)}</span>
               </span>
               <span className="block text-sm text-gray-600 truncate mt-0.5">« {c.preview} »</span>
