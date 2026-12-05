@@ -218,6 +218,12 @@ export function EventEditor({
           </fieldset>
         )}
 
+        {form.kind === 'cours' && !form.weekly && (
+          <p className="mt-2 text-[13px] text-slate-600">
+            Un contrôle ? Écris-le dans le nom (« Contrôle de maths », « DS », « interro ») : il s’affiche en rouge et Paul t’aide à le préparer.
+          </p>
+        )}
+
         {!test && form.kind !== 'paul' && (
           <label className="mt-3 block text-[14px] text-slate-700">
             Lieu <span className="text-slate-400">(facultatif)</span>
@@ -281,7 +287,7 @@ export function EventEditor({
           </button>
           {onStart && (
             <button type="button" onClick={onStart} className="rounded-lg border border-teal-600 px-4 py-2 text-[15px] font-semibold text-teal-800">
-              {test ? 'Réviser avec Paul' : 'Commencer maintenant'}
+              {test || (form.kind === 'cours' && !form.weekly) ? 'Réviser avec Paul' : 'Commencer maintenant'}
             </button>
           )}
           {onDelete && (

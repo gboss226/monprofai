@@ -170,3 +170,19 @@ export async function saveScheduleEvent(input: ScheduleEventInput, id?: string):
 export async function deleteScheduleEvent(id: string): Promise<void> {
   await client.delete(`/planning/events/${id}`)
 }
+
+export interface ScheduleImportResult {
+  imported: number
+  duplicates: number
+  refused: number
+  reasons: string[]
+}
+
+/** Imports the classes read from a calendar file; with `replaceSchool`, his classes at school are replaced. */
+export async function importSchedule(events: ScheduleEventInput[], replaceSchool: boolean): Promise<ScheduleImportResult> {
+  try {
+    return (await client.post<ScheduleImportResult>('/planning/events/import', { events, replaceSchool })).data
+  } catch (e) {
+    throw new Error(detail(e, 'L’import a échoué.'))
+  }
+}

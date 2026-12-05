@@ -108,6 +108,17 @@ public class StudentPagesController : ControllerBase
         }
     }
 
+    /// <summary>Imports a timetable read from a calendar file (.ics) by the page.</summary>
+    [HttpPost("planning/events/import")]
+    public async Task<ActionResult<ScheduleImportResult>> ImportEvents([FromBody] ScheduleImportBody body, CancellationToken ct)
+    {
+        if (UserId is not { } userId)
+            return Unauthorized();
+        if (body.Events is null || body.Events.Count == 0)
+            return Problem("Le fichier ne contient aucun cours.", statusCode: StatusCodes.Status400BadRequest);
+        return Ok(await _mediator.Send(new ImportScheduleCommand(userId, body.Events, body.ReplaceSchool), ct));
+    }
+
     [HttpPut("planning/events/{id:guid}")]
     public async Task<ActionResult<ScheduleEventDto>> UpdateEvent(Guid id, [FromBody] ScheduleEventInput body, CancellationToken ct)
     {
@@ -135,3 +146,5 @@ public class StudentPagesController : ControllerBase
 public sealed record ChapterSheetBody(string Content);
 
 public sealed record SchoolTestBody(DateOnly Date, string? Subject, string? Topic);
+
+public sealed record ScheduleImportBody(IReadOnlyList<ScheduleEventInput>? Events, bool ReplaceSchool);

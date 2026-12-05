@@ -88,6 +88,21 @@ public class ScheduleRepository : IScheduleRepository
 
     public Task SaveAsync(CancellationToken cancellationToken = default) => _context.SaveChangesAsync(cancellationToken);
 
+    public async Task AddRangeAsync(IReadOnlyCollection<ScheduleEvent> events, CancellationToken cancellationToken = default)
+    {
+        if (events.Count == 0)
+            return;
+        _context.ScheduleEvents.AddRange(events);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteKindAsync(Guid userId, string kind, CancellationToken cancellationToken = default)
+    {
+        _context.ScheduleEvents.RemoveRange(
+            await _context.ScheduleEvents.Where(e => e.UserId == userId && e.Kind == kind).ToListAsync(cancellationToken));
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<bool> DeleteAsync(Guid id, Guid userId, CancellationToken cancellationToken = default)
     {
         var e = await GetAsync(id, userId, cancellationToken);

@@ -1,5 +1,5 @@
 import { ScheduleEvent, SchoolTest } from '../../api/pages'
-import { DAY_NAMES, hourLabel, isoDate, kindOf, minutesOf, occursOn, reminderLabel } from './schedule'
+import { DAY_NAMES, hourLabel, isoDate, isTestEvent, kindOf, minutesOf, occursOn, reminderLabel } from './schedule'
 
 const HOUR_PX = 52
 
@@ -125,7 +125,7 @@ export function WeekCalendar({
               {lanes(shown.filter((e) => occursOn(e, d))).map(({ event: e, lane, of }) => {
                 const top = ((minutesOf(e.start) - first * 60) / 60) * HOUR_PX
                 const height = Math.max(22, ((minutesOf(e.end) - minutesOf(e.start)) / 60) * HOUR_PX - 2)
-                const kind = kindOf(e.kind)
+                const kind = kindOf(isTestEvent(e) ? 'controle' : e.kind)
                 return (
                   <div
                     key={e.id}

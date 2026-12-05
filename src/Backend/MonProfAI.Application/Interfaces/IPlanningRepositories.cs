@@ -29,6 +29,11 @@ public interface IScheduleRepository
 
     Task SaveAsync(CancellationToken cancellationToken = default);
 
+    Task AddRangeAsync(IReadOnlyCollection<ScheduleEvent> events, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes all his events of one kind (his classes, before importing his timetable again).</summary>
+    Task DeleteKindAsync(Guid userId, string kind, CancellationToken cancellationToken = default);
+
     /// <returns>False when the event is not his.</returns>
     Task<bool> DeleteAsync(Guid id, Guid userId, CancellationToken cancellationToken = default);
 }

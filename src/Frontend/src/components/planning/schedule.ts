@@ -31,7 +31,10 @@ export const occursOn = (e: ScheduleEvent, day: Date) => (e.weekly ? e.dayOfWeek
 
 export const DAY_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
 
-/** The kinds of the editor: the three of the timetable, and a test (« contrôle »), which is not a slot of the week. */
+/**
+ * The kinds of the editor: the three of the timetable, and « controle » for the tests noted before tests were classes of
+ * the timetable (a test is now a class named « Contrôle… », shown in red).
+ */
 export type EditorKind = ScheduleKind | 'controle'
 
 export const KINDS: { value: EditorKind; label: string; short: string; block: string; dot: string }[] = [
@@ -40,6 +43,14 @@ export const KINDS: { value: EditorKind; label: string; short: string; block: st
   { value: 'autre', label: 'Autre activité', short: 'Autre', block: 'border-orange-300 bg-orange-50 text-orange-950', dot: 'bg-orange-500' },
   { value: 'controle', label: 'Contrôle', short: 'Contrôle', block: 'border-red-300 bg-red-50 text-red-900', dot: 'bg-red-600' },
 ]
+
+/** The words that make a class a test (as the server reads them): « Contrôle de maths », « DS », « interro »… */
+const TEST_WORDS = /(^|[^\p{L}])(contr[ôo]les?|ds|dst|devoirs? surveill[ée]s?|interros?|interrogations?|[ée]valuations?|examens?|bac blanc|brevet blanc|partiels?)($|[^\p{L}])/iu
+
+export const isTestName = (title: string) => TEST_WORDS.test(title)
+
+/** A class at school, on one day, whose name says it is a test. */
+export const isTestEvent = (e: ScheduleEvent) => e.kind === 'cours' && !e.weekly && e.date !== null && isTestName(e.title)
 
 export const kindOf = (kind: EditorKind) => KINDS.find((k) => k.value === kind) ?? KINDS[2]
 

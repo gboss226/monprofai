@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using MediatR;
 using MonProfAI.Application.Interfaces;
 using MonProfAI.Domain.Entities;
@@ -105,6 +106,19 @@ public static class ScheduleRules
         target.ReminderMinutes = minutes;
     }
 
+    /// <summary>The words that make a class a test: « Contrôle de maths », « DS », « interro », « bac blanc »…</summary>
+    private static readonly Regex TestWords = new(
+        @"\b(contr[ôo]les?|ds|dst|devoirs? surveill[ée]s?|interros?|interrogations?|[ée]valuations?|examens?|bac blanc|brevet blanc|partiels?)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>A class at school, on one day, whose name says it is a test (« Contrôle de maths »).</summary>
+    public static bool IsTest(ScheduleEvent e) =>
+        e.Kind == ScheduleEventKinds.School && !e.Weekly && e.Date is not null && TestWords.IsMatch(e.Title);
+
+    /// <summary>The tests of the timetable from <paramref name="today"/> on, soonest first.</summary>
+    public static IReadOnlyList<ScheduleEvent> Tests(IEnumerable<ScheduleEvent> events, DateOnly today) =>
+        events.Where(e => IsTest(e) && e.Date >= today).OrderBy(e => e.Date).ThenBy(e => e.Start).ToList();
+
     private static string Tidy(string? text) =>
         string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
@@ -137,9 +151,18 @@ public static class ScheduleRules
                          .OrderBy(e => e.Start))
                 sessions.Add($"- {d.ToString("dddd d MMMM", French)} à {Hour(e.Start)} : {e.Title}");
 
-        if (lines.Count == 0 && sessions.Count == 0)
+        var tests = Tests(all, today).Where(e => e.Date <= today.AddDays(SchoolTestRules.DaysTold))
+            .Select(e => $"- {e.Date!.Value.ToString("dddd d MMMM", French)} ({SchoolTestRules.When(e.Date.Value, today)}) à {Hour(e.Start)} : {e.Title}" +
+                         (e.Subject is not null && !e.Title.Contains(e.Subject, StringComparison.OrdinalIgnoreCase) ? $" ({e.Subject})" : ""))
+            .ToList();
+
+        if (lines.Count == 0 && sessions.Count == 0 && tests.Count == 0)
             return "";
         var text = "";
+        if (tests.Count > 0)
+            text += "\n\n**Contrôles dans son emploi du temps :**\n" + string.Join("\n", tests) +
+                    "\nTiens-en compte : quand il ne sait pas quoi faire, propose de réviser le plus proche (creer_plan, intention revision, " +
+                    "avec sa date dans « echeance ») ; dans un plan, donne la priorité à ce qui tombe au contrôle.";
         if (lines.Count > 0)
             text += "\n\n**Emploi du temps de l'élève (ses cours chaque semaine) :**\n" + string.Join("\n", lines);
         if (sessions.Count > 0)
@@ -197,4 +220,67 @@ public sealed record DeleteScheduleEventCommand(Guid UserId, Guid EventId) : IRe
 public class DeleteScheduleEventCommandHandler(IScheduleRepository schedule) : IRequestHandler<DeleteScheduleEventCommand, bool>
 {
     public Task<bool> Handle(DeleteScheduleEventCommand request, CancellationToken ct) => schedule.DeleteAsync(request.EventId, request.UserId, ct);
+}
+
+/// <summary>What an import did: added, already there, refused (with the first reasons).</summary>
+public sealed record ScheduleImportResult(int Imported, int Duplicates, int Refused, IReadOnlyList<string> Reasons);
+
+/// <summary>
+/// Imports a timetable (read from a calendar file by the page): each event is checked like one added by hand, the ones
+/// already in the timetable are skipped. With <see cref="ReplaceSchool"/>, his classes at school are deleted first.
+/// </summary>
+public sealed record ImportScheduleCommand(Guid UserId, IReadOnlyList<ScheduleEventInput> Events, bool ReplaceSchool) : IRequest<ScheduleImportResult>;
+
+public class ImportScheduleCommandHandler(IScheduleRepository schedule) : IRequestHandler<ImportScheduleCommand, ScheduleImportResult>
+{
+    public const int MaxPerImport = ScheduleRules.MaxEvents;
+
+    public async Task<ScheduleImportResult> Handle(ImportScheduleCommand request, CancellationToken ct)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+        if (request.ReplaceSchool)
+            await schedule.DeleteKindAsync(request.UserId, ScheduleEventKinds.School, ct);
+
+        var existing = await schedule.ListAsync(request.UserId, today.AddDays(-ScheduleRules.DaysKept), ct);
+        var keys = existing.Select(Key).ToHashSet();
+        var room = ScheduleRules.MaxEvents - await schedule.CountAsync(request.UserId, ct);
+
+        var added = new List<ScheduleEvent>();
+        int duplicates = 0, refused = 0;
+        var reasons = new List<string>();
+        foreach (var input in request.Events.Take(MaxPerImport))
+        {
+            var e = new ScheduleEvent { UserId = request.UserId, CreatedAt = DateTime.UtcNow };
+            try
+            {
+                ScheduleRules.Apply(input, e, today);
+            }
+            catch (ScheduleException ex)
+            {
+                refused++;
+                if (reasons.Count < 5)
+                    reasons.Add($"{input.Title?.Trim()} : {ex.Message}");
+                continue;
+            }
+            if (!keys.Add(Key(e)))
+            {
+                duplicates++;
+                continue;
+            }
+            if (added.Count >= room)
+            {
+                refused++;
+                if (reasons.Count < 5)
+                    reasons.Add($"Ton emploi du temps est plein ({ScheduleRules.MaxEvents} activités).");
+                continue;
+            }
+            added.Add(e);
+        }
+        refused += Math.Max(0, request.Events.Count - MaxPerImport);
+        await schedule.AddRangeAsync(added, ct);
+        return new ScheduleImportResult(added.Count, duplicates, refused, reasons);
+    }
+
+    private static string Key(ScheduleEvent e) =>
+        $"{e.Kind}|{e.Title.ToLowerInvariant()}|{e.Weekly}|{e.DayOfWeek}|{e.Date}|{e.Start}|{e.End}";
 }

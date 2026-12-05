@@ -346,4 +346,72 @@ public class ProgrammeAndDocumentsEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/planning/events/{id}")).StatusCode);
         Assert.Single((await client.GetFromJsonAsync<JsonElement>("/api/planning/events")).EnumerateArray());
     }
+
+    [Fact]
+    public async Task AClassNamedContrôle_IsATest_ForTheHomePageAndPaul()
+    {
+        var client = await Student(SchoolLevel.Sixieme, "Mathématiques");
+        var date = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3);
+        await client.PostAsJsonAsync("/api/planning/events", new
+        {
+            kind = "cours", title = "Contrôle de maths", subject = "Mathématiques", weekly = false, date = date.ToString("yyyy-MM-dd"),
+            start = "10:00", end = "11:00",
+        });
+        // A class that is not a test does not count.
+        await client.PostAsJsonAsync("/api/planning/events", new
+        {
+            kind = "cours", title = "Contrôler une expérience", subject = "SVT", weekly = false, date = date.AddDays(-1).ToString("yyyy-MM-dd"),
+            start = "10:00", end = "11:00",
+        });
+
+        var home = await client.GetFromJsonAsync<JsonElement>("/api/home?tzOffset=0");
+        Assert.Equal("Contrôle de maths", home.GetProperty("nextTest").GetProperty("topic").GetString());
+        Assert.Equal("Mathématiques", home.GetProperty("nextTest").GetProperty("subject").GetString());
+
+        await client.PostAsJsonAsync("/api/tutor/ask", new { message = "Salut", mode = "course" });
+        Assert.Contains("**Contrôles dans son emploi du temps :**", _ai.LastRequest!.SystemPrompt);
+        Assert.Contains("(dans 3 jours) à 10 h : Contrôle de maths", _ai.LastRequest.SystemPrompt);
+    }
+
+    [Fact]
+    public async Task ATimetable_IsImported_WithoutDuplicates_AndCanReplaceTheClasses()
+    {
+        var client = await Student(SchoolLevel.Sixieme);
+        await client.PostAsJsonAsync("/api/planning/events", new
+        {
+            kind = "cours", title = "Ancien cours", weekly = true, dayOfWeek = 5, start = "14:00", end = "15:00",
+        });
+        await client.PostAsJsonAsync("/api/planning/events", new
+        {
+            kind = "autre", title = "Judo", weekly = true, dayOfWeek = 3, start = "14:00", end = "15:00",
+        });
+
+        object Class(string title, int day, string start, string end) =>
+            new { kind = "cours", title, subject = (string?)null, weekly = true, dayOfWeek = day, start, end, reminder = false };
+        var events = new[]
+        {
+            Class("Mathématiques", 1, "08:00", "09:00"),
+            Class("Français", 1, "09:00", "10:00"),
+            Class("Mathématiques", 1, "08:00", "09:00"),   // twice in the file
+            Class("Sport", 2, "10:00", "09:00"),           // ends before it starts
+        };
+
+        var first = await (await client.PostAsJsonAsync("/api/planning/events/import", new { events, replaceSchool = false }))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(2, first.GetProperty("imported").GetInt32());
+        Assert.Equal(1, first.GetProperty("duplicates").GetInt32());
+        Assert.Equal(1, first.GetProperty("refused").GetInt32());
+        Assert.Equal(4, (await client.GetFromJsonAsync<JsonElement>("/api/planning/events")).GetArrayLength());
+
+        // Imported again over his classes: the old ones go, his other activities stay.
+        var again = await (await client.PostAsJsonAsync("/api/planning/events/import", new { events, replaceSchool = true }))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(2, again.GetProperty("imported").GetInt32());
+        var titles = (await client.GetFromJsonAsync<JsonElement>("/api/planning/events")).EnumerateArray()
+            .Select(e => e.GetProperty("title").GetString()).OrderBy(t => t).ToList();
+        Assert.Equal(new[] { "Français", "Judo", "Mathématiques" }, titles);
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync("/api/planning/events/import", new { events = Array.Empty<object>(), replaceSchool = false })).StatusCode);
+    }
 }

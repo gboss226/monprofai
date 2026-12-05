@@ -63,12 +63,14 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
     private readonly IStudyPlanRepository _studyPlans;
     private readonly ILearnerProfileRepository _profiles;
     private readonly ISchoolTestRepository? _tests;
+    private readonly IScheduleRepository? _schedule;
 
     public GetHomeQueryHandler(
         INotionRepository notions, IExerciseRepository exercises, IConversationRepository conversations, ICoursePlanRepository plans,
         IFlashcardRepository flashcards, IStudyPlanRepository studyPlans, ILearnerProfileRepository profiles,
-        ISchoolTestRepository? tests = null)
+        ISchoolTestRepository? tests = null, IScheduleRepository? schedule = null)
     {
+        _schedule = schedule;
         _tests = tests;
         _notions = notions;
         _exercises = exercises;
@@ -122,6 +124,11 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
         if (_tests is not null && (await _tests.ListAsync(request.UserId, today, ct)).FirstOrDefault() is { } noted
             && (test is null || noted.Date < test.Date))
             test = new NextTestDto(noted.Date, noted.Topic, null, noted.Subject);
+        // A class of the timetable named « Contrôle… » is a test too.
+        if (_schedule is not null
+            && Planning.ScheduleRules.Tests(await _schedule.ListAsync(request.UserId, today, ct), today).FirstOrDefault() is { } inTimetable
+            && (test is null || inTimetable.Date < test.Date))
+            test = new NextTestDto(inTimetable.Date!.Value, inTimetable.Title, null, inTimetable.Subject);
 
         // Where the latest course stopped.
         ResumeDto? resume = null;

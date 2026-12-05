@@ -237,15 +237,21 @@ Une question par page. Routes dans [`StudentPagesController`](src/Backend/MonPro
 - **Réviser** (`/reviser`, « Je veux m'entraîner ») : les flashcards du jour par notion, des **séries d'exercices** sur les notions les plus fragiles, et le **mode contrôle** (un chapitre, 20 à 60 minutes) qui ouvre un cours où Paul donne un sujet chronométré, corrigé à la fin.
 - **Mes séances** (`/seances`, « On avait vu quoi la dernière fois ? ») : `GET /api/sessions`, ses cours avec Paul, du plus récent au plus ancien : date, durée, chapitre, résumé (ou la dernière question de Paul), formules du tableau, étape du plan, exercices faits et réussis, cours du prof joints. « Continuer » ou « Rouvrir » reprend la séance.
 - **Mon planning** (`/planning`, « Comment je m'organise ? ») : **un seul emploi du temps** où tout se trouve.
-  - **Le calendrier de la semaine**, modifiable. Un clic sur un créneau ou « + Ajouter » ajoute un élément, un clic sur un élément le modifie ou le supprime. Quatre genres :
+  - **Le calendrier de la semaine**, modifiable. Un clic sur un créneau ou « + Ajouter » ajoute un élément, un clic sur un élément le modifie ou le supprime. Trois genres :
     - *cours en classe* : l'EDT scolaire, matière, salle ;
     - *séance avec Paul* : « Commencer maintenant » ouvre le cours ;
-    - *autre activité* ;
-    - *contrôle* : date, matière, sujet ; il s'affiche en haut de son jour, avec « Réviser avec Paul ».
+    - *autre activité*.
   - Les activités reviennent **chaque semaine** ou ont lieu **une seule fois**. On passe à la semaine précédente ou suivante. Sur téléphone, un jour à la fois.
-  - Routes :
-    - activités : `GET/POST /api/planning/events`, `PUT/DELETE /api/planning/events/{id}` (heures « HH:mm », 150 au plus), table `ScheduleEvents` ;
-    - contrôles : `GET/POST /api/planning/tests`, `DELETE /api/planning/tests/{id}` (30 à venir au plus).
+  - **Un contrôle est un cours en classe**, une seule fois, dont le nom le dit : « Contrôle de maths », « DS », « interro », « évaluation », « bac blanc »… Il s'affiche en rouge, « Réviser avec Paul » ouvre un cours pour le préparer, et il compte comme contrôle pour l'accueil (« Prochain contrôle ») et pour Paul (`ScheduleRules.IsTest`). Les contrôles notés avant (`/api/planning/tests`) restent affichés en haut de leur jour.
+  - **Exporter** : un fichier `.ics` (iCalendar) pour Google Agenda, Apple Calendrier, Outlook… Les cours de chaque semaine se répètent (`RRULE`) et les rappels sont gardés (`VALARM`). **Imprimer** imprime la semaine affichée, sans le menu. Code : [`ical.ts`](src/Frontend/src/components/planning/ical.ts).
+  - **Importer** : un fichier `.ics` exporté de Pronote, de l'ENT, de Google Agenda ou d'Outlook, lu dans le navigateur.
+    - Les cours répétés (`RRULE` hebdomadaire) deviennent des cours de chaque semaine.
+    - Comme Pronote et les ENT exportent chaque cours un par un, un cours trouvé le même jour, aux mêmes heures et dans au moins deux semaines différentes devient aussi un cours de chaque semaine. Dans un fichier d'une seule semaine, tous les cours le deviennent.
+    - Les autres sont gardés une fois, de aujourd'hui à dans un an. Les journées entières sont laissées de côté.
+    - La matière est devinée d'après le nom (« MATHEMATIQUES » → Mathématiques).
+    - Un aperçu montre ce qui sera importé, avec « Remplacer mes cours en classe actuels ».
+    - `POST /api/planning/events/import` `{ events, replaceSchool }` vérifie chaque cours comme un ajout à la main, saute ceux déjà présents et renvoie `{ imported, duplicates, refused, reasons }`.
+  - Routes : `GET/POST /api/planning/events`, `PUT/DELETE /api/planning/events/{id}` (heures « HH:mm », 150 activités au plus), table `ScheduleEvents`.
   - **Le plan d'étude** est dans le calendrier : au-dessus de chaque semaine, les séances que le plan prévoit pour cette semaine (et, cette semaine, celles en retard). Un clic sur une séance « à placer » la met dans un créneau comme séance avec Paul (durée du plan, rappel activé). Elle affiche ensuite son jour et son heure, et « Commencer maintenant » ouvre le cours sur sa notion. Le mini-diagnostic, pour faire ou refaire le plan, est sur `/plan`.
   - **Rappels** :
     - la **cloche** en haut de chaque activité active ou coupe son rappel (à l'heure, 5 min… 2 h avant, ou la veille) ;
