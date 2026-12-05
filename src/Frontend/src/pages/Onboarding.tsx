@@ -3,10 +3,11 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { completeOnboarding, getMyProfile } from '../api/learnerProfile'
 import { useAuthStore } from '../store/authStore'
 import {
-  GOALS,
+  fitToLevel,
+  goalsFor,
   LEARNING_STYLES,
   SCHOOL_LEVELS,
-  SUBJECTS,
+  subjectsFor,
 } from '../types/learnerProfile'
 
 const TOTAL_STEPS = 4
@@ -48,6 +49,14 @@ export function Onboarding() {
         ? prev.filter((s) => s !== subject)
         : [...prev, subject]
     )
+  }
+
+  // The next questions follow the class: no brevet in Terminale, no technologie in lycée.
+  const chooseLevel = (level: string) => {
+    const kept = fitToLevel(level, goal, strugglingSubjects)
+    setSchoolLevel(level)
+    setGoal(kept.goal)
+    setStrugglingSubjects(kept.subjects)
   }
 
   const handleNext = () => {
@@ -126,7 +135,7 @@ export function Onboarding() {
                 <button
                   key={level.value}
                   type="button"
-                  onClick={() => setSchoolLevel(level.value)}
+                  onClick={() => chooseLevel(level.value)}
                   className={`px-4 py-3 rounded-lg border-2 font-medium transition ${
                     schoolLevel === level.value
                       ? 'border-blue-600 bg-blue-50 text-blue-700'
@@ -149,7 +158,7 @@ export function Onboarding() {
               Ton accueil, ton programme et tes cours suivront ces matières. Tu peux en choisir plusieurs (aucune = toutes).
             </p>
             <div className="grid grid-cols-2 gap-3">
-              {SUBJECTS.map((subject) => (
+              {subjectsFor(schoolLevel).map((subject) => (
                 <button
                   key={subject}
                   type="button"
@@ -173,7 +182,7 @@ export function Onboarding() {
               Quel est ton objectif ?
             </h2>
             <div className="flex flex-col gap-3">
-              {GOALS.map((g) => (
+              {goalsFor(schoolLevel).map((g) => (
                 <button
                   key={g.value}
                   type="button"

@@ -109,7 +109,7 @@ export function Timetable() {
   const days = phone ? [week[day - 1]] : week
   const thisMonday = mondayOf(new Date())
   const thisWeek = isoDate(monday) === isoDate(thisMonday)
-  const subjects = subjectChoices(profile?.strugglingSubjects)
+  const subjects = subjectChoices(profile?.strugglingSubjects, profile?.schoolLevel)
   const today = new Date()
 
   /** The first day of the shown week that is not past: where a new thing goes by default. */

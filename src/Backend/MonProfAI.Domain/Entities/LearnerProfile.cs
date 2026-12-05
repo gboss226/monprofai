@@ -41,6 +41,20 @@ public enum LearningGoal
     Other = 3
 }
 
+/// <summary>Which answers of the questionnaire fit a class: no brevet in lycée, no bac in collège.</summary>
+public static class LearningGoals
+{
+    public static bool IsLycee(SchoolLevel level) => level >= SchoolLevel.Seconde;
+
+    /// <summary>The brevet is prepared in 4ème and 3ème, the bac from 2nde; the other goals fit every class.</summary>
+    public static bool Fits(LearningGoal goal, SchoolLevel level) => goal switch
+    {
+        LearningGoal.Brevet => level is SchoolLevel.Quatrieme or SchoolLevel.Troisieme,
+        LearningGoal.Bac => IsLycee(level),
+        _ => true,
+    };
+}
+
 public enum LearningStyle
 {
     ConcreteExamples = 0,

@@ -18,6 +18,10 @@ public static class SchoolSubjects
         "Autre",
     };
 
+    /// <summary>The subjects of the questionnaire for a class: technologie is taught in collège only.</summary>
+    public static IReadOnlyList<string> ForLevel(SchoolLevel level) =>
+        LearningGoals.IsLycee(level) ? All.Where(s => s != "Technologie").ToList() : All;
+
     // Codes of the subjects of the notion referential (Subject.Code).
     public const string Maths = "maths";
     public const string Francais = "francais";

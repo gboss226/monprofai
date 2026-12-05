@@ -4,7 +4,7 @@ import client from '../api/client'
 import { completeOnboarding, getMyProfile } from '../api/learnerProfile'
 import { AppShell } from '../components/AppShell'
 import { useAuthStore } from '../store/authStore'
-import { GOALS, LEARNING_STYLES, SCHOOL_LEVELS, SUBJECTS } from '../types/learnerProfile'
+import { fitToLevel, goalsFor, LEARNING_STYLES, SCHOOL_LEVELS, subjectsFor } from '../types/learnerProfile'
 
 const chip = (on: boolean) =>
   `rounded-lg border-2 px-3 py-2 text-[15px] font-medium transition ${on ? 'border-blue-700 bg-blue-50 text-blue-800' : 'border-slate-300 text-slate-700 hover:border-slate-400'}`
@@ -33,11 +33,23 @@ export function SettingsPage() {
 
   useEffect(() => {
     if (!profile) return
-    setLevel(profile.onboardingCompleted ? profile.schoolLevel : '')
-    setSubjects(profile.strugglingSubjects)
-    setGoal(profile.goal ?? '')
+    const level = profile.onboardingCompleted ? profile.schoolLevel : ''
+    // A goal kept from another class (the brevet, then 2nde) is not shown: he picks one of his class.
+    const kept = fitToLevel(level, profile.goal ?? '', profile.strugglingSubjects)
+    setLevel(level)
+    setSubjects(kept.subjects)
+    setGoal(kept.goal)
     setStyle(profile.preferredLearningStyle ?? '')
   }, [profile])
+
+  // Changing the class drops the goal and the subjects that do not fit it.
+  const chooseLevel = (l: string) => {
+    const kept = fitToLevel(l, goal, subjects)
+    setLevel(l)
+    setGoal(kept.goal)
+    setSubjects(kept.subjects)
+    setState('idle')
+  }
 
   const toggle = (s: string) => {
     setState('idle')
@@ -79,7 +91,7 @@ export function SettingsPage() {
             <legend className="mb-2 text-[17px] font-semibold text-slate-900">Ma classe</legend>
             <div className="flex flex-wrap gap-2">
               {SCHOOL_LEVELS.map((l) => (
-                <button type="button" key={l.value} aria-pressed={level === l.value} onClick={() => { setLevel(l.value); setState('idle') }} className={chip(level === l.value)}>
+                <button type="button" key={l.value} aria-pressed={level === l.value} onClick={() => chooseLevel(l.value)} className={chip(level === l.value)}>
                   {l.label}
                 </button>
               ))}
@@ -90,7 +102,7 @@ export function SettingsPage() {
             <legend className="mb-1 text-[17px] font-semibold text-slate-900">Mes matières</legend>
             <p className="mb-2 text-[14px] text-slate-600">Celles que tu travailles avec Paul (aucune = toutes).</p>
             <div className="flex flex-wrap gap-2">
-              {SUBJECTS.map((s) => (
+              {subjectsFor(level).map((s) => (
                 <button type="button" key={s} aria-pressed={subjects.includes(s)} onClick={() => toggle(s)} className={chip(subjects.includes(s))}>
                   {s}
                 </button>
@@ -101,7 +113,7 @@ export function SettingsPage() {
           <fieldset>
             <legend className="mb-2 text-[17px] font-semibold text-slate-900">Mon objectif</legend>
             <div className="flex flex-wrap gap-2">
-              {GOALS.map((g) => (
+              {goalsFor(level).map((g) => (
                 <button type="button" key={g.value} aria-pressed={goal === g.value} onClick={() => { setGoal(g.value); setState('idle') }} className={chip(goal === g.value)}>
                   {g.label}
                 </button>

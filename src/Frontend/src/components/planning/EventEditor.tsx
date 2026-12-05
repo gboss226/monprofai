@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ScheduleEventInput } from '../../api/pages'
 import { StudyPlanItem } from '../../api/studyPlan'
-import { SUBJECTS } from '../../types/learnerProfile'
+import { subjectsFor } from '../../types/learnerProfile'
 import { BellIcon } from './WeekCalendar'
 import { askForNotifications, DAY_NAMES, EditorKind, KINDS, minutesOf, REMINDER_CHOICES, timeOf } from './schedule'
 
@@ -301,8 +301,8 @@ export function EventEditor({
   )
 }
 
-/** Subjects for the select: his first (questionnaire), then the others. */
-export const subjectChoices = (mine: string[] = []) => {
+/** Subjects for the select: his first (questionnaire), then the others of his class. */
+export const subjectChoices = (mine: string[] = [], level = '') => {
   const own = mine.filter((s) => s !== 'Autre')
-  return [...own, ...SUBJECTS.filter((s) => !own.includes(s) && s !== 'Autre')]
+  return [...own, ...subjectsFor(level).filter((s) => !own.includes(s) && s !== 'Autre')]
 }
