@@ -7,6 +7,10 @@ public class LearnerProfile
     public User User { get; set; } = null!;
 
     public SchoolLevel SchoolLevel { get; set; }
+    /// <summary>
+    /// The subjects picked in the questionnaire (<see cref="SchoolSubjects.All"/>): the ones he works on with the tutor.
+    /// The programme he sees is the one of these subjects in his class. The name is the column's first one.
+    /// </summary>
     public List<string> StrugglingSubjects { get; set; } = new();
     public LearningGoal? Goal { get; set; }
     public LearningStyle? PreferredLearningStyle { get; set; }

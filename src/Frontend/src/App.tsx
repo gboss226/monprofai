@@ -6,17 +6,29 @@ import { Dashboard } from './pages/Dashboard'
 import { Onboarding } from './pages/Onboarding'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { TutorPicker } from './pages/TutorPicker'
+import { Reminders } from './components/planning/Reminders'
 
 // Loaded on demand: Markdown + KaTeX weigh more than the rest of the app.
 const TutorChat = lazy(() => import('./pages/TutorChat').then((m) => ({ default: m.TutorChat })))
 const ExerciseNew = lazy(() => import('./pages/ExerciseNew').then((m) => ({ default: m.ExerciseNew })))
 const ExerciseSolve = lazy(() => import('./pages/ExerciseSolve').then((m) => ({ default: m.ExerciseSolve })))
+const CoursePage = lazy(() => import('./pages/CoursePage').then((m) => ({ default: m.CoursePage })))
+const NotionMap = lazy(() => import('./pages/NotionMap').then((m) => ({ default: m.NotionMap })))
+const Flashcards = lazy(() => import('./pages/Flashcards').then((m) => ({ default: m.Flashcards })))
+const ProgrammePage = lazy(() => import('./pages/ProgrammePage').then((m) => ({ default: m.ProgrammePage })))
+const ChapterPage = lazy(() => import('./pages/ChapterPage').then((m) => ({ default: m.ChapterPage })))
+const RevisePage = lazy(() => import('./pages/RevisePage').then((m) => ({ default: m.RevisePage })))
+const SessionsPage = lazy(() => import('./pages/SessionsPage').then((m) => ({ default: m.SessionsPage })))
+const PlanningPage = lazy(() => import('./pages/PlanningPage').then((m) => ({ default: m.PlanningPage })))
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 
 const loading = <p className="p-6 text-gray-500">Chargement…</p>
 
 function App() {
   return (
     <Router>
+      {/* The bells of the timetable ring on every page. */}
+      <Reminders />
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
@@ -78,6 +90,45 @@ function App() {
             </ProtectedRoute>
           }
         />
+        {/* The old pages live on in the new menu. */}
+        <Route path="/progress" element={<Navigate to="/programme" replace />} />
+        <Route path="/plan" element={<Navigate to="/planning" replace />} />
+        {/* The guided course: from the home page, from a notion, or resumed. Same element for the three paths. */}
+        {['/cours', '/cours/n/:notionId', '/cours/c/:conversationId'].map((path) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={loading}>
+                  <CoursePage />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+        ))}
+        {(
+          [
+            ['/carte', <NotionMap />],
+            ['/flashcards/:notionId', <Flashcards />],
+            ['/programme', <ProgrammePage />],
+            ['/programme/:chapterId', <ChapterPage />],
+            ['/reviser', <RevisePage />],
+            ['/seances', <SessionsPage />],
+            ['/planning', <PlanningPage />],
+            ['/parametres', <SettingsPage />],
+          ] as const
+        ).map(([path, page]) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={loading}>{page}</Suspense>
+              </ProtectedRoute>
+            }
+          />
+        ))}
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </Router>

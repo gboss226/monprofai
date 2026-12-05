@@ -143,10 +143,10 @@ export function Onboarding() {
         {step === 1 && (
           <div>
             <h2 className="text-xl font-bold text-gray-900 mb-2">
-              Dans quelles matières as-tu le plus de difficultés ?
+              Quelles matières veux-tu travailler avec Paul ?
             </h2>
             <p className="text-gray-500 mb-6">
-              Facultatif — tu peux en choisir plusieurs
+              Ton accueil, ton programme et tes cours suivront ces matières. Tu peux en choisir plusieurs (aucune = toutes).
             </p>
             <div className="grid grid-cols-2 gap-3">
               {SUBJECTS.map((subject) => (
