@@ -38,8 +38,8 @@ public static partial class DevSeedData
         bool OnboardingCompleted,
         IReadOnlyList<MasteryData> Masteries);
 
-    /// <summary>Every chapter: maths from 6ème to Terminale, the other collège subjects in 6ème and 5ème.</summary>
-    public static readonly IReadOnlyList<ChapterData> Chapters = MathsChapters().Concat(CollegeChapters()).ToList();
+    /// <summary>Every chapter, from 6ème to Terminale, for every subject of the questionnaire.</summary>
+    public static readonly IReadOnlyList<ChapterData> Chapters = MathsChapters().Concat(CollegeChapters()).Concat(MoreChapters()).ToList();
 
     private static IEnumerable<ChapterData> MathsChapters() => new[]
     {
@@ -222,7 +222,7 @@ public static partial class DevSeedData
         }),
     };
 
-    public static readonly IReadOnlyList<PrerequisiteData> Prerequisites = MathsPrerequisites().Concat(CollegePrerequisites()).ToList();
+    public static readonly IReadOnlyList<PrerequisiteData> Prerequisites = MathsPrerequisites().Concat(CollegePrerequisites()).Concat(MorePrerequisites()).ToList();
 
     private static IEnumerable<PrerequisiteData> MathsPrerequisites() => new[]
     {
