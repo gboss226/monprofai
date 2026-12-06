@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { CourseExercise, getCourse } from '../api/course'
 import { getSessions, renameSession, Session } from '../api/pages'
 import { AppShell } from '../components/AppShell'
+import { PenIcon } from '../components/icons'
 import { MathMarkdown } from '../components/MathMarkdown'
 
 type Order = 'recent' | 'old'
@@ -52,7 +53,7 @@ export function SessionsPage() {
   const found = months.reduce((n, m) => n + m.sessions.length, 0)
 
   return (
-    <AppShell title="Mes séances" subtitle="Tes cours avec Paul : ce que vous avez vu, le tableau, tes exercices. Rouvre une séance pour la continuer.">
+    <AppShell title="Mes séances">
       {error && (
         <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700" role="alert">
           Impossible de charger tes séances.
@@ -184,10 +185,15 @@ function SessionCard({ session: s, onRenamed }: { session: Session; onRenamed: (
               {nameError && <span className="w-full text-[13px] text-red-700" role="alert">{nameError}</span>}
             </form>
           ) : (
-            <div className="flex flex-wrap items-baseline gap-x-3">
+            <div className="flex flex-wrap items-center gap-x-1.5">
               <h3 className="text-[17px] font-semibold text-slate-900">{s.title}</h3>
-              <button onClick={startNaming} className="text-[13px] text-slate-500 underline hover:text-slate-800">
-                Renommer
+              <button
+                onClick={startNaming}
+                aria-label="Renommer la séance"
+                title="Renommer"
+                className="grid h-7 w-7 place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <PenIcon size={15} />
               </button>
             </div>
           )}
