@@ -25,6 +25,8 @@ export interface ProgrammeChapter {
   flashcardsDue: number
   hasSheet: boolean
   notions: ProgrammeNotion[]
+  /** The teacher's course he filed under it (only in the programme list). */
+  documents?: CourseDocument[]
 }
 
 export interface ProgrammeSubject {

@@ -13,10 +13,13 @@ export function ChapterSupports({
   documents,
   target,
   onChange,
+  compact = false,
 }: {
   documents: CourseDocument[]
   target: DocumentTarget
   onChange: (documents: CourseDocument[]) => void
+  /** Just the list and the button, without the explanations. */
+  compact?: boolean
 }) {
   const [error, setError] = useState<string | null>(null)
   const filed = documents.filter((d) => d.filed)
@@ -48,7 +51,7 @@ export function ChapterSupports({
             </li>
           ))}
         </ul>
-      ) : (
+      ) : compact ? null : (
         <p className="text-[14px] text-slate-500">Aucun support pour l’instant : Paul fera le cours à partir du programme.</p>
       )}
       <DocumentUpload
@@ -59,9 +62,9 @@ export function ChapterSupports({
         busyLabel="Lecture du fichier…"
         className="mt-2 rounded-lg border border-slate-300 px-3 py-1.5 text-[14px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
       >
-        + Ajouter un support
+        {compact ? '📎 Ajouter un support de cours' : '+ Ajouter un support'}
       </DocumentUpload>
-      <p className="mt-1 text-[12px] text-slate-500">PDF, Word, texte ou photo des pages : Paul s’en sert comme base pour ses cours sur ce chapitre.</p>
+      {!compact && <p className="mt-1 text-[12px] text-slate-500">PDF, Word, texte ou photo des pages : Paul s’en sert comme base pour ses cours sur ce chapitre.</p>}
       {error && (
         <p className="mt-1 text-[13px] text-red-700" role="alert">
           {error}

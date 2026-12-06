@@ -17,9 +17,10 @@ public sealed record ProgrammeNotionDto(
 
 /// <param name="Number">Its number in the programme of its subject and class.</param>
 /// <param name="Mastery">Mean mastery of its notions (never-worked ones count 0); null when none is worked on.</param>
+/// <param name="Documents">The teacher's course he filed under it (Paul builds every course on the chapter on it); null when not read.</param>
 public sealed record ProgrammeChapterDto(
     Guid Id, int Number, string Title, double? Mastery, int Exercises, int Flashcards, int FlashcardsDue, bool HasSheet,
-    IReadOnlyList<ProgrammeNotionDto> Notions);
+    IReadOnlyList<ProgrammeNotionDto> Notions, IReadOnlyList<CourseDocumentDto>? Documents = null);
 
 public sealed record ProgrammeSubjectDto(string Code, string Name, IReadOnlyList<ProgrammeChapterDto> Chapters);
 
@@ -39,16 +40,18 @@ public class GetProgrammeQueryHandler : IRequestHandler<GetProgrammeQuery, Progr
     private readonly IExerciseRepository _exercises;
     private readonly IFlashcardRepository _flashcards;
     private readonly IChapterSheetRepository _sheets;
+    private readonly ICourseDocumentRepository _documents;
 
     public GetProgrammeQueryHandler(
         INotionRepository notions, ILearnerProfileRepository profiles, IExerciseRepository exercises,
-        IFlashcardRepository flashcards, IChapterSheetRepository sheets)
+        IFlashcardRepository flashcards, IChapterSheetRepository sheets, ICourseDocumentRepository documents)
     {
         _notions = notions;
         _profiles = profiles;
         _exercises = exercises;
         _flashcards = flashcards;
         _sheets = sheets;
+        _documents = documents;
     }
 
     public async Task<ProgrammeDto> Handle(GetProgrammeQuery request, CancellationToken ct)
@@ -60,10 +63,17 @@ public class GetProgrammeQueryHandler : IRequestHandler<GetProgrammeQuery, Progr
 
         var chapters = ProgrammeStats.ChaptersOf(scope, referential);
         var written = await _sheets.ListWrittenAsync(chapters.Select(c => c.Id).ToList(), ct);
+        // The teacher's course he filed under each chapter, so he can add it before starting a course.
+        var filed = (await _documents.ListFiledAsync(request.UserId, ct))
+            .Where(d => d.ChapterId is not null)
+            .ToLookup(d => d.ChapterId!.Value);
         var subjects = chapters
             .GroupBy(c => c.Subject.Code)
             .Select(g => new ProgrammeSubjectDto(g.Key, g.First().Subject.Name,
-                g.Select((c, i) => stats.Chapter(c, i + 1, written.Contains(c.Id))).ToList()))
+                g.Select((c, i) => stats.Chapter(c, i + 1, written.Contains(c.Id)) with
+                {
+                    Documents = filed[c.Id].Select(CourseDocumentDto.From).ToList(),
+                }).ToList()))
             .ToList();
 
         return new ProgrammeDto(

@@ -224,6 +224,17 @@ public class StudentChaptersEndpointTests : IDisposable
         var detail = await client.GetFromJsonAsync<JsonElement>($"/api/programme/chapters/{_fractions}");
         Assert.True(Assert.Single(detail.GetProperty("documents").EnumerateArray()).GetProperty("filed").GetBoolean());
 
+        // So does the programme, under its chapter, to add it before starting a course.
+        var programme = await client.GetFromJsonAsync<JsonElement>("/api/programme");
+        var listed = programme.GetProperty("subjects").EnumerateArray()
+            .SelectMany(s => s.GetProperty("chapters").EnumerateArray())
+            .Single(c => c.GetProperty("id").GetGuid() == _fractions);
+        Assert.Equal("fractions.txt", Assert.Single(listed.GetProperty("documents").EnumerateArray()).GetProperty("fileName").GetString());
+
+        // A course on a notion of the chapter does not ask for the teacher's course again.
+        await Ask(client, new { message = "Bonjour", mode = "course", notionId = _fractionsNotion });
+        Assert.DoesNotContain("demander_support", _ai.LastTools);
+
         // A course on a notion of the chapter follows it from the start.
         await Ask(client, new { message = "Bonjour", mode = "course", notionId = _fractionsNotion });
         Assert.Contains("<support fichier=\"fractions.txt\">", _ai.LastRequest!.SystemPrompt);
