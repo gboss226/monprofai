@@ -22,6 +22,7 @@ const SessionsPage = lazy(() => import('./pages/SessionsPage').then((m) => ({ de
 const PlanningPage = lazy(() => import('./pages/PlanningPage').then((m) => ({ default: m.PlanningPage })))
 const PhonePhoto = lazy(() => import('./pages/PhonePhoto').then((m) => ({ default: m.PhonePhoto })))
 const StudyPlanRoute = lazy(() => import('./pages/PlanningPage').then((m) => ({ default: m.StudyPlanRoute })))
+const DiagnosticPage = lazy(() => import('./pages/DiagnosticPage').then((m) => ({ default: m.DiagnosticPage })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 
 const loading = <p className="p-6 text-gray-500">Chargement…</p>
@@ -128,6 +129,8 @@ function App() {
             ['/planning', <PlanningPage />],
             ['/plan', <StudyPlanRoute />],
             ['/parametres', <SettingsPage />],
+            ['/diagnostic', <DiagnosticPage />],
+            ['/diagnostic/:id', <DiagnosticPage />],
           ] as const
         ).map(([path, page]) => (
           <Route

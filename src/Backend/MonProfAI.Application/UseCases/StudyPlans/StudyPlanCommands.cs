@@ -66,7 +66,7 @@ public class StartDiagnosticCommandHandler : IRequestHandler<StartDiagnosticComm
     public const int MinQuestions = 3;
 
     private const string SystemPrompt =
-        "Tu es un professeur de mathématiques français qui prépare un court diagnostic de niveau. " +
+        "Tu es un professeur français qui prépare un court diagnostic de niveau, dans les matières de l'élève. " +
         "Tu réponds uniquement par un tableau JSON, sans aucun autre texte.";
 
     private readonly IStudyPlanRepository _plans;

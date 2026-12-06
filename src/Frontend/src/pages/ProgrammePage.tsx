@@ -92,6 +92,16 @@ export function ProgrammePage() {
 
       {programme && active && (
         <>
+          {chapters.length > 0 && (
+            <div className="mb-3 flex justify-end">
+              <Link
+                to={`/diagnostic?matiere=${encodeURIComponent(programme.subjects.find((s) => s.name === active)!.code)}`}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-[15px] font-medium text-slate-800 hover:bg-slate-50"
+              >
+                Diagnostic de {active}
+              </Link>
+            </div>
+          )}
           <ul className="divide-y divide-slate-200 border-y border-slate-200">
             {chapters.map((c) => (
               <ChapterItem
@@ -172,9 +182,14 @@ function ChapterItem({
               </li>
             ))}
           </ul>
-          <Link to={`/programme/${c.id}`} className="mt-3 inline-block text-[15px] font-semibold text-blue-700 underline">
-            Ouvrir le chapitre : fiche de cours, exercices, flashcards
-          </Link>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[15px]">
+            <Link to={`/programme/${c.id}`} className="font-semibold text-blue-700 underline">
+              Ouvrir le chapitre : fiche de cours, exercices, flashcards
+            </Link>
+            <Link to={`/diagnostic?chapitre=${c.id}`} className="font-semibold text-blue-700 underline">
+              Faire le diagnostic du chapitre
+            </Link>
+          </div>
         </div>
       )}
     </li>

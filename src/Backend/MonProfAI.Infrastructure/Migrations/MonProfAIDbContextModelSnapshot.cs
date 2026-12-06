@@ -702,6 +702,119 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.ToTable("Lessons");
                 });
 
+            modelBuilder.Entity("MonProfAI.Domain.Entities.LevelCheck", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ChapterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SubjectCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("LevelChecks");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.LevelCheckQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Answer")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int?>("AnswerIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("AskedOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ChoiceErrorsJson")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ChoicesJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<bool?>("Correct")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("CorrectIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Difficulty")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ErrorType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ExpectedAnswer")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Explanation")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Feedback")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<Guid>("LevelCheckId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("NotionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("NotionOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LevelCheckId");
+
+                    b.HasIndex("NotionId");
+
+                    b.ToTable("LevelCheckQuestions");
+                });
+
             modelBuilder.Entity("MonProfAI.Domain.Entities.Notion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1344,6 +1457,36 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Navigation("Course");
                 });
 
+            modelBuilder.Entity("MonProfAI.Domain.Entities.LevelCheck", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.LevelCheckQuestion", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.LevelCheck", "LevelCheck")
+                        .WithMany("Questions")
+                        .HasForeignKey("LevelCheckId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MonProfAI.Domain.Entities.Notion", "Notion")
+                        .WithMany()
+                        .HasForeignKey("NotionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("LevelCheck");
+
+                    b.Navigation("Notion");
+                });
+
             modelBuilder.Entity("MonProfAI.Domain.Entities.Notion", b =>
                 {
                     b.HasOne("MonProfAI.Domain.Entities.Chapter", "Chapter")
@@ -1516,6 +1659,11 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Navigation("Hints");
 
                     b.Navigation("Result");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.LevelCheck", b =>
+                {
+                    b.Navigation("Questions");
                 });
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.Notion", b =>

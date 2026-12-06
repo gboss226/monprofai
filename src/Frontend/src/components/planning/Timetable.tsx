@@ -395,6 +395,11 @@ export function Timetable() {
           onSave={save}
           onDelete={editing.event || editing.test ? remove : undefined}
           onStart={editing.test || editing.event?.kind === 'paul' || (editing.event && isTestEvent(editing.event)) ? start : undefined}
+          onDiagnostic={
+            editing.test?.subject
+              ? () => navigate(`/diagnostic?matiere=${encodeURIComponent(editing.test!.subject)}`)
+              : undefined
+          }
         />
       )}
     </section>

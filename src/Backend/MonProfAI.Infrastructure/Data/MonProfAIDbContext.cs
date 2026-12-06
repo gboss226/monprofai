@@ -28,6 +28,8 @@ public class MonProfAIDbContext : DbContext
     public DbSet<Flashcard> Flashcards => Set<Flashcard>();
     public DbSet<Diagnostic> Diagnostics => Set<Diagnostic>();
     public DbSet<DiagnosticQuestion> DiagnosticQuestions => Set<DiagnosticQuestion>();
+    public DbSet<LevelCheck> LevelChecks => Set<LevelCheck>();
+    public DbSet<LevelCheckQuestion> LevelCheckQuestions => Set<LevelCheckQuestion>();
     public DbSet<StudyPlan> StudyPlans => Set<StudyPlan>();
     public DbSet<StudyPlanItem> StudyPlanItems => Set<StudyPlanItem>();
     public DbSet<CoursePlan> CoursePlans => Set<CoursePlan>();
@@ -225,6 +227,32 @@ public class MonProfAIDbContext : DbContext
             entity.Property(e => e.Question).IsRequired().HasMaxLength(1000);
             entity.Property(e => e.ChoicesJson).IsRequired().HasMaxLength(2000);
             entity.Property(e => e.Explanation).IsRequired().HasMaxLength(1000);
+        });
+
+        // Diagnostic of a subject or a chapter.
+        modelBuilder.Entity<LevelCheck>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.SubjectCode).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt });
+        });
+
+        modelBuilder.Entity<LevelCheckQuestion>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.LevelCheck).WithMany(d => d.Questions).HasForeignKey(e => e.LevelCheckId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Notion).WithMany().HasForeignKey(e => e.NotionId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Kind).IsRequired().HasMaxLength(10);
+            entity.Property(e => e.Question).IsRequired().HasMaxLength(1000);
+            entity.Property(e => e.ChoicesJson).HasMaxLength(2000);
+            entity.Property(e => e.ChoiceErrorsJson).HasMaxLength(200);
+            entity.Property(e => e.ExpectedAnswer).HasMaxLength(500);
+            entity.Property(e => e.Explanation).IsRequired().HasMaxLength(1000);
+            entity.Property(e => e.Answer).HasMaxLength(1000);
+            entity.Property(e => e.ErrorType).HasMaxLength(20);
+            entity.Property(e => e.Feedback).HasMaxLength(1000);
         });
 
         modelBuilder.Entity<StudyPlan>(entity =>

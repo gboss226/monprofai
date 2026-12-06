@@ -24,6 +24,7 @@ export function EventEditor({
   onSave,
   onDelete,
   onStart,
+  onDiagnostic,
   onClose,
 }: {
   initial: EditorInput
@@ -38,6 +39,8 @@ export function EventEditor({
   onDelete?: () => Promise<void>
   /** « Commencer maintenant » (a session with Paul) or « Réviser avec Paul » (a test). */
   onStart?: () => void
+  /** A test: the diagnostic of its subject. */
+  onDiagnostic?: () => void
   onClose: () => void
 }) {
   const [form, setForm] = useState<EditorInput>(initial)
@@ -288,6 +291,11 @@ export function EventEditor({
           {onStart && (
             <button type="button" onClick={onStart} className="rounded-lg border border-teal-600 px-4 py-2 text-[15px] font-semibold text-teal-800">
               {test || (form.kind === 'cours' && !form.weekly) ? 'Réviser avec Paul' : 'Commencer maintenant'}
+            </button>
+          )}
+          {onDiagnostic && (
+            <button type="button" onClick={onDiagnostic} className="rounded-lg border border-slate-300 px-4 py-2 text-[15px] text-slate-700 hover:bg-slate-50">
+              Faire le diagnostic
             </button>
           )}
           {onDelete && (
