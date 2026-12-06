@@ -23,7 +23,7 @@ public class DevDataSeederTests
         var result = await NewSeeder(db).SeedAsync();
 
         var notionCount = DevSeedData.Chapters.Sum(c => c.Notions.Count);
-        Assert.Equal(1, result.SubjectsCreated);
+        Assert.Equal(DevSeedData.Subjects.Count, result.SubjectsCreated);
         Assert.Equal(DevSeedData.Chapters.Count, result.ChaptersCreated);
         Assert.Equal(notionCount, result.NotionsCreated);
         Assert.Equal(DevSeedData.Prerequisites.Count, result.PrerequisitesCreated);
@@ -47,7 +47,7 @@ public class DevDataSeederTests
         var second = await NewSeeder(secondDb).SeedAsync();
 
         Assert.Equal(0, second.Total);
-        Assert.Equal(1, await secondDb.Subjects.CountAsync());
+        Assert.Equal(DevSeedData.Subjects.Count, await secondDb.Subjects.CountAsync());
         Assert.Equal(DevSeedData.Chapters.Count, await secondDb.Chapters.CountAsync());
         Assert.Equal(DevSeedData.Prerequisites.Count, await secondDb.NotionPrerequisites.CountAsync());
         Assert.Equal(DevSeedData.Students.Count, await secondDb.Users.CountAsync());
