@@ -57,17 +57,23 @@ public sealed class DevDataSeeder
     {
         int subjectsCreated = 0, chaptersCreated = 0, notionsCreated = 0;
 
-        var subject = await _db.Subjects.SingleOrDefaultAsync(s => s.Code == DevSeedData.SubjectCode, cancellationToken);
-        if (subject is null)
+        var codes = DevSeedData.Subjects.Select(s => s.Code).ToList();
+        var subjects = await _db.Subjects.Where(s => codes.Contains(s.Code)).ToDictionaryAsync(s => s.Code, cancellationToken);
+        foreach (var data in DevSeedData.Subjects)
         {
-            subject = new Subject { Code = DevSeedData.SubjectCode };
-            _db.Subjects.Add(subject);
-            subjectsCreated++;
+            if (!subjects.TryGetValue(data.Code, out var subject))
+            {
+                subject = new Subject { Code = data.Code };
+                _db.Subjects.Add(subject);
+                subjects[data.Code] = subject;
+                subjectsCreated++;
+            }
+            subject.Name = data.Name;
         }
-        subject.Name = DevSeedData.SubjectName;
 
+        var subjectIds = subjects.Values.Select(s => s.Id).ToList();
         var existingChapters = await _db.Chapters
-            .Where(c => c.SubjectId == subject.Id)
+            .Where(c => subjectIds.Contains(c.SubjectId))
             .Include(c => c.Notions)
             .ToListAsync(cancellationToken);
 
@@ -75,8 +81,9 @@ public sealed class DevDataSeeder
 
         foreach (var chapterData in DevSeedData.Chapters)
         {
+            var subject = subjects[chapterData.Subject];
             var chapter = existingChapters.SingleOrDefault(c =>
-                c.SchoolLevel == chapterData.Level && c.Order == chapterData.Order);
+                c.SubjectId == subject.Id && c.SchoolLevel == chapterData.Level && c.Order == chapterData.Order);
             if (chapter is null)
             {
                 chapter = new Chapter { Subject = subject, SchoolLevel = chapterData.Level, Order = chapterData.Order };
