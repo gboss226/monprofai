@@ -1,5 +1,3 @@
-import { Flashcard } from '../api/flashcards'
-
 /** A file name without accents or spaces. */
 export function fileName(title: string, extension: string) {
   const slug = title
@@ -9,47 +7,6 @@ export function fileName(title: string, extension: string) {
     .replace(/^-|-$/g, '')
     .toLowerCase()
   return `flashcards-${slug || 'monprofai'}.${extension}`
-}
-
-function download(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-/** Our Markdown + $...$ to Anki's HTML + MathJax (\(...\) and \[...\]). */
-export function toAnkiHtml(text: string) {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\$\$([\s\S]+?)\$\$/g, (_, f) => `\\[${f}\\]`)
-    .replace(/\$([^$\n]+?)\$/g, (_, f) => `\\(${f}\\)`)
-    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-    .replace(/\t/g, ' ')
-    .replace(/\r?\n/g, '<br>')
-}
-
-/**
- * A text file that Anki imports directly (Fichier → Importer): one note per line, front, back and tags separated by
- * tabs, formulas rendered by Anki's MathJax.
- */
-export function exportAnki(cards: Flashcard[], title: string) {
-  const tag = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '_')
-  const lines = [
-    '#separator:tab',
-    '#html:true',
-    '#notetype:Basic',
-    `#deck:MonProfIA::${title.replace(/[\t\n]/g, ' ')}`,
-    '#tags column:3',
-    ...cards.map((c) => [toAnkiHtml(c.front), toAnkiHtml(c.back), `MonProfIA ${tag(c.notionTitle)} ${c.kind}`].join('\t')),
-  ]
-  download(new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' }), fileName(title, 'txt'))
 }
 
 /** Card size in the PDF, in millimetres, and the grid of an A4 page. */

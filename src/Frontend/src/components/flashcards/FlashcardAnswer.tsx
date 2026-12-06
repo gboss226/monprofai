@@ -93,10 +93,7 @@ export function FlashcardAnswer({ cardId, onChecked }: { cardId: string; onCheck
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white px-3 py-3 sm:px-4" aria-label="Ta réponse">
-      <p className="px-1 text-[13px] text-slate-600">
-        <span className="font-semibold text-slate-900">Ta réponse</span> · facultatif, Paul la corrige
-      </p>
-      <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Comment répondre">
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Comment répondre">
         {tab('taper', 'Taper', <KeyboardIcon />)}
         {tab('main', 'Écrire à la main', <PenIcon size={16} />)}
         {tab('photo', 'Photo', <CameraIcon size={16} />)}

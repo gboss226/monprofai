@@ -98,12 +98,10 @@ export function ReviewScreen({
             <div className={flipped ? 'text-[17px] text-slate-600' : 'text-[24px] text-slate-900'}>
               <MathMarkdown content={card.front} />
             </div>
-            {flipped ? (
+            {flipped && (
               <div className="mt-4 w-full rounded-xl px-5 py-4 text-[18px]" style={{ background: color.soft, color: color.text }}>
                 <MathMarkdown content={card.back} />
               </div>
-            ) : (
-              <p className="mt-6 text-[14px] text-slate-600">Réfléchis à ta réponse, puis retourne la carte.</p>
             )}
           </div>
         </div>
@@ -118,24 +116,31 @@ export function ReviewScreen({
                 </div>
               </div>
             )}
-            <div className="flex justify-center gap-3">
-              <button
-                onClick={() => onAnswer(false)}
-                className={`rounded-lg border border-rose-300 bg-rose-50 px-6 py-2.5 font-medium text-rose-800 hover:bg-rose-100 ${
-                  check && check.verdict !== 'juste' ? 'ring-2 ring-rose-400 ring-offset-2' : ''
-                }`}
-              >
-                À revoir
-              </button>
-              <button
-                onClick={() => onAnswer(true)}
-                className={`rounded-lg bg-emerald-600 px-6 py-2.5 font-semibold text-white hover:bg-emerald-700 ${
-                  check?.verdict === 'juste' ? 'ring-2 ring-emerald-400 ring-offset-2' : ''
-                }`}
-              >
-                Je savais ✓
-              </button>
-            </div>
+            {check ? (
+              // Paul has checked: his verdict says whether the card is known, so one button moves on.
+              <div className="flex flex-col items-center gap-1.5">
+                <button
+                  onClick={() => onAnswer(check.verdict === 'juste')}
+                  autoFocus
+                  className="h-11 w-full max-w-xs rounded-lg bg-blue-700 font-semibold text-white shadow-sm hover:bg-blue-800"
+                >
+                  Suivant
+                </button>
+                {check.verdict !== 'juste' && <p className="text-[13px] text-slate-500">Cette carte reviendra pour que tu la revoies.</p>}
+              </div>
+            ) : (
+              <div className="flex justify-center gap-3">
+                <button
+                  onClick={() => onAnswer(false)}
+                  className="rounded-lg border border-rose-300 bg-rose-50 px-6 py-2.5 font-medium text-rose-800 hover:bg-rose-100"
+                >
+                  À revoir
+                </button>
+                <button onClick={() => onAnswer(true)} className="rounded-lg bg-emerald-600 px-6 py-2.5 font-semibold text-white hover:bg-emerald-700">
+                  Je savais ✓
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <>
@@ -144,7 +149,6 @@ export function ReviewScreen({
                 Voir la réponse
                 <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-sans text-[11px] font-normal text-blue-100">Espace</kbd>
               </button>
-              <p className="mt-3 text-[13px] text-slate-600">ou réponds ci-dessous : tape, écris à la main ou envoie une photo</p>
             </div>
             <FlashcardAnswer key={card.id} cardId={card.id} onChecked={onChecked} />
           </>

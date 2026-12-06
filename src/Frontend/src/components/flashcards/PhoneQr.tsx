@@ -1,6 +1,6 @@
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { openedLocally, openPhotoDrop, takePhotoDrop } from '../../api/photoDrops'
+import { openPhotoDrop, takePhotoDrop } from '../../api/photoDrops'
 
 type State = { kind: 'loading' } | { kind: 'ready'; qr: string; url: string } | { kind: 'received' } | { kind: 'expired' } | { kind: 'error' }
 
@@ -69,11 +69,6 @@ export function PhoneQr({ onPhoto }: { onPhoto: (photo: Blob) => void }) {
       {state.kind === 'expired' && <p className="text-[13px] text-slate-600">Le QR code a expiré.</p>}
       {state.kind === 'error' && <p className="text-[13px] text-red-700">Le QR code n’a pas pu être préparé.</p>}
       {state.kind === 'ready' && <p className="mt-3 text-[13px] leading-snug text-slate-700">Scanne pour prendre la photo avec ton téléphone</p>}
-      {state.kind === 'ready' && openedLocally() && (
-        <p className="mt-1 text-[11px] leading-snug text-slate-400">
-          Ouvre MonProfIA avec l’adresse réseau de l’ordinateur : le téléphone ne peut pas ouvrir « localhost ».
-        </p>
-      )}
       {state.kind !== 'ready' && state.kind !== 'loading' && again}
     </div>
   )

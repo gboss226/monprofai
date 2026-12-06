@@ -5,7 +5,7 @@ import { Flashcard, FlashcardCheck, generateFlashcards, KIND_LABELS, listFlashca
 import { findNotion, getReferential } from '../api/notions'
 import { FlashcardFace } from '../components/FlashcardFace'
 import { ReviewScreen } from '../components/flashcards/ReviewScreen'
-import { exportAnki, exportPdf } from '../flashcards/exportDeck'
+import { exportPdf } from '../flashcards/exportDeck'
 
 const errorMessage = (error: unknown) =>
   isAxiosError(error) && typeof error.response?.data?.message === 'string'
@@ -14,7 +14,7 @@ const errorMessage = (error: unknown) =>
 
 /**
  * The student's flashcards on a notion: made by the tutor, reviewed on screen (the card turns over, then "je savais"
- * or "à revoir" moves it in its Leitner box), downloaded as a printable PDF or exported to Anki.
+ * or "à revoir" moves it in its Leitner box) and downloaded as a printable PDF.
  */
 export function Flashcards() {
   const { notionId = '' } = useParams<{ notionId: string }>()
@@ -209,13 +209,6 @@ export function Flashcards() {
                 className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
               >
                 {exporting ? 'Création du PDF…' : '⬇ Télécharger en PDF'}
-              </button>
-              <button
-                onClick={() => exportAnki(cards, title ?? 'Flashcards')}
-                className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
-                title="Fichier texte à importer dans Anki (Fichier → Importer)"
-              >
-                Exporter pour Anki
               </button>
               <button
                 onClick={() => generate(true)}
