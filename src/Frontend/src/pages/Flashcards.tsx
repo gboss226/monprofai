@@ -181,13 +181,13 @@ export function Flashcards() {
                     <h2 className="text-lg font-semibold text-slate-900">
                       {queue ? 'Bravo, séance terminée !' : due.length > 0 ? `${due.length} carte${due.length > 1 ? 's' : ''} à réviser` : 'Tout est révisé ✨'}
                     </h2>
-                    <p className="text-sm text-slate-600">
-                      {queue
-                        ? `${knownCount} carte${knownCount > 1 ? 's' : ''} sue${knownCount > 1 ? 's' : ''}. Les cartes sues reviennent plus tard, les autres demain.`
-                        : due.length === 0 && nextDue
-                          ? `Prochaine carte à revoir le ${nextDue.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}.`
-                          : 'Les cartes que tu sais reviennent de plus en plus tard (1, 3, 7 puis 14 jours).'}
-                    </p>
+                    {(queue || (due.length === 0 && nextDue)) && (
+                      <p className="text-sm text-slate-600">
+                        {queue
+                          ? `${knownCount} carte${knownCount > 1 ? 's' : ''} sue${knownCount > 1 ? 's' : ''}. Les cartes sues reviennent plus tard, les autres demain.`
+                          : `Prochaine carte à revoir le ${nextDue!.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}.`}
+                      </p>
+                    )}
                   </div>
                   {due.length > 0 && (
                     <button onClick={() => startReview(false)} className="rounded-full bg-violet-600 px-5 py-2 font-semibold text-white hover:bg-violet-700">
@@ -218,9 +218,6 @@ export function Flashcards() {
                 {generating ? 'Nouvelles cartes en préparation…' : '↻ Refaire les cartes'}
               </button>
             </section>
-            <p className="-mt-4 text-xs text-slate-500">
-              Le PDF tient 8 cartes par page A4 : une page de questions, puis les réponses, à imprimer en recto verso et à découper.
-            </p>
 
             {/* The whole deck: these faces are also the ones captured for the PDF. */}
             <section aria-label="Toutes les cartes">
