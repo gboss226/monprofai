@@ -207,15 +207,22 @@ function OwnChapterItem({
       </button>
       {open && (
         <div className="mb-4 rounded-xl bg-slate-50 px-4 py-3">
-          <ChapterSupports compact documents={c.documents} target={{ studentChapterId: c.id }} onChange={onDocuments} />
-          <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-slate-200 pt-3">
-            <Link to={`/cours?chapitre=${c.id}`} className="rounded-lg bg-blue-700 px-4 py-2 text-[15px] font-semibold text-white hover:bg-blue-800">
-              Commencer le cours
-            </Link>
-            <button type="button" onClick={onRemove} className="text-[14px] text-red-700 underline">
-              Supprimer le chapitre
-            </button>
-          </div>
+          <ChapterSupports
+            compact
+            documents={c.documents}
+            target={{ studentChapterId: c.id }}
+            onChange={onDocuments}
+            before={
+              <Link to={`/cours?chapitre=${c.id}`} className="rounded-lg bg-blue-700 px-3 py-1.5 text-[14px] font-semibold text-white hover:bg-blue-800">
+                Démarrer le cours
+              </Link>
+            }
+            after={
+              <button type="button" onClick={onRemove} className="text-[14px] text-red-700 underline">
+                Supprimer le chapitre
+              </button>
+            }
+          />
         </div>
       )}
     </li>
