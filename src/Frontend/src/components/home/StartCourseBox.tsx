@@ -11,6 +11,8 @@ export interface CourseStart {
   images?: { data: string }[]
   /** The teacher's course, uploaded on the home page: joined to the course by this first message. */
   documents?: { id: string; fileName: string }[]
+  /** A test from Réviser: the length he chose, which Paul's exam timer keeps. */
+  minutes?: number
 }
 
 const MAX_LENGTH = 2000

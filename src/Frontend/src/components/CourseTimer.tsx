@@ -11,7 +11,12 @@ export interface TimerState {
   pausedAt: number | null
   /** The end was already handled (message to the tutor or notice): not again after a reload. */
   ended: boolean
+  /** Set by Paul while he is still writing the exercise: it starts once his answer is complete. */
+  waiting?: boolean
 }
+
+/** Starts a timer that was waiting for the exercise, from now. */
+export const startTimer = (t: TimerState): TimerState => (t.waiting ? { ...t, waiting: false, startedAt: Date.now(), pausedAt: null } : t)
 
 export const totalMs = (t: TimerState) => t.parts.reduce((sum, p) => sum + p.minutes, 0) * 60_000
 export const elapsedMs = (t: TimerState, now = Date.now()) => Math.max(0, (t.pausedAt ?? now) - t.startedAt)
@@ -63,15 +68,20 @@ interface Props {
 /** The countdown shown to the student, with the current part of an exam. He can pause it or turn it off. */
 export function CourseTimer({ timer, onPause, onResume, onDisable, onEnd, className = '' }: Props) {
   const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    if (timer.pausedAt) return
-    const id = window.setInterval(() => setNow(Date.now()), 500)
-    return () => window.clearInterval(id)
-  }, [timer.pausedAt])
-
   const total = totalMs(timer)
-  const elapsed = elapsedMs(timer, now)
-  const over = elapsed >= total
+  useEffect(() => {
+    if (timer.pausedAt || timer.waiting) return
+    const id = window.setInterval(() => setNow(Date.now()), 500)
+    // In a background tab the interval slows down: the end is also set on its own, to the second.
+    const end = window.setTimeout(() => setNow(Date.now()), Math.max(0, timer.startedAt + total - Date.now()) + 50)
+    return () => {
+      window.clearInterval(id)
+      window.clearTimeout(end)
+    }
+  }, [timer.pausedAt, timer.waiting, timer.startedAt, total])
+
+  const elapsed = timer.waiting ? 0 : elapsedMs(timer, now)
+  const over = !timer.waiting && elapsed >= total
   useEffect(() => {
     if (over && !timer.ended) onEnd()
   }, [over, timer.ended, onEnd])
@@ -111,14 +121,15 @@ export function CourseTimer({ timer, onPause, onResume, onDisable, onEnd, classN
       </div>
 
       <div className="mt-1.5 flex items-center gap-2 text-xs">
-        {timer.parts.length > 1 && !over && <span className="text-slate-500">Partie : {clock(part.left)}</span>}
+        {timer.waiting && <span className="text-slate-500">Le chrono démarre dès que Paul a fini d’écrire le sujet.</span>}
+        {timer.parts.length > 1 && !over && !timer.waiting && <span className="text-slate-500">Partie : {clock(part.left)}</span>}
         {over && (
           <span className="text-slate-600">
             {timer.mode === 'indicatif' ? 'Temps indicatif écoulé : prends le temps qu’il te faut.' : 'Temps écoulé.'}
           </span>
         )}
         <span className="flex-1" />
-        {!over && (
+        {!over && !timer.waiting && (
           <button
             type="button"
             onClick={paused ? onResume : onPause}

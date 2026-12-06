@@ -19,7 +19,9 @@ import { NoPlanState } from '../components/coursePlan/NoPlanState'
 import { PlanBar, PlanHighlight } from '../components/coursePlan/PlanBar'
 import { SessionEnd } from '../components/SessionEnd'
 import { TutorPresence } from '../components/TutorPresence'
-import { CourseTimer, pauseTimer, resumeTimer, TimerState } from '../components/CourseTimer'
+import { CourseTimer, pauseTimer, resumeTimer, startTimer, TimerState } from '../components/CourseTimer'
+import { askForNotifications } from '../components/planning/schedule'
+import { chime, fitToMinutes, notifyTimeUp, timeUpMessage } from '../components/timerAlarm'
 import { ExplainableBlocks, notUnderstoodMessage } from '../components/ExplainableBlocks'
 import { StudentSheet } from '../components/StudentSheet'
 import { ArrowLeftIcon, CameraIcon, ClipIcon, MicIcon, SendIcon, SpeakerIcon, SpeakerOffIcon, StopIcon } from '../components/icons'
@@ -62,7 +64,9 @@ const timerKey = (conversationId: string) => `course-timer-${conversationId}`
 function loadTimer(conversationId: string): TimerState | null {
   try {
     const saved = localStorage.getItem(timerKey(conversationId))
-    return saved ? (JSON.parse(saved) as TimerState) : null
+    const timer = saved ? (JSON.parse(saved) as TimerState) : null
+    // Still waiting for the exercise when the page was left: it is written now.
+    return timer ? startTimer(timer) : null
   } catch {
     return null
   }
@@ -158,6 +162,10 @@ export function CoursePage() {
   const [suggestions, setSuggestions] = useState<CourseSuggestion[] | null>(null)
   const sessionStart = useRef(Date.now())
   const [timer, setTimer] = useState<TimerState | null>(null)
+  /** « Le temps est écoulé », from Paul, until the student closes it. */
+  const [timeUp, setTimeUp] = useState<{ title: string; body: string } | null>(null)
+  /** The length the student chose for his test (Réviser · Mode contrôle): Paul's exam timer is fitted to it. */
+  const chosenMinutes = useRef((location.state as { start?: CourseStart } | null)?.start?.minutes ?? null)
   const timerLoaded = useRef(false)
   /** Exercises for which the student already chose (or skipped) a timer. */
   const [chronoChosen, setChronoChosen] = useState<Set<string>>(() => new Set())
@@ -356,19 +364,25 @@ export function CoursePage() {
               }
               if (event.etape) highlightStep(event.etape, event.changement)
             }
-            else if (event.type === 'chrono')
+            else if (event.type === 'chrono') {
+              const parts = event.action === 'demarrer' ? event.parties.map((p) => ({ label: p.libelle, minutes: p.minutes })) : []
+              // A new timer hides the last « temps écoulé »; Paul stopping the one that just ended keeps it.
+              if (event.action === 'demarrer') setTimeUp(null)
               setTimer(
                 event.action === 'demarrer'
                   ? {
                       mode: event.mode,
                       label: event.libelle,
-                      parts: event.parties.map((p) => ({ label: p.libelle, minutes: p.minutes })),
+                      parts: event.mode === 'examen' && chosenMinutes.current ? fitToMinutes(parts, chosenMinutes.current) : parts,
+                      // It starts once Paul has finished writing (the subject comes in the same answer).
                       startedAt: Date.now(),
+                      waiting: true,
                       pausedAt: null,
                       ended: false,
                     }
                   : null
               )
+            }
             else setExercises((all) => applyCourseEvent(all, event))
           },
         },
@@ -386,6 +400,8 @@ export function CoursePage() {
     } finally {
       abortRef.current = null
       setStreaming(false)
+      // The exercise is written: the timer Paul set during this answer starts now.
+      setTimer((t) => (t ? startTimer(t) : t))
       playback.flush()
       refreshCourse()
     }
@@ -452,6 +468,12 @@ export function CoursePage() {
 
   const onTimerEnd = useCallback(() => {
     setTimer((t) => (t ? { ...t, ended: true } : t))
+    // Paul tells him, even in another tab: a bell, the browser's notification, and his message on the page.
+    if (timer) {
+      chime()
+      notifyTimeUp(timer)
+      setTimeUp(timeUpMessage(timer))
+    }
     // An indicative timer is only a landmark: the student sees it, the tutor is not interrupted.
     if (timer && timer.mode !== 'indicatif')
       sendAuto(
@@ -550,6 +572,7 @@ export function CoursePage() {
   const showChronoChoices = Boolean(openExercise && openExercise.attempts.length === 0 && !timer && !chronoChosen.has(openExercise.id))
 
   const chooseChrono = (message: string) => {
+    if (message !== CHRONO_CHOICES[0].message) askForNotifications()
     if (openExercise) setChronoChosen((all) => new Set(all).add(openExercise.id))
     send(message)
   }
@@ -601,6 +624,23 @@ export function CoursePage() {
 
   return (
     <div className="h-[100dvh] flex flex-col bg-[#f5f6fa]">
+      {timeUp && (
+        <div
+          role="alert"
+          className="fixed right-4 top-4 z-50 flex max-w-sm items-start gap-3 rounded-2xl border border-rose-200 bg-white px-4 py-3 shadow-lg"
+        >
+          <span className="text-2xl" aria-hidden="true">
+            ⏰
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold text-slate-900">{timeUp.title}</p>
+            <p className="mt-0.5 text-[14px] text-slate-700">{timeUp.body}</p>
+          </div>
+          <button onClick={() => setTimeUp(null)} className="rounded-lg bg-slate-900 px-3 py-1.5 text-[13px] font-semibold text-white">
+            OK
+          </button>
+        </div>
+      )}
       <header className="relative z-20 shrink-0 border-b border-slate-200 bg-white">
         <div className="flex items-center gap-3 px-3 py-3 sm:px-6 lg:gap-6">
           <Link

@@ -4,6 +4,7 @@ import { Flashcard, listFlashcards } from '../api/flashcards'
 import { getProgramme, Programme } from '../api/pages'
 import { AppShell, MasteryBar } from '../components/AppShell'
 import { CourseStart } from '../components/home/StartCourseBox'
+import { askForNotifications } from '../components/planning/schedule'
 
 const TEST_MINUTES = [20, 30, 45, 60]
 const SERIES_SHOWN = 6
@@ -43,8 +44,8 @@ export function RevisePage() {
     .slice(0, SERIES_SHOWN)
   const chosen = chapters.find((c) => c.id === chapterId) ?? chapters[0]
 
-  const start = (notionId: string, message: string) => {
-    const state: { start: CourseStart } = { start: { message } }
+  const start = (notionId: string, message: string, minutes?: number) => {
+    const state: { start: CourseStart } = { start: { message, minutes } }
     navigate(`/cours/n/${notionId}`, { state })
   }
 
@@ -79,16 +80,19 @@ export function RevisePage() {
 
         <section aria-labelledby="test-title" className="rounded-xl border border-slate-200 px-5 py-4">
           <h2 id="test-title" className="text-[17px] font-semibold text-slate-900">Mode contrôle</h2>
-          <p className="mt-1 text-[15px] text-slate-600">Paul te donne un sujet comme en classe, chronométré. Pas d’indice pendant le temps : la correction vient à la fin.</p>
+          <p className="mt-1 text-[15px] text-slate-600">Paul te donne un sujet comme en classe, chronométré. Le chrono part quand le sujet est prêt, et Paul te prévient à la fin. Pas d’indice pendant le temps : la correction vient à la fin.</p>
           {chapters.length > 0 ? (
             <form
               className="mt-3 flex flex-wrap items-end gap-3"
               onSubmit={(e) => {
                 e.preventDefault()
                 if (!chosen) return
+                // Paul's message when the time is up reaches him in another tab too.
+                askForNotifications()
                 start(
                   chosen.notions[0].id,
-                  `Je veux un contrôle chronométré de ${minutes} minutes sur le chapitre « ${chosen.title} » (${chosen.subject}), comme un vrai sujet : donne-moi tout le sujet, lance le chrono en mode examen, et corrige à la fin.`
+                  `Je veux un contrôle chronométré de ${minutes} minutes sur le chapitre « ${chosen.title} » (${chosen.subject}), comme un vrai sujet : donne-moi tout le sujet, lance le chrono en mode examen pour ${minutes} minutes en tout, et corrige à la fin.`,
+                  minutes
                 )
               }}
             >
