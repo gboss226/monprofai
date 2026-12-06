@@ -230,26 +230,13 @@ export function Timetable() {
   }
 
   const range = `${week[0].toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} – ${week[6].toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`
-  // The next test: one he noted before, or a class of the timetable named « Contrôle… ».
-  const upcoming = [
-    ...tests.map((t) => ({ date: t.date, text: `${t.subject}, « ${t.topic} »` })),
-    ...(events ?? []).filter(isTestEvent).map((e) => ({ date: e.date!, text: e.title })),
-  ]
-    .filter((t) => t.date >= isoDate(today))
-    .sort((a, b) => a.date.localeCompare(b.date))
 
   return (
     <section aria-labelledby="timetable-title">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="timetable-title" className="text-[17px] font-semibold text-slate-900">
-            Mon emploi du temps
-          </h2>
-          <p className="text-[14px] text-slate-600">
-            Clique sur un créneau pour ajouter un cours (un contrôle : un cours nommé « Contrôle… »), une séance avec Paul ou une activité ; sur
-            la cloche pour un rappel.
-          </p>
-        </div>
+      <h2 id="timetable-title" className="sr-only">
+        Mon emploi du temps
+      </h2>
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap gap-2 print:hidden">
           <button onClick={() => setImporting(true)} className="rounded-lg border border-slate-300 px-3 py-2 text-[14px] text-slate-700 hover:bg-slate-50">
             Importer
@@ -385,11 +372,6 @@ export function Timetable() {
       {!events && !error && <p className="text-slate-500">Chargement…</p>}
       {events && <WeekCalendar days={days} events={events} tests={tests} onSlot={newAt} onOpen={openEvent} onBell={bell} onTest={openTest} />}
 
-      <p className="mt-2 text-[13px] text-slate-600">
-        {upcoming.length > 0
-          ? `Prochain contrôle : ${upcoming[0].text}, ${longDay(upcoming[0].date)}.`
-          : 'Pas de contrôle prévu. Pour en noter un, ajoute un cours en classe une seule fois et appelle-le « Contrôle de… » : Paul t’aidera à le préparer.'}
-      </p>
 
       {importing && (
         <ImportDialog

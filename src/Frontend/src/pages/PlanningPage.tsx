@@ -9,7 +9,7 @@ import { StudyPlanPage } from './StudyPlanPage'
  */
 export function PlanningPage() {
   return (
-    <AppShell title="Mon planning" subtitle="Ton emploi du temps, tes contrôles et ton plan d’étude au même endroit. Paul s’en sert pour préparer tes séances.">
+    <AppShell title="Mon planning">
       <Timetable />
     </AppShell>
   )
