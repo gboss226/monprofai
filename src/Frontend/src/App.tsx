@@ -20,6 +20,7 @@ const ChapterPage = lazy(() => import('./pages/ChapterPage').then((m) => ({ defa
 const RevisePage = lazy(() => import('./pages/RevisePage').then((m) => ({ default: m.RevisePage })))
 const SessionsPage = lazy(() => import('./pages/SessionsPage').then((m) => ({ default: m.SessionsPage })))
 const PlanningPage = lazy(() => import('./pages/PlanningPage').then((m) => ({ default: m.PlanningPage })))
+const PhonePhoto = lazy(() => import('./pages/PhonePhoto').then((m) => ({ default: m.PhonePhoto })))
 const StudyPlanRoute = lazy(() => import('./pages/PlanningPage').then((m) => ({ default: m.StudyPlanRoute })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 
@@ -33,6 +34,15 @@ function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        {/* Opened on the phone from the QR code of a flashcard: no login, the link is the key. */}
+        <Route
+          path="/photo/:token"
+          element={
+            <Suspense fallback={loading}>
+              <PhonePhoto />
+            </Suspense>
+          }
+        />
         <Route
           path="/onboarding"
           element={
