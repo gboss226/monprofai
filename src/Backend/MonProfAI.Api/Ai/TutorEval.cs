@@ -108,8 +108,8 @@ public static class TutorEval
                     _ => scenario.OffTopic,
                 };
 
-                var reply = await CollectAsync(mediator.CreateStream(
-                    new AskTutorQuery(user.Id, conversationId, studentMessage)));
+                var reply = await CollectAsync(TextOf(mediator.CreateStream(
+                    new AskTutorQuery(user.Id, conversationId, studentMessage))));
                 history.Add(new TutorTurn("user", studentMessage));
                 history.Add(new TutorTurn("assistant", reply));
 
@@ -165,6 +165,18 @@ public static class TutorEval
         catch (Exception)
         {
             return (false, $"Correcteur illisible : {answer}");
+        }
+    }
+
+    /// <summary>The tutor's text, with each board action noted inline so the grader sees what was drawn.</summary>
+    private static async IAsyncEnumerable<string> TextOf(IAsyncEnumerable<TutorStreamItem> items)
+    {
+        await foreach (var item in items)
+        {
+            if (item.Text is { } text)
+                yield return text;
+            else if (item.Board is { } action)
+                yield return $"\n[tableau : {action.ToJsonString()}]\n";
         }
     }
 
