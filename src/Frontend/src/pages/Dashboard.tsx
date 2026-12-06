@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getHome, Home } from '../api/home'
 import { getMyProfile } from '../api/learnerProfile'
-import { longDay } from '../components/home/format'
 import { AppShell } from '../components/AppShell'
 import { ProgrammeList } from '../components/home/ProgrammeList'
 import { ResumeCard } from '../components/home/ResumeCard'
@@ -42,17 +41,8 @@ export function Dashboard() {
 
   return (
     <AppShell>
-          <header className="flex flex-wrap items-baseline justify-between gap-2">
+          <header>
             <h1 className="text-2xl font-bold text-slate-900 sm:text-[28px]">Bonjour {firstName}</h1>
-            {home?.nextTest && (
-              <Link
-                to={home.nextTest.conversationId ? `/cours/c/${home.nextTest.conversationId}` : '/planning'}
-                className="text-[15px] text-slate-700 hover:underline"
-              >
-                Contrôle{home.nextTest.subject ? ` de ${home.nextTest.subject}` : ''} <mark className="rounded bg-yellow-200 px-1 text-slate-900">{longDay(home.nextTest.date)}</mark> ·{' '}
-                {home.nextTest.topic}
-              </Link>
-            )}
           </header>
 
           {profile && !profile.onboardingCompleted && (
