@@ -24,6 +24,21 @@ public class MonProfAIDbContext : DbContext
     public DbSet<Exercise> Exercises => Set<Exercise>();
     public DbSet<ExerciseHint> ExerciseHints => Set<ExerciseHint>();
     public DbSet<ExerciseAttempt> ExerciseAttempts => Set<ExerciseAttempt>();
+    public DbSet<ExerciseResult> ExerciseResults => Set<ExerciseResult>();
+    public DbSet<Flashcard> Flashcards => Set<Flashcard>();
+    public DbSet<Diagnostic> Diagnostics => Set<Diagnostic>();
+    public DbSet<DiagnosticQuestion> DiagnosticQuestions => Set<DiagnosticQuestion>();
+    public DbSet<LevelCheck> LevelChecks => Set<LevelCheck>();
+    public DbSet<LevelCheckQuestion> LevelCheckQuestions => Set<LevelCheckQuestion>();
+    public DbSet<StudyPlan> StudyPlans => Set<StudyPlan>();
+    public DbSet<StudyPlanItem> StudyPlanItems => Set<StudyPlanItem>();
+    public DbSet<CoursePlan> CoursePlans => Set<CoursePlan>();
+    public DbSet<CoursePlanStep> CoursePlanSteps => Set<CoursePlanStep>();
+    public DbSet<CourseDocument> CourseDocuments => Set<CourseDocument>();
+    public DbSet<ChapterSheet> ChapterSheets => Set<ChapterSheet>();
+    public DbSet<SchoolTest> SchoolTests => Set<SchoolTest>();
+    public DbSet<ScheduleEvent> ScheduleEvents => Set<ScheduleEvent>();
+    public DbSet<StudentChapter> StudentChapters => Set<StudentChapter>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -88,6 +103,7 @@ public class MonProfAIDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
             entity.Property(e => e.SchoolLevel).IsRequired();
             entity.Property(e => e.StrugglingSubjects).IsRequired();
+            entity.Property(e => e.SeenChapterIds).IsRequired();
             entity.Property(e => e.LearningObjectives).HasMaxLength(1000);
             entity.Property(e => e.OnboardingCompleted).IsRequired();
         });
@@ -171,6 +187,7 @@ public class MonProfAIDbContext : DbContext
         modelBuilder.Entity<Conversation>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.Property(e => e.Subject).HasMaxLength(100);
             entity.HasOne(e => e.User)
                 .WithMany()
                 .HasForeignKey(e => e.UserId)
@@ -179,8 +196,167 @@ public class MonProfAIDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.NotionId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Title).HasMaxLength(120);
             // The history page lists a student's conversations, most recent first.
             entity.HasIndex(e => new { e.UserId, e.UpdatedAt });
+            entity.Property(e => e.Summary).HasMaxLength(2000);
+        });
+
+        // Revision cards. Deleting a user deletes his cards; a notion with cards cannot be deleted.
+        modelBuilder.Entity<Flashcard>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Notion).WithMany().HasForeignKey(e => e.NotionId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Front).IsRequired().HasMaxLength(1000);
+            entity.Property(e => e.Back).IsRequired().HasMaxLength(2000);
+            entity.HasIndex(e => new { e.UserId, e.NotionId, e.Order });
+        });
+
+        // Diagnostic and study plan: same deletion rules.
+        modelBuilder.Entity<Diagnostic>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt });
+        });
+
+        modelBuilder.Entity<DiagnosticQuestion>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Diagnostic).WithMany(d => d.Questions).HasForeignKey(e => e.DiagnosticId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Notion).WithMany().HasForeignKey(e => e.NotionId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Question).IsRequired().HasMaxLength(1000);
+            entity.Property(e => e.ChoicesJson).IsRequired().HasMaxLength(2000);
+            entity.Property(e => e.Explanation).IsRequired().HasMaxLength(1000);
+        });
+
+        // Diagnostic of a subject or a chapter.
+        modelBuilder.Entity<LevelCheck>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.SubjectCode).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt });
+        });
+
+        modelBuilder.Entity<LevelCheckQuestion>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.LevelCheck).WithMany(d => d.Questions).HasForeignKey(e => e.LevelCheckId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Notion).WithMany().HasForeignKey(e => e.NotionId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Kind).IsRequired().HasMaxLength(10);
+            entity.Property(e => e.Question).IsRequired().HasMaxLength(1000);
+            entity.Property(e => e.ChoicesJson).HasMaxLength(2000);
+            entity.Property(e => e.ChoiceErrorsJson).HasMaxLength(200);
+            entity.Property(e => e.ExpectedAnswer).HasMaxLength(500);
+            entity.Property(e => e.Explanation).IsRequired().HasMaxLength(1000);
+            entity.Property(e => e.Answer).HasMaxLength(1000);
+            entity.Property(e => e.ErrorType).HasMaxLength(20);
+            entity.Property(e => e.Feedback).HasMaxLength(1000);
+        });
+
+        modelBuilder.Entity<StudyPlan>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Diagnostic).WithMany().HasForeignKey(e => e.DiagnosticId).OnDelete(DeleteBehavior.SetNull);
+            entity.Property(e => e.Goal).HasMaxLength(200);
+            entity.Property(e => e.SubjectCodes).IsRequired();
+            entity.Property(e => e.NotionOrder).IsRequired();
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt });
+        });
+
+        modelBuilder.Entity<StudyPlanItem>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.StudyPlan).WithMany(p => p.Items).HasForeignKey(e => e.StudyPlanId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Notion).WithMany().HasForeignKey(e => e.NotionId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Reason).IsRequired().HasMaxLength(300);
+        });
+
+        // The plan of a course: deleted with its conversation; a notion cannot be deleted while a plan uses it.
+        modelBuilder.Entity<CoursePlan>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Conversation).WithMany().HasForeignKey(e => e.ConversationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Notion).WithMany().HasForeignKey(e => e.NotionId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Type).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.ExerciseStatement).HasMaxLength(4000);
+            entity.HasIndex(e => new { e.UserId, e.DueDate });
+            entity.HasIndex(e => new { e.ConversationId, e.Status });
+            entity.HasIndex(e => new { e.UserId, e.Status, e.UpdatedAt });
+        });
+
+        modelBuilder.Entity<ChapterSheet>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Chapter).WithMany().HasForeignKey(e => e.ChapterId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Content).IsRequired();
+            entity.HasIndex(e => e.ChapterId).IsUnique();
+        });
+
+        modelBuilder.Entity<SchoolTest>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Subject).IsRequired().HasMaxLength(40);
+            entity.Property(e => e.Topic).IsRequired().HasMaxLength(120);
+            entity.HasIndex(e => new { e.UserId, e.Date });
+        });
+
+        modelBuilder.Entity<ScheduleEvent>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Kind).IsRequired().HasMaxLength(10);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(80);
+            entity.Property(e => e.Subject).HasMaxLength(40);
+            entity.Property(e => e.Location).HasMaxLength(60);
+            entity.HasIndex(e => e.UserId);
+        });
+
+        modelBuilder.Entity<StudentChapter>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Subject).IsRequired().HasMaxLength(40);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(120);
+            entity.HasIndex(e => e.UserId);
+        });
+
+        modelBuilder.Entity<CourseDocument>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Conversation).WithMany().HasForeignKey(e => e.ConversationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Chapter).WithMany().HasForeignKey(e => e.ChapterId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.StudentChapter).WithMany().HasForeignKey(e => e.StudentChapterId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.FileName).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Kind).IsRequired().HasMaxLength(10);
+            entity.Property(e => e.Text).IsRequired();
+            entity.HasIndex(e => e.ConversationId);
+            entity.HasIndex(e => new { e.UserId, e.ChapterId });
+            entity.HasIndex(e => e.StudentChapterId);
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt });
+        });
+
+        modelBuilder.Entity<CoursePlanStep>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Plan).WithMany(p => p.Steps).HasForeignKey(e => e.PlanId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Notion).WithMany().HasForeignKey(e => e.NotionId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Key).IsRequired().HasMaxLength(10);
+            entity.Property(e => e.Kind).IsRequired().HasMaxLength(30);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Reason).IsRequired().HasMaxLength(300);
+            entity.Property(e => e.Result).HasMaxLength(300);
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
+            entity.HasIndex(e => new { e.PlanId, e.Key }).IsUnique();
         });
 
         modelBuilder.Entity<ConversationMessage>(entity =>
@@ -209,6 +385,11 @@ public class MonProfAIDbContext : DbContext
                 .HasForeignKey(e => e.NotionId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.Property(e => e.Statement).IsRequired().HasMaxLength(ExerciseLimits.MaxStatementLength);
+            // A course's exercises outlive the conversation: deleting it only unlinks them.
+            entity.HasOne(e => e.Conversation)
+                .WithMany()
+                .HasForeignKey(e => e.ConversationId)
+                .OnDelete(DeleteBehavior.SetNull);
             entity.Property(e => e.Status).IsRequired();
             entity.HasIndex(e => new { e.UserId, e.CreatedAt });
         });
@@ -236,7 +417,28 @@ public class MonProfAIDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
             entity.Property(e => e.Answer).IsRequired().HasMaxLength(HintLevels.MaxAnswerLength);
             entity.Property(e => e.Feedback).IsRequired();
+            entity.HasOne(e => e.DifficultyNotion)
+                .WithMany()
+                .HasForeignKey(e => e.DifficultyNotionId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(e => e.DifficultyNotionId);
             entity.HasIndex(e => new { e.ExerciseId, e.CreatedAt });
+        });
+
+        modelBuilder.Entity<ExerciseResult>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            // One result per exercise: an exercise ends once, so mastery moves once.
+            entity.HasOne(e => e.Exercise)
+                .WithOne(x => x.Result)
+                .HasForeignKey<ExerciseResult>(e => e.ExerciseId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_ExerciseResults_Counts", "\"HintsUsed\" >= 0 AND \"Attempts\" >= 0");
+                t.HasCheckConstraint("CK_ExerciseResults_Mastery",
+                    "\"MasteryBefore\" BETWEEN 0 AND 1 AND \"MasteryAfter\" BETWEEN 0 AND 1");
+            });
         });
     }
 }

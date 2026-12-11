@@ -1,3 +1,4 @@
+using MonProfAI.Application.UseCases.Programme;
 using System.Text;
 using FluentValidation;
 using MediatR;
@@ -45,7 +46,20 @@ builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ILearnerProfileRepository, LearnerProfileRepository>();
 builder.Services.AddScoped<INotionRepository, NotionRepository>();
 builder.Services.AddScoped<IConversationRepository, ConversationRepository>();
+builder.Services.AddScoped<MonProfAI.Application.UseCases.Tutor.ITutorSessionFactory,
+    MonProfAI.Application.UseCases.Tutor.TutorSessionFactory>();
 builder.Services.AddScoped<IExerciseRepository, ExerciseRepository>();
+builder.Services.AddScoped<IFlashcardRepository, FlashcardRepository>();
+builder.Services.AddScoped<IStudyPlanRepository, StudyPlanRepository>();
+builder.Services.AddScoped<ILevelCheckRepository, LevelCheckRepository>();
+builder.Services.AddScoped<ICoursePlanRepository, CoursePlanRepository>();
+builder.Services.AddScoped<ICourseDocumentRepository, CourseDocumentRepository>();
+builder.Services.AddScoped<IChapterSheetRepository, ChapterSheetRepository>();
+builder.Services.AddScoped<ISchoolTestRepository, SchoolTestRepository>();
+builder.Services.AddScoped<IScheduleRepository, ScheduleRepository>();
+builder.Services.AddScoped<IStudentChapterRepository, StudentChapterRepository>();
+builder.Services.AddSingleton<IDocumentTextExtractor, MonProfAI.Infrastructure.Documents.DocumentTextExtractor>();
+builder.Services.AddSingleton<IPhotoDropStore, MonProfAI.Infrastructure.Services.PhotoDropStore>();
 builder.Services.AddScoped<MonProfAI.Application.UseCases.Exercises.INotionDetector,
     MonProfAI.Application.UseCases.Exercises.AiNotionDetector>();
 builder.Services.AddScoped<DevDataSeeder>();
@@ -150,6 +164,18 @@ app.UseHttpsRedirection();
 app.UseCors("AllowReact");
 app.UseAuthentication();
 app.UseAuthorization();
+// The subject the student chose after logging in: the app is his space for it (see SubjectFocus).
+app.Use(async (context, next) =>
+{
+    var header = context.Request.Headers[SubjectFocus.Header].ToString();
+    string? subject = null;
+    if (!string.IsNullOrWhiteSpace(header))
+    {
+        try { subject = Uri.UnescapeDataString(header); } catch (UriFormatException) { }
+    }
+    using (SubjectFocus.Use(subject))
+        await next();
+});
 app.UseRateLimiter();
 app.MapControllers();
 
