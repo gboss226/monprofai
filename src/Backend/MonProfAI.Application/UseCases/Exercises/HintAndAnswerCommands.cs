@@ -19,7 +19,17 @@ public sealed class HintLockedException : Exception
 
 public sealed record HintDto(int Level, string Title, string Content);
 
-public sealed record AttemptDto(Guid Id, string Answer, bool IsCorrect, string Feedback, DateTime CreatedAt);
+/// <param name="ErrorKind">For a wrong answer in a course: "calcul" or "methode" (null otherwise).</param>
+/// <param name="DifficultyNotion">The notion the mistake points to, when the tutor named one.</param>
+public sealed record AttemptDto(
+    Guid Id, string Answer, bool IsCorrect, string Feedback, DateTime CreatedAt,
+    string? ErrorKind = null, string? DifficultyNotion = null)
+{
+    public static AttemptDto From(ExerciseAttempt a) => new(
+        a.Id, a.Answer, a.IsCorrect, a.Feedback, a.CreatedAt,
+        a.ErrorKind switch { AttemptErrorKind.Calculation => "calcul", AttemptErrorKind.Method => "methode", _ => null },
+        a.DifficultyNotion?.Title);
+}
 
 /// <summary>Shared by the two commands: loading the exercise and calling the model.</summary>
 public abstract class ExerciseAiHandlerBase
@@ -89,7 +99,15 @@ public class UnlockHintCommandHandler : ExerciseAiHandlerBase, IRequestHandler<U
         };
         var status = exercise.Status == ExerciseStatus.Solved ? ExerciseStatus.Solved : ExerciseStatus.InProgress;
         if (await Exercises.AddHintAsync(hint, status, cancellationToken))
+        {
+            // Reading the solution before succeeding ends the exercise as a failure.
+            if (request.Level == HintLevels.Solution && exercise.Status != ExerciseStatus.Solved)
+            {
+                await ExerciseCompletion.FinishAsync(Exercises, exercise, succeeded: false,
+                    hintsUsed: exercise.Hints.Count + 1, attempts: exercise.Attempts.Count, cancellationToken);
+            }
             return ToDto(hint);
+        }
 
         // Unlocked by a concurrent request: show the saved one so both tabs agree.
         var reloaded = await LoadAsync(request.ExerciseId, request.UserId, cancellationToken);
@@ -141,7 +159,14 @@ public class SubmitAnswerCommandHandler : ExerciseAiHandlerBase, IRequestHandler
         var status = isCorrect || exercise.Status == ExerciseStatus.Solved ? ExerciseStatus.Solved : ExerciseStatus.InProgress;
         await Exercises.AddAttemptAsync(attempt, status, cancellationToken);
 
-        return new AttemptDto(attempt.Id, attempt.Answer, attempt.IsCorrect, attempt.Feedback, attempt.CreatedAt);
+        // The first right answer ends the exercise as a success (unless the solution was read before).
+        if (isCorrect)
+        {
+            await ExerciseCompletion.FinishAsync(Exercises, exercise, succeeded: true,
+                hintsUsed: exercise.Hints.Count, attempts: exercise.Attempts.Count + 1, cancellationToken);
+        }
+
+        return AttemptDto.From(attempt);
     }
 
     /// <summary>Reads the verdict on the first line (JUSTE or FAUX) and the message for the student below it.</summary>

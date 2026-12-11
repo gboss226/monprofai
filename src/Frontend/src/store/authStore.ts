@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { getCurrentUser } from '../api/auth'
 import { User } from '../types/auth'
 import { LearnerProfile } from '../types/learnerProfile'
+import { useSubjectStore } from './subjectStore'
 
 // 'unknown' until the server has been asked whether the session cookie is still valid.
 export type AuthStatus = 'unknown' | 'authenticated' | 'anonymous'
@@ -32,6 +33,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   },
 
   logout: () => {
+    // The subject is asked again at the next login.
+    useSubjectStore.getState().setSubject(null)
     set({ user: null, isAuthenticated: false, status: 'anonymous', profile: null })
   },
 

@@ -16,5 +16,7 @@ public enum UserRole
 {
     Student = 0,
     Teacher = 1,
-    Admin = 2
+    Admin = 2,
+    /// <summary>Follows students (see <see cref="ParentLink"/>); has no learner profile.</summary>
+    Parent = 3
 }

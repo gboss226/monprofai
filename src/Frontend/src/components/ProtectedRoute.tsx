@@ -4,9 +4,12 @@ import { useAuthStore } from '../store/authStore'
 
 interface Props {
   children: React.ReactNode
+  /** The page is for parents; the others are for students. */
+  parent?: boolean
 }
 
-export function ProtectedRoute({ children }: Props) {
+export function ProtectedRoute({ children, parent = false }: Props) {
+  const isParent = useAuthStore((state) => state.user?.role === 'Parent')
   const status = useAuthStore((state) => state.status)
   const restoreSession = useAuthStore((state) => state.restoreSession)
 
@@ -28,6 +31,9 @@ export function ProtectedRoute({ children }: Props) {
   if (status === 'anonymous') {
     return <Navigate to="/login" replace />
   }
+
+  // Each account has its own pages.
+  if (isParent !== parent) return <Navigate to={isParent ? '/parent' : '/matiere'} replace />
 
   return <>{children}</>
 }
