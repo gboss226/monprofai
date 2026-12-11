@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import client from '../api/client'
-import { RegisterRequest } from '../types/auth'
+import { AccountType, RegisterRequest } from '../types/auth'
 import { AuthLayout, ErrorBox, Spinner, inputClass, labelClass, submitClass } from '../components/AuthLayout'
 import { PasswordInput } from '../components/PasswordInput'
 import { CheckIcon } from '../components/icons'
@@ -20,6 +20,7 @@ export function Register() {
     password: '',
     passwordConfirm: '',
   })
+  const [role, setRole] = useState<AccountType>('Student')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
@@ -45,6 +46,7 @@ export function Register() {
         email: formData.email,
         fullName: formData.fullName,
         password: formData.password,
+        role,
       } as RegisterRequest)
 
       navigate('/login?registered=true')
@@ -64,10 +66,32 @@ export function Register() {
     formData.passwordConfirm.length > 0 && formData.password !== formData.passwordConfirm
 
   return (
-    <AuthLayout title="Crée ton compte" subtitle="Quelques secondes suffisent pour démarrer.">
+    <AuthLayout title="Crée ton compte" subtitle={role === 'Parent' ? 'Pour suivre le travail de ton enfant.' : 'Quelques secondes suffisent pour démarrer.'}>
       {error && <ErrorBox>{error}</ErrorBox>}
 
       <form onSubmit={handleSubmit} className="space-y-5">
+        <fieldset className="grid grid-cols-2 gap-2">
+          <legend className="sr-only">Type de compte</legend>
+          {(
+            [
+              ['Student', 'Je suis un élève'],
+              ['Parent', 'Je suis un parent'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              type="button"
+              key={value}
+              aria-pressed={role === value}
+              onClick={() => setRole(value)}
+              className={`rounded-lg border-2 px-3 py-2.5 text-[15px] font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-600/20 ${
+                role === value ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
+
         <div>
           <label htmlFor="fullName" className={labelClass}>
             Prénom et nom

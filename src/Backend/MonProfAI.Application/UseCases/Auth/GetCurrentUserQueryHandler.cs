@@ -23,7 +23,8 @@ public class GetCurrentUserQueryHandler : IRequestHandler<GetCurrentUserQuery, C
         {
             Id = user.Id,
             Email = user.Email,
-            FullName = user.FullName
+            FullName = user.FullName,
+            Role = user.Role.ToString()
         };
     }
 }

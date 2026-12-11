@@ -39,12 +39,13 @@ const inWords = (r: DueReminder, now: Date) => {
  */
 export function Reminders() {
   const status = useAuthStore((state) => state.status)
+  const isParent = useAuthStore((state) => state.user?.role === 'Parent')
   const navigate = useNavigate()
   const [events, setEvents] = useState<ScheduleEvent[]>([])
   const [shown, setShown] = useState<DueReminder[]>([])
 
   useEffect(() => {
-    if (status !== 'authenticated') {
+    if (status !== 'authenticated' || isParent) {
       setEvents([])
       return
     }
@@ -56,7 +57,7 @@ export function Reminders() {
       window.clearInterval(every)
       window.removeEventListener(SCHEDULE_CHANGED, load)
     }
-  }, [status])
+  }, [status, isParent])
 
   useEffect(() => {
     const check = () => {

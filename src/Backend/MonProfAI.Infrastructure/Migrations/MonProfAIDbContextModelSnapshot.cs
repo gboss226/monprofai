@@ -910,6 +910,62 @@ namespace MonProfAI.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MonProfAI.Domain.Entities.ParentInvite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildId")
+                        .IsUnique();
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("ParentInvites");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.ParentLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ParentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildId");
+
+                    b.HasIndex("ParentId", "ChildId")
+                        .IsUnique();
+
+                    b.ToTable("ParentLinks");
+                });
+
             modelBuilder.Entity("MonProfAI.Domain.Entities.ScheduleEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1553,6 +1609,36 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Navigation("Notion");
 
                     b.Navigation("PrerequisiteNotion");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.ParentInvite", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.User", "Child")
+                        .WithMany()
+                        .HasForeignKey("ChildId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Child");
+                });
+
+            modelBuilder.Entity("MonProfAI.Domain.Entities.ParentLink", b =>
+                {
+                    b.HasOne("MonProfAI.Domain.Entities.User", "Child")
+                        .WithMany()
+                        .HasForeignKey("ChildId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MonProfAI.Domain.Entities.User", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Child");
+
+                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("MonProfAI.Domain.Entities.ScheduleEvent", b =>

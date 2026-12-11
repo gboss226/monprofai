@@ -50,7 +50,7 @@ public class DevDataSeederTests
         Assert.Equal(DevSeedData.Subjects.Count, await secondDb.Subjects.CountAsync());
         Assert.Equal(DevSeedData.Chapters.Count, await secondDb.Chapters.CountAsync());
         Assert.Equal(DevSeedData.Prerequisites.Count, await secondDb.NotionPrerequisites.CountAsync());
-        Assert.Equal(DevSeedData.Students.Count, await secondDb.Users.CountAsync());
+        Assert.Equal(DevSeedData.Students.Count + DevSeedData.Parents.Count, await secondDb.Users.CountAsync());
         Assert.Equal(DevSeedData.Students.Count, await secondDb.LearnerProfiles.CountAsync());
     }
 

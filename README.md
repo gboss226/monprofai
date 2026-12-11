@@ -540,6 +540,9 @@ Le seed contient :
 | `lina.terminale@monprofai.test` | `Eleve2026!` | Terminale, maths expertes, découvre les nombres complexes |
 | `noah.sixieme@monprofai.test` | `Eleve2026!` | 6ème, matières : Mathématiques, Français, SVT (donc *Sciences et technologie*) |
 | `sacha.nouveau@monprofai.test` | `Eleve2026!` | Nouveau compte, questionnaire d'accueil pas encore rempli |
+| `adam.2nde@monprofai.test` | `Eleve2026!` | 2nde, bloqué sur les fonctions par une lacune de 3ème |
+| `claire.parent@monprofai.test` | `Eleve2026!` | Compte parent, suit Adam et Lina |
+| `marc.parent@monprofai.test` | `Eleve2026!` | Compte parent, suit Inès |
 
 La commande peut être relancée autant de fois que voulu : elle ne crée pas de doublons. Chaque ligne est retrouvée par sa clé naturelle (code de matière, classe et position du chapitre, position de la notion, email…) et mise à jour. Les comptes de test reprennent donc leur état d'origine, et les autres données de la base ne sont pas modifiées.
 

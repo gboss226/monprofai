@@ -13,10 +13,11 @@ public sealed record SeedResult(
     int PrerequisitesCreated,
     int UsersCreated,
     int ProfilesCreated,
-    int MasteriesCreated)
+    int MasteriesCreated,
+    int ParentsCreated = 0)
 {
     public int Total => SubjectsCreated + ChaptersCreated + NotionsCreated + PrerequisitesCreated
-                        + UsersCreated + ProfilesCreated + MasteriesCreated;
+                        + UsersCreated + ProfilesCreated + MasteriesCreated + ParentsCreated;
 }
 
 /// <summary>
@@ -45,11 +46,12 @@ public sealed class DevDataSeeder
         var (subjects, chapters, notionsByKey, notionsCreated) = await SeedReferentialAsync(cancellationToken);
         var prerequisites = await SeedPrerequisitesAsync(notionsByKey, cancellationToken);
         var (users, profiles, masteries) = await SeedStudentsAsync(notionsByKey, cancellationToken);
+        var parents = await SeedParentsAsync(cancellationToken);
 
         if (transaction is not null)
             await transaction.CommitAsync(cancellationToken);
 
-        return new SeedResult(subjects, chapters, notionsCreated, prerequisites, users, profiles, masteries);
+        return new SeedResult(subjects, chapters, notionsCreated, prerequisites, users, profiles, masteries, parents);
     }
 
     private async Task<(int Subjects, int Chapters, Dictionary<string, Notion> NotionsByKey, int Notions)>
@@ -141,6 +143,40 @@ public sealed class DevDataSeeder
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+        return created;
+    }
+
+    /// <returns>Accounts and links created.</returns>
+    private async Task<int> SeedParentsAsync(CancellationToken cancellationToken)
+    {
+        var created = 0;
+        foreach (var (email, fullName, children) in DevSeedData.Parents)
+        {
+            var parent = await _db.Users.SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
+            if (parent is null)
+            {
+                parent = new User
+                {
+                    Email = email, CreatedAt = DateTime.UtcNow, PasswordHash = _authService.HashPassword(DevSeedData.StudentPassword),
+                };
+                _db.Users.Add(parent);
+                created++;
+            }
+            parent.FullName = fullName;
+            parent.Role = UserRole.Parent;
+            parent.IsActive = true;
+            await _db.SaveChangesAsync(cancellationToken);
+
+            foreach (var childEmail in children)
+            {
+                var child = await _db.Users.SingleAsync(u => u.Email == childEmail, cancellationToken);
+                if (await _db.ParentLinks.AnyAsync(l => l.ParentId == parent.Id && l.ChildId == child.Id, cancellationToken))
+                    continue;
+                _db.ParentLinks.Add(new ParentLink { ParentId = parent.Id, ChildId = child.Id, CreatedAt = DateTime.UtcNow });
+                await _db.SaveChangesAsync(cancellationToken);
+                created++;
+            }
+        }
         return created;
     }
 

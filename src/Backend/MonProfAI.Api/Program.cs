@@ -1,5 +1,7 @@
 using MonProfAI.Application.UseCases.Programme;
+using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
 using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -7,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MonProfAI.Api.Ai;
+using MonProfAI.Api.Controllers;
 using MonProfAI.Application.Behaviors;
 using MonProfAI.Application.Interfaces;
 using MonProfAI.Application.UseCases.Auth;
@@ -58,12 +61,18 @@ builder.Services.AddScoped<IChapterSheetRepository, ChapterSheetRepository>();
 builder.Services.AddScoped<ISchoolTestRepository, SchoolTestRepository>();
 builder.Services.AddScoped<IScheduleRepository, ScheduleRepository>();
 builder.Services.AddScoped<IStudentChapterRepository, StudentChapterRepository>();
+builder.Services.AddScoped<IParentLinkRepository, ParentLinkRepository>();
 builder.Services.AddSingleton<IDocumentTextExtractor, MonProfAI.Infrastructure.Documents.DocumentTextExtractor>();
 builder.Services.AddSingleton<IPhotoDropStore, MonProfAI.Infrastructure.Services.PhotoDropStore>();
 builder.Services.AddScoped<MonProfAI.Application.UseCases.Exercises.INotionDetector,
     MonProfAI.Application.UseCases.Exercises.AiNotionDetector>();
 builder.Services.AddScoped<DevDataSeeder>();
 builder.Services.AddAiTutor(builder.Configuration, builder.Environment.ContentRootPath);
+// Ten tries per quarter of an hour to type a student's code.
+builder.Services.AddRateLimiter(limiter => limiter.AddPolicy(ParentsController.CodeRateLimitPolicy, context =>
+    RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(15) })));
 
 // MediatR with FluentValidation
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblyContaining(typeof(RegisterUserCommand)));
@@ -137,7 +146,7 @@ if (seedMode)
         $"Seed terminé : {result.Total} ligne(s) créée(s) — matières {result.SubjectsCreated}, " +
         $"chapitres {result.ChaptersCreated}, notions {result.NotionsCreated}, " +
         $"prérequis {result.PrerequisitesCreated}, élèves {result.UsersCreated}, " +
-        $"profils {result.ProfilesCreated}, maîtrises {result.MasteriesCreated}.");
+        $"profils {result.ProfilesCreated}, maîtrises {result.MasteriesCreated}, parents {result.ParentsCreated}.");
     return;
 }
 

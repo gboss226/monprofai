@@ -4,7 +4,7 @@ import client from '../api/client'
 import { getMyProfile } from '../api/learnerProfile'
 import { useAuthStore } from '../store/authStore'
 import { useSubjectStore } from '../store/subjectStore'
-import { LoginRequest } from '../types/auth'
+import { LoginRequest, User } from '../types/auth'
 import { AuthLayout, ErrorBox, Spinner, inputClass, labelClass, submitClass } from '../components/AuthLayout'
 import { PasswordInput } from '../components/PasswordInput'
 
@@ -25,13 +25,18 @@ export function Login() {
     setLoading(true)
 
     try {
-      const response = await client.post<{ user: any }>('/auth/login', {
+      const response = await client.post<{ user: User }>('/auth/login', {
         email,
         password,
       } as LoginRequest)
 
       login(response.data.user)
       useSubjectStore.getState().setSubject(null)
+      // A parent has no questionnaire and no subject to pick.
+      if (response.data.user.role === 'Parent') {
+        navigate('/parent')
+        return
+      }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Connexion échouée')
       setLoading(false)
@@ -52,7 +57,7 @@ export function Login() {
   }
 
   return (
-    <AuthLayout title="Bon retour parmi nous" subtitle="Connecte-toi pour reprendre ton apprentissage.">
+    <AuthLayout title="Bon retour parmi nous" subtitle="Connecte-toi pour continuer.">
       {justRegistered && !error && (
         <div role="status" className="mb-5 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800">
           Ton compte est créé ! Connecte-toi pour commencer.

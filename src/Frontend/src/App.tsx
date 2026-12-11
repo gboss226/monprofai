@@ -24,6 +24,9 @@ const PlanningPage = lazy(() => import('./pages/PlanningPage').then((m) => ({ de
 const PhonePhoto = lazy(() => import('./pages/PhonePhoto').then((m) => ({ default: m.PhonePhoto })))
 const StudyPlanRoute = lazy(() => import('./pages/PlanningPage').then((m) => ({ default: m.StudyPlanRoute })))
 const DiagnosticPage = lazy(() => import('./pages/DiagnosticPage').then((m) => ({ default: m.DiagnosticPage })))
+const ParentHome = lazy(() => import('./pages/ParentHome').then((m) => ({ default: m.ParentHome })))
+const ParentAddChild = lazy(() => import('./pages/ParentHome').then((m) => ({ default: m.ParentAddChild })))
+const ParentChild = lazy(() => import('./pages/ParentChild').then((m) => ({ default: m.ParentChild })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 
 const loading = <p className="p-6 text-gray-500">Chargement…</p>
@@ -152,6 +155,26 @@ function App() {
             </ProtectedRoute>
           }
         />
+        {/* The parents' space: the children they follow, read only. */}
+        {(
+          [
+            ['/parent', <ParentHome />],
+            ['/parent/ajouter', <ParentAddChild />],
+            ['/parent/:childId', <ParentChild tab="suivi" />],
+            ['/parent/:childId/programme', <ParentChild tab="programme" />],
+            ['/parent/:childId/seances', <ParentChild tab="seances" />],
+          ] as const
+        ).map(([path, page]) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <ProtectedRoute parent>
+                <Suspense fallback={loading}>{page}</Suspense>
+              </ProtectedRoute>
+            }
+          />
+        ))}
         <Route path="/" element={<Navigate to="/matiere" replace />} />
       </Routes>
     </Router>
