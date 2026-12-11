@@ -23,7 +23,7 @@ public class DevDataSeederTests
         var result = await NewSeeder(db).SeedAsync();
 
         var notionCount = DevSeedData.Chapters.Sum(c => c.Notions.Count);
-        Assert.Equal(1, result.SubjectsCreated);
+        Assert.Equal(DevSeedData.Subjects.Count, result.SubjectsCreated);
         Assert.Equal(DevSeedData.Chapters.Count, result.ChaptersCreated);
         Assert.Equal(notionCount, result.NotionsCreated);
         Assert.Equal(DevSeedData.Prerequisites.Count, result.PrerequisitesCreated);
@@ -47,11 +47,44 @@ public class DevDataSeederTests
         var second = await NewSeeder(secondDb).SeedAsync();
 
         Assert.Equal(0, second.Total);
-        Assert.Equal(1, await secondDb.Subjects.CountAsync());
+        Assert.Equal(DevSeedData.Subjects.Count, await secondDb.Subjects.CountAsync());
         Assert.Equal(DevSeedData.Chapters.Count, await secondDb.Chapters.CountAsync());
         Assert.Equal(DevSeedData.Prerequisites.Count, await secondDb.NotionPrerequisites.CountAsync());
-        Assert.Equal(DevSeedData.Students.Count, await secondDb.Users.CountAsync());
+        Assert.Equal(DevSeedData.Students.Count + DevSeedData.Parents.Count, await secondDb.Users.CountAsync());
         Assert.Equal(DevSeedData.Students.Count, await secondDb.LearnerProfiles.CountAsync());
+    }
+
+    [Fact]
+    public async Task SeedAsync_FindsANotionByItsKey_WhereverItWas()
+    {
+        // A notion stored somewhere else (an older programme put it in another chapter, at another place) is moved
+        // back, keeping its row and so what students have on it.
+        var databaseName = Guid.NewGuid().ToString();
+        Guid id;
+        await using (var db = NewContext(databaseName))
+        {
+            await NewSeeder(db).SeedAsync();
+            var notion = await db.Notions.SingleAsync(n => n.Key == "3e.litteral.factoriser");
+            var other = await db.Chapters.FirstAsync(c => c.Id != notion.ChapterId);
+            id = notion.Id;
+            notion.ChapterId = other.Id;
+            notion.Order = 99;
+            notion.Title = "Ancien titre";
+            await db.SaveChangesAsync();
+        }
+
+        await using var again = NewContext(databaseName);
+        var result = await NewSeeder(again).SeedAsync();
+
+        var moved = await again.Notions.Include(n => n.Chapter).SingleAsync(n => n.Id == id);
+        var (chapter, order) = DevSeedData.Chapters
+            .SelectMany(c => c.Notions.Select((n, i) => (Chapter: c, Order: i + 1, n.Key)))
+            .Where(x => x.Key == "3e.litteral.factoriser").Select(x => (x.Chapter, x.Order)).Single();
+        Assert.Equal(0, result.NotionsCreated);
+        Assert.Equal(chapter.Title, moved.Chapter.Title);
+        Assert.Equal(order, moved.Order);
+        Assert.NotEqual("Ancien titre", moved.Title);
+        Assert.Equal(DevSeedData.Chapters.Sum(c => c.Notions.Count), await again.Notions.CountAsync());
     }
 
     [Fact]
