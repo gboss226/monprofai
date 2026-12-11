@@ -1,3 +1,4 @@
+using MonProfAI.Application.UseCases.Programme;
 using System.Text;
 using FluentValidation;
 using MediatR;
@@ -163,6 +164,18 @@ app.UseHttpsRedirection();
 app.UseCors("AllowReact");
 app.UseAuthentication();
 app.UseAuthorization();
+// The subject the student chose after logging in: the app is his space for it (see SubjectFocus).
+app.Use(async (context, next) =>
+{
+    var header = context.Request.Headers[SubjectFocus.Header].ToString();
+    string? subject = null;
+    if (!string.IsNullOrWhiteSpace(header))
+    {
+        try { subject = Uri.UnescapeDataString(header); } catch (UriFormatException) { }
+    }
+    using (SubjectFocus.Use(subject))
+        await next();
+});
 app.UseRateLimiter();
 app.MapControllers();
 

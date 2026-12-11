@@ -26,6 +26,9 @@ public class Conversation
     /// <summary>The student's own chapter this course is about: the tutor uses its course material.</summary>
     public Guid? StudentChapterId { get; set; }
 
+    /// <summary>The subject the student was in when he started it (« Mathématiques »); null for older conversations.</summary>
+    public string? Subject { get; set; }
+
     /// <summary>The tutor asked the student for his teacher's course: he does not ask again in this course.</summary>
     public bool SupportAsked { get; set; }
 

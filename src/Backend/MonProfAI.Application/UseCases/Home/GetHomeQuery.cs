@@ -109,6 +109,9 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
         var notions = referential
             .SelectMany(s => s.Chapters.SelectMany(c => c.Notions.Select(n => { n.Chapter = c; c.Subject = s; return n; })))
             .ToDictionary(n => n.Id);
+        // In a subject's space: only what belongs to it (the subject a course was started in, else its notion's).
+        bool InSubject(string? subjectName, Guid? notionId) =>
+            SubjectFocus.Includes(profile, subjectName, notionId is { } id && notions.TryGetValue(id, out var nn) ? nn.Chapter.Subject.Code : null);
         int ChapterNumber(Guid chapterId) =>
             chapters.FirstOrDefault(c => c.Id == chapterId) is { } chapter
                 ? chapters.Where(c => c.SubjectId == chapter.SubjectId).ToList().IndexOf(chapter) + 1
@@ -133,7 +136,7 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
         // Where the latest course stopped.
         ResumeDto? resume = null;
         Guid? currentChapter = null;
-        if ((await _conversations.ListRecentCoursesAsync(request.UserId, null, 1, ct)).FirstOrDefault() is { } course)
+        if ((await _conversations.ListRecentCoursesAsync(request.UserId, null, 20, ct)).FirstOrDefault(c => InSubject(c.Subject, c.NotionId)) is { } course)
         {
             var plan = await _plans.GetCurrentAsync(course.Id, request.UserId, ct);
             var messages = await _conversations.GetLastMessagesAsync(course.Id, 30, ct);
@@ -168,7 +171,7 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
             todo.Add(new("exercice", HomeRules.ExerciseLabel(result.Exercise.Statement), $"{with}, {hints}", true, null));
         }
 
-        var cards = await _flashcards.ListAsync(request.UserId, null, ct);
+        var cards = (await _flashcards.ListAsync(request.UserId, null, ct)).Where(c => InSubject(null, c.NotionId)).ToList();
         var dueCards = cards.Where(c => c.DueAt <= nowUtc).ToList();
         var dueNotion = dueCards.GroupBy(c => c.NotionId).OrderByDescending(g => g.Count()).Select(g => (Guid?)g.Key).FirstOrDefault();
         if (dueCards.Count > 0)
@@ -182,7 +185,7 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
             todo.Add(new("flashcards", "Flashcards révisées", $"{reviewed} carte{(reviewed > 1 ? "s" : "")} aujourd'hui", true, null));
 
         var difficulty = (await _exercises.ListRecentDifficultiesAsync(request.UserId, 20, ct))
-            .Where(a => a.ErrorKind == AttemptErrorKind.Method && a.DifficultyNotionId is { } id && notions.ContainsKey(id)
+            .Where(a => a.ErrorKind == AttemptErrorKind.Method && a.DifficultyNotionId is { } id && notions.ContainsKey(id) && InSubject(null, id)
                         && a.CreatedAt >= nowUtc.AddDays(-DifficultyDays)
                         && (!masteries.TryGetValue(id, out var s) || s < CourseRecommender.Mastered))
             .OrderByDescending(a => a.CreatedAt)
@@ -195,9 +198,12 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
         }
 
         HomeStudyPlanDto? studyPlan = null;
-        if (await _studyPlans.GetLatestPlanAsync(request.UserId, ct) is { } sp)
+        // This week's plan (made again if it is from an earlier week), with the sessions he followed.
+        if (await StudyPlanWeekly.CurrentAsync(_studyPlans, _notions, _profiles, request.UserId, nowUtc, ct) is { } sp)
         {
-            var dto = GetStudyPlanQueryHandler.ToDto(sp, masteries);
+            var followed = PlanWeek.FollowedCourses(
+                await _conversations.ListForUserAsync(request.UserId, ct), PlanWeek.MondayOf(sp.Plan.CreatedAt));
+            var dto = GetStudyPlanQueryHandler.ToDto(sp.Plan, sp.Mastery, followed, sp.Progress);
             var next = dto.Next;
             studyPlan = new HomeStudyPlanDto(dto.Items.Count(i => i.Done), dto.Items.Count, next?.NotionTitle, next?.NotionId, next?.Minutes, next?.Week);
             if (next is not null && difficulty?.DifficultyNotionId != next.NotionId)

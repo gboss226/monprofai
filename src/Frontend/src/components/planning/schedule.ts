@@ -37,11 +37,11 @@ export const DAY_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'sa
  */
 export type EditorKind = ScheduleKind | 'controle'
 
-export const KINDS: { value: EditorKind; label: string; short: string; block: string; dot: string }[] = [
-  { value: 'cours', label: 'Cours en classe', short: 'Cours', block: 'border-blue-300 bg-blue-50 text-blue-950', dot: 'bg-blue-600' },
-  { value: 'paul', label: 'Séance avec Paul', short: 'Paul', block: 'border-teal-300 bg-teal-50 text-teal-950', dot: 'bg-teal-600' },
-  { value: 'autre', label: 'Autre activité', short: 'Autre', block: 'border-orange-300 bg-orange-50 text-orange-950', dot: 'bg-orange-500' },
-  { value: 'controle', label: 'Contrôle', short: 'Contrôle', block: 'border-red-300 bg-red-50 text-red-900', dot: 'bg-red-600' },
+export const KINDS: { value: EditorKind; label: string; short: string; block: string; dot: string; accent: string }[] = [
+  { value: 'cours', label: 'Cours en classe', short: 'Cours', block: 'border-blue-300 bg-blue-50 text-blue-950', dot: 'bg-blue-600', accent: 'border-l-blue-600 bg-blue-50 text-blue-950 hover:bg-blue-100' },
+  { value: 'paul', label: 'Séance avec Paul', short: 'Paul', block: 'border-teal-300 bg-teal-50 text-teal-950', dot: 'bg-teal-600', accent: 'border-l-teal-600 bg-teal-50 text-teal-950 hover:bg-teal-100' },
+  { value: 'autre', label: 'Autre activité', short: 'Autre', block: 'border-orange-300 bg-orange-50 text-orange-950', dot: 'bg-orange-500', accent: 'border-l-orange-500 bg-orange-50 text-orange-950 hover:bg-orange-100' },
+  { value: 'controle', label: 'Contrôle', short: 'Contrôle', block: 'border-red-300 bg-red-50 text-red-900', dot: 'bg-red-600', accent: 'border-l-red-600 bg-red-50 text-red-900 hover:bg-red-100' },
 ]
 
 /** The words that make a class a test (as the server reads them): « Contrôle de maths », « DS », « interro »… */

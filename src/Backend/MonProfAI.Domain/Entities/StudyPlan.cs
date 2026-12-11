@@ -60,6 +60,15 @@ public class StudyPlan
     /// <summary>What the student is aiming at, in his words (a test on Friday, the brevet…). Optional.</summary>
     public string? Goal { get; set; }
 
+    /// <summary>The subjects the plan is for (codes, e.g. « maths »). Empty: all his subjects.</summary>
+    public List<string> SubjectCodes { get; set; } = new();
+
+    /// <summary>
+    /// The notions the student moved in his plan, in the order he wants them (first: first); the others come after, as
+    /// the plan decides. Kept from week to week when the plan is made again.
+    /// </summary>
+    public List<Guid> NotionOrder { get; set; } = new();
+
     public DateTime CreatedAt { get; set; }
 
     public ICollection<StudyPlanItem> Items { get; set; } = new List<StudyPlanItem>();

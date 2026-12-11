@@ -15,4 +15,13 @@ public interface IStudyPlanRepository
 
     /// <summary>The student's latest plan with its items and their notions (chapter included), or null.</summary>
     Task<StudyPlan?> GetLatestPlanAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The student's latest plan for a subject (code) with its items and their notions, or null. A plan made for every
+    /// subject (older plans) counts for each. <paramref name="subjectCode"/> null: his latest plan, whatever its subject.
+    /// </summary>
+    Task<StudyPlan?> GetLatestPlanForAsync(Guid userId, string? subjectCode, CancellationToken cancellationToken = default);
+
+    /// <summary>His plan for the same subject made just before <paramref name="before"/> (the week before), or null.</summary>
+    Task<StudyPlan?> GetPlanBeforeAsync(Guid userId, string? subjectCode, DateTime before, CancellationToken cancellationToken = default);
 }

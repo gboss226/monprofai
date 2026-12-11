@@ -3,6 +3,7 @@ using MediatR;
 using MonProfAI.Application.Interfaces;
 using MonProfAI.Application.UseCases.CoursePlans;
 using MonProfAI.Application.UseCases.Home;
+using MonProfAI.Application.UseCases.Programme;
 using MonProfAI.Domain.Entities;
 
 namespace MonProfAI.Application.UseCases.Sessions;
@@ -29,11 +30,13 @@ public class ListSessionsQueryHandler : IRequestHandler<ListSessionsQuery, IRead
     private readonly ICoursePlanRepository _plans;
     private readonly ICourseDocumentRepository _documents;
     private readonly INotionRepository _notions;
+    private readonly ILearnerProfileRepository? _profiles;
 
     public ListSessionsQueryHandler(
         IConversationRepository conversations, IExerciseRepository exercises, ICoursePlanRepository plans,
-        ICourseDocumentRepository documents, INotionRepository notions)
+        ICourseDocumentRepository documents, INotionRepository notions, ILearnerProfileRepository? profiles = null)
     {
+        _profiles = profiles;
         _conversations = conversations;
         _exercises = exercises;
         _plans = plans;
@@ -43,13 +46,22 @@ public class ListSessionsQueryHandler : IRequestHandler<ListSessionsQuery, IRead
 
     public async Task<IReadOnlyList<SessionDto>> Handle(ListSessionsQuery request, CancellationToken ct)
     {
-        var chapters = (await _notions.GetReferentialAsync(ct))
+        var referential = await _notions.GetReferentialAsync(ct);
+        var chapters = referential
             .SelectMany(s => s.Chapters.SelectMany(c => c.Notions.Select(n => (n.Id, Chapter: c.Title))))
             .ToDictionary(x => x.Id, x => x.Chapter);
+        var subjects = referential
+            .SelectMany(s => s.Chapters.SelectMany(c => c.Notions.Select(n => (n.Id, s.Code))))
+            .ToDictionary(x => x.Id, x => x.Code);
+        // Only the courses of the subject he is in.
+        var profile = SubjectFocus.Current is not null && _profiles is not null ? await _profiles.GetByUserIdAsync(request.UserId) : null;
 
         var sessions = new List<SessionDto>();
         foreach (var course in await _conversations.ListRecentCoursesAsync(request.UserId, null, Math.Clamp(request.Count, 1, 100), ct))
         {
+            var code = course.NotionId is { } id && subjects.TryGetValue(id, out var sc) ? sc : null;
+            if (!SubjectFocus.Includes(profile, course.Subject, code))
+                continue;
             var messages = await _conversations.GetLastMessagesAsync(course.Id, MessagesRead, ct);
             var exercises = await _exercises.ListForConversationAsync(course.Id, request.UserId, ct);
             var plan = await _plans.GetCurrentAsync(course.Id, request.UserId, ct);

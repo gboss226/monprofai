@@ -19,6 +19,8 @@ import { EditorInput, EventEditor, subjectChoices } from './EventEditor'
 import { downloadICalendar } from './ical'
 import { ImportDialog } from './ImportDialog'
 import { WeekCalendar } from './WeekCalendar'
+import { proposeSlots, Slot } from './slots'
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, PlusIcon, PrinterIcon, UploadIcon } from '../icons'
 import {
   addDays,
   askForNotifications,
@@ -91,6 +93,11 @@ export function Timetable() {
   const [day, setDay] = useState(() => isoDay(new Date()))
   const [editing, setEditing] = useState<Editing | null>(null)
   const [importing, setImporting] = useState(false)
+  const [proposal, setProposal] = useState<{ item: StudyPlanItem; slot: Slot; keep: boolean }[] | null>(null)
+  const [placing, setPlacing] = useState(false)
+
+  // A proposal is for the week shown.
+  useEffect(() => setProposal(null), [monday])
 
   const loadEvents = () =>
     getSchedule()
@@ -143,6 +150,31 @@ export function Timetable() {
   }
   const placedFor = (item: StudyPlanItem) => placements.get(item.id)
   const doneCount = plan?.items.filter((i) => i.done).length ?? 0
+
+  // --- Free slots for the sessions of the week that are not placed yet.
+  const unplaced = planItems.filter((i) => !i.done && !placedFor(i))
+  const weekOver = isoDate(week[6]) < isoDate(today)
+  const propose = () => {
+    const slots = proposeSlots(unplaced, week, events ?? [])
+    setProposal(unplaced.filter((i) => slots.has(i.id)).map((item) => ({ item, slot: slots.get(item.id)!, keep: true })))
+  }
+  const placeAll = async () => {
+    if (!proposal) return
+    setPlacing(true)
+    try {
+      for (const { item, slot, keep } of proposal) {
+        if (!keep) continue
+        const input = { ...blank(slot.day, slot.start, item.minutes), kind: 'paul' as const, weekly: false, title: item.notionTitle, end: slot.end, reminder: true }
+        replace(await saveScheduleEvent(input as ScheduleEventInput))
+      }
+      if (proposal.some((p) => p.keep)) askForNotifications()
+      setProposal(null)
+    } catch {
+      setError('Certaines séances n’ont pas pu être placées.')
+    } finally {
+      setPlacing(false)
+    }
+  }
 
   // --- Opening the editor.
   const newAt = (d: Date, start: string) => setEditing({ initial: blank(d, start), kinds: ACTIVITY_KINDS })
@@ -236,72 +268,104 @@ export function Timetable() {
       <h2 id="timetable-title" className="sr-only">
         Mon emploi du temps
       </h2>
-      <div className="mb-3 flex flex-wrap items-center justify-end gap-3">
-        <div className="flex flex-wrap gap-2 print:hidden">
-          <button onClick={() => setImporting(true)} className="rounded-lg border border-slate-300 px-3 py-2 text-[14px] text-slate-700 hover:bg-slate-50">
-            Importer
-          </button>
+      {/* Week navigation on the left, actions on the right. */}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2">
+          <div className="flex overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+            <button
+              onClick={() => setMonday(addDays(monday, -7))}
+              className="px-2 py-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+              aria-label="Semaine précédente"
+            >
+              <ChevronLeftIcon />
+            </button>
+            <button
+              onClick={() => setMonday(thisMonday)}
+              disabled={thisWeek}
+              className="border-x border-slate-300 px-3 py-1.5 text-[14px] font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-default disabled:text-slate-400 disabled:hover:bg-white"
+            >
+              Aujourd’hui
+            </button>
+            <button
+              onClick={() => setMonday(addDays(monday, 7))}
+              className="px-2 py-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+              aria-label="Semaine suivante"
+            >
+              <ChevronRightIcon />
+            </button>
+          </div>
+          <p className="text-[17px] font-semibold capitalize text-slate-900" aria-live="polite">
+            {range}
+          </p>
+        </div>
+
+        <div className="ml-auto flex flex-wrap items-center gap-2 print:hidden">
+          <div className="flex overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+            <button
+              onClick={() => setImporting(true)}
+              title="Importer un emploi du temps"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-[14px] text-slate-700 hover:bg-slate-50"
+            >
+              <UploadIcon size={16} className="text-slate-500" />
+              <span className="hidden sm:inline">Importer</span>
+            </button>
+            <button
+              onClick={() => events && downloadICalendar(events, tests)}
+              disabled={!events || (events.length === 0 && tests.length === 0)}
+              title="Un fichier .ics pour Google Agenda, Apple Calendrier, Outlook…"
+              className="flex items-center gap-1.5 border-x border-slate-300 px-3 py-1.5 text-[14px] text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <DownloadIcon size={16} className="text-slate-500" />
+              <span className="hidden sm:inline">Exporter</span>
+            </button>
+            <button
+              onClick={() => window.print()}
+              title="Imprimer la semaine"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-[14px] text-slate-700 hover:bg-slate-50"
+            >
+              <PrinterIcon size={16} className="text-slate-500" />
+              <span className="hidden sm:inline">Imprimer</span>
+            </button>
+          </div>
           <button
-            onClick={() => events && downloadICalendar(events, tests)}
-            disabled={!events || (events.length === 0 && tests.length === 0)}
-            title="Un fichier .ics pour Google Agenda, Apple Calendrier, Outlook…"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-[14px] text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            onClick={() => newAt(phone ? week[day - 1] : firstDay(), '17:00')}
+            className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-[15px] font-semibold text-white shadow-sm hover:bg-blue-700"
           >
-            Exporter (.ics)
-          </button>
-          <button onClick={() => window.print()} className="rounded-lg border border-slate-300 px-3 py-2 text-[14px] text-slate-700 hover:bg-slate-50">
-            Imprimer
-          </button>
-          <button onClick={() => newAt(phone ? week[day - 1] : firstDay(), '17:00')} className="rounded-lg bg-blue-700 px-4 py-2 text-[15px] font-semibold text-white hover:bg-blue-800">
-            + Ajouter
+            <PlusIcon size={17} />
+            Ajouter
           </button>
         </div>
       </div>
 
-      <div className="mb-2 flex flex-wrap items-center gap-2 text-[14px]">
-        <button onClick={() => setMonday(addDays(monday, -7))} className="rounded-lg border border-slate-300 px-2.5 py-1" aria-label="Semaine précédente">
-          ←
-        </button>
-        <button onClick={() => setMonday(addDays(monday, 7))} className="rounded-lg border border-slate-300 px-2.5 py-1" aria-label="Semaine suivante">
-          →
-        </button>
-        {!thisWeek && (
-          <button onClick={() => setMonday(thisMonday)} className="rounded-lg border border-slate-300 px-2.5 py-1">
-            Cette semaine
-          </button>
-        )}
-        <span className="font-medium text-slate-800">{range}</span>
-        <span className="ml-auto flex flex-wrap gap-3 text-[12px] text-slate-600">
-          {KINDS.filter((k) => k.value !== 'controle').map((k) => (
-            <span key={k.value} className="flex items-center gap-1">
-              <span className={`h-2.5 w-2.5 rounded-full ${k.dot}`} aria-hidden="true" />
-              {k.label}
-            </span>
-          ))}
-        </span>
-      </div>
-
       {/* The study plan of the shown week: its sessions, to place in a slot. */}
       {plan !== undefined && (
-        <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 print:hidden" aria-label="Plan d’étude de la semaine">
+        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 print:hidden" aria-label="Plan d’étude de la semaine">
           {plan === null ? (
             <p className="text-[14px] text-emerald-900">
-              <span className="font-semibold">Pas encore de plan d’étude.</span> Fais le{' '}
+              <span className="font-semibold">Pas encore de plan d’étude.</span>{' '}
               <Link to="/plan" className="font-semibold underline">
-                mini-diagnostic
-              </Link>{' '}
-              (2 à 3 min) : Paul te prépare des séances, que tu places ici dans ta semaine.
+                Le créer
+              </Link>
             </p>
           ) : (
             <>
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <p className="text-[14px] font-semibold text-emerald-900">
-                  Plan d’étude{planWeek >= 1 && planItems.length > 0 ? ` · semaine ${planWeek}` : ''}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <p className="text-[15px] font-semibold text-emerald-950">
+                  Plan d’étude{planItems.length > 0 ? (planWeek === 1 ? ' · cette semaine' : planWeek === 2 ? ' · semaine prochaine' : planWeek > 2 ? ` · dans ${planWeek - 1} semaines` : '') : ''}
                 </p>
-                <p className="text-[13px] text-emerald-800">
-                  {doneCount}/{plan.items.length} séances faites · {plan.sessionsPerWeek} × {plan.sessionMinutes} min par semaine
-                </p>
-                <Link to="/plan" className="ml-auto text-[13px] text-emerald-800 underline">
+                <div className="flex items-center gap-2 text-[13px] text-emerald-800">
+                  <span className="h-1.5 w-24 overflow-hidden rounded-full bg-emerald-200" aria-hidden>
+                    <span
+                      className="block h-full rounded-full bg-emerald-600"
+                      style={{ width: `${plan.items.length ? (doneCount / plan.items.length) * 100 : 0}%` }}
+                    />
+                  </span>
+                  <span className="tabular-nums">
+                    {doneCount}/{plan.items.length} séances
+                  </span>
+                  <span className="text-emerald-700/70">· {plan.sessionsPerWeek} × {plan.sessionMinutes} min / sem.</span>
+                </div>
+                <Link to="/plan" className="ml-auto text-[13px] font-medium text-emerald-800 hover:text-emerald-950 hover:underline">
                   Refaire le plan
                 </Link>
               </div>
@@ -318,13 +382,16 @@ export function Timetable() {
                           type="button"
                           onClick={() => !item.done && placeItem(item)}
                           disabled={item.done}
-                          className={`rounded-lg border px-2.5 py-1 text-left text-[13px] ${
+                          className={`rounded-full border px-3 py-1 text-left text-[13px] transition ${
                             item.done
                               ? 'border-emerald-300 bg-white text-emerald-700'
                               : placed
                                 ? 'border-teal-400 bg-teal-50 text-teal-900 hover:bg-teal-100'
-                                : 'border-dashed border-emerald-500 bg-white text-emerald-900 hover:bg-emerald-50'
+                                : late
+                                  ? 'border-dashed border-amber-500 bg-white text-amber-900 hover:bg-amber-50'
+                                  : 'border-dashed border-emerald-500 bg-white text-emerald-900 hover:bg-emerald-50'
                           }`}
+                          title={item.done ? undefined : placed ? 'Voir la séance' : 'Placer cette séance dans ta semaine'}
                         >
                           {item.done ? '✓ ' : ''}
                           <span className="font-semibold">{item.notionTitle}</span>
@@ -335,13 +402,74 @@ export function Timetable() {
                               : placed
                                 ? `${placed.weekly ? DAY_NAMES[placed.dayOfWeek - 1] : new Date(`${placed.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long' })} ${hourLabel(placed.start)}`
                                 : `${item.minutes} min, à placer`}
-                            {late && !item.done ? ' · en retard' : ''}
+                            {late && !item.done ? <span className="font-semibold text-amber-700"> · en retard</span> : ''}
                           </span>
                         </button>
                       </li>
                     )
                   })}
                 </ul>
+              )}
+              {unplaced.length > 0 && !weekOver && !proposal && (
+                <button
+                  type="button"
+                  onClick={propose}
+                  className="mt-3 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-[13px] font-semibold text-white shadow-sm hover:bg-emerald-700"
+                >
+                  Trouver des créneaux pour {unplaced.length > 1 ? `mes ${unplaced.length} séances` : 'ma séance'}
+                </button>
+              )}
+              {proposal && (
+                <div className="mt-3 rounded-lg border border-emerald-200 bg-white p-3">
+                  {proposal.length === 0 ? (
+                    <p className="text-[13px] text-slate-600">Pas de créneau libre cette semaine entre tes cours et tes activités. Place-les à la main.</p>
+                  ) : (
+                    <>
+                      <p className="text-[13px] font-semibold text-slate-800">Créneaux libres proposés :</p>
+                      <ul className="mt-2 space-y-1.5">
+                        {proposal.map((p, i) => (
+                          <li key={p.item.id}>
+                            <label className="flex cursor-pointer items-center gap-2 text-[13px] text-slate-700">
+                              <input
+                                type="checkbox"
+                                checked={p.keep}
+                                onChange={() => setProposal((all) => all!.map((x, j) => (j === i ? { ...x, keep: !x.keep } : x)))}
+                                className="h-4 w-4 accent-emerald-600"
+                              />
+                              <span className="font-semibold capitalize">
+                                {DAY_NAMES[isoDay(p.slot.day) - 1]} {p.slot.day.getDate()}
+                              </span>
+                              <span className="tabular-nums">
+                                {hourLabel(p.slot.start)}–{hourLabel(p.slot.end)}
+                              </span>
+                              <span className="truncate text-slate-500">· {p.item.notionTitle}</span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                      {proposal.length < unplaced.length && (
+                        <p className="mt-2 text-[12px] text-slate-500">
+                          {unplaced.length - proposal.length} séance(s) sans créneau libre : place-les à la main.
+                        </p>
+                      )}
+                    </>
+                  )}
+                  <div className="mt-3 flex gap-2">
+                    {proposal.some((p) => p.keep) && (
+                      <button
+                        type="button"
+                        onClick={placeAll}
+                        disabled={placing}
+                        className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                      >
+                        {placing ? 'Placement…' : `Placer ${proposal.filter((p) => p.keep).length > 1 ? 'ces séances' : 'cette séance'}`}
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setProposal(null)} className="rounded-lg px-3 py-1.5 text-[13px] text-slate-600 hover:bg-slate-100">
+                      Annuler
+                    </button>
+                  </div>
+                </div>
               )}
             </>
           )}
@@ -356,7 +484,7 @@ export function Timetable() {
               role="tab"
               aria-selected={day === i + 1}
               onClick={() => setDay(i + 1)}
-              className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] ${day === i + 1 ? 'bg-blue-700 font-semibold text-white' : 'bg-slate-100 text-slate-700'}`}
+              className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] ${day === i + 1 ? 'bg-blue-600 font-semibold text-white' : 'bg-slate-100 text-slate-700'}`}
             >
               {DAY_NAMES[i].slice(0, 3)}. {d.getDate()}
             </button>
@@ -369,8 +497,19 @@ export function Timetable() {
           {error}
         </p>
       )}
-      {!events && !error && <p className="text-slate-500">Chargement…</p>}
+      {!events && !error && <div className="h-96 animate-pulse rounded-xl border border-slate-200 bg-slate-50" aria-label="Chargement…" />}
       {events && <WeekCalendar days={days} events={events} tests={tests} onSlot={newAt} onOpen={openEvent} onBell={bell} onTest={openTest} />}
+      {events && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-slate-500">
+          {KINDS.filter((k) => k.value !== 'controle').map((k) => (
+            <span key={k.value} className="flex items-center gap-1.5">
+              <span className={`h-2.5 w-2.5 rounded-sm ${k.dot}`} aria-hidden="true" />
+              {k.label}
+            </span>
+          ))}
+          <span className="ml-auto hidden print:hidden sm:inline">Clique sur un créneau vide pour ajouter une activité.</span>
+        </div>
+      )}
 
 
       {importing && (

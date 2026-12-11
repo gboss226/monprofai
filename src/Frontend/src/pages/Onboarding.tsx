@@ -86,7 +86,7 @@ export function Onboarding() {
         preferredLearningStyle,
       })
       setProfile(profile)
-      navigate('/dashboard')
+      navigate('/matiere')
     } catch (err: any) {
       setError(err.response?.data?.message || "Une erreur est survenue")
     } finally {

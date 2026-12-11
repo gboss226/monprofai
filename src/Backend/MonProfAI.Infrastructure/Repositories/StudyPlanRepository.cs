@@ -42,4 +42,20 @@ public class StudyPlanRepository : IStudyPlanRepository
             .Where(p => p.UserId == userId)
             .OrderByDescending(p => p.CreatedAt)
             .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<StudyPlan?> GetLatestPlanForAsync(Guid userId, string? subjectCode, CancellationToken cancellationToken = default) =>
+        PlansFor(userId, subjectCode).FirstOrDefaultAsync(cancellationToken);
+
+    public Task<StudyPlan?> GetPlanBeforeAsync(Guid userId, string? subjectCode, DateTime before, CancellationToken cancellationToken = default) =>
+        PlansFor(userId, subjectCode).Where(p => p.CreatedAt < before).FirstOrDefaultAsync(cancellationToken);
+
+    private IQueryable<StudyPlan> PlansFor(Guid userId, string? subjectCode) =>
+        _context.StudyPlans
+            .AsNoTracking()
+            .Include(p => p.Items.OrderBy(i => i.Order))
+            .ThenInclude(i => i.Notion)
+            .ThenInclude(n => n.Chapter)
+            .AsSplitQuery()
+            .Where(p => p.UserId == userId && (subjectCode == null || p.SubjectCodes.Count == 0 || p.SubjectCodes.Contains(subjectCode)))
+            .OrderByDescending(p => p.CreatedAt);
 }

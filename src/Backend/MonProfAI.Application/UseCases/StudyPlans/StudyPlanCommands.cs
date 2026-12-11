@@ -39,12 +39,20 @@ public sealed record DiagnosticCorrectionDto(
 public sealed record DiagnosticResultDto(int Correct, int Total, IReadOnlyList<DiagnosticCorrectionDto> Questions, StudyPlanDto Plan);
 
 /// <param name="Mastery">Current mastery of the notion, 0 to 1 (null: never worked on).</param>
+/// <param name="Done">The session is done: he followed it (a course on the notion this week), or it succeeded.</param>
+/// <param name="Succeeded">His mastery of the notion grew enough (<see cref="StudyPlanBuilder.IsDone"/>).</param>
 public sealed record StudyPlanItemDto(
     Guid Id, int Week, int Order, Guid NotionId, string NotionTitle, string ChapterTitle, int Minutes, string Reason,
-    double? Mastery, bool Done);
+    double? Mastery, bool Done, bool Succeeded = false, Guid ChapterId = default);
 
+/// <summary>The review of the week before: sessions planned, followed and succeeded.</summary>
+public sealed record WeekReviewDto(int Planned, int Done, int Succeeded);
+
+/// <param name="SubjectCodes">The subjects of the plan; empty: all his subjects.</param>
+/// <param name="NotionOrder">The notions he moved, in his order; empty: the plan decides.</param>
 public sealed record StudyPlanDto(
-    Guid Id, DateTime CreatedAt, int SessionsPerWeek, int SessionMinutes, string? Goal, IReadOnlyList<StudyPlanItemDto> Items)
+    Guid Id, DateTime CreatedAt, int SessionsPerWeek, int SessionMinutes, string? Goal, IReadOnlyList<StudyPlanItemDto> Items,
+    WeekReviewDto? LastWeek = null, IReadOnlyList<string>? SubjectCodes = null, IReadOnlyList<Guid>? NotionOrder = null)
 {
     /// <summary>The first session not done yet, or null when the plan is finished.</summary>
     public StudyPlanItemDto? Next => Items.FirstOrDefault(i => !i.Done);
@@ -58,7 +66,8 @@ public sealed record StudyPlanDto(
 /// </summary>
 /// <exception cref="ProfileRequiredException">His class is unknown.</exception>
 /// <exception cref="AiServiceException">The model failed or gave too few usable questions.</exception>
-public sealed record StartDiagnosticCommand(Guid UserId) : IRequest<DiagnosticDto>;
+/// <param name="SubjectCodes">The subjects of the plan to come (codes); empty: all his subjects.</param>
+public sealed record StartDiagnosticCommand(Guid UserId, IReadOnlyList<string>? SubjectCodes = null) : IRequest<DiagnosticDto>;
 
 public class StartDiagnosticCommandHandler : IRequestHandler<StartDiagnosticCommand, DiagnosticDto>
 {
@@ -91,7 +100,11 @@ public class StartDiagnosticCommandHandler : IRequestHandler<StartDiagnosticComm
 
         var masteries = (await _notions.GetAllMasteriesAsync(request.UserId, cancellationToken))
             .ToDictionary(m => m.NotionId, m => m.MasteryScore);
-        var notions = PickNotions(await LevelNotionsAsync(_notions, profile, cancellationToken), masteries, QuestionCount);
+        // Only what his class has seen (and the chapter it is on): he cannot be tested on the rest.
+        var ofLevel = InSubjects(await LevelNotionsAsync(_notions, profile, cancellationToken), request.SubjectCodes);
+        var progress = ClassProgress.Of(ofLevel.Select(n => n.Chapter), profile.SeenChapterIds);
+        var notions = PickNotions(
+            ofLevel.Where(n => ClassProgress.StatusOf(progress, n.Chapter.Id) != ChapterStatus.NotYet).ToList(), masteries, QuestionCount);
         if (notions.Count == 0)
             throw new ProfileRequiredException();
 
@@ -124,6 +137,10 @@ public class StartDiagnosticCommandHandler : IRequestHandler<StartDiagnosticComm
         var scope = StudentScope.From(profile);
         return (await AllNotionsAsync(repository, ct)).Where(n => n.Chapter.SchoolLevel == profile.SchoolLevel && scope.HasSubject(n.Chapter.Subject)).ToList();
     }
+
+    /// <summary>The notions of the given subjects (codes); all of them when none is given.</summary>
+    internal static IReadOnlyList<Notion> InSubjects(IReadOnlyList<Notion> notions, IReadOnlyCollection<string>? codes) =>
+        codes is null || codes.Count == 0 ? notions : notions.Where(n => codes.Contains(n.Chapter.Subject.Code)).ToList();
 
     internal static async Task<IReadOnlyList<Notion>> AllNotionsAsync(INotionRepository repository, CancellationToken ct) =>
         (await repository.GetReferentialAsync(ct))
@@ -222,7 +239,8 @@ public sealed record DiagnosticAnswer(Guid QuestionId, int Choice);
 /// plan (<see cref="StudyPlanBuilder"/>). A question left unanswered counts as "je ne sais pas".
 /// </summary>
 public sealed record SubmitDiagnosticCommand(
-    Guid UserId, Guid DiagnosticId, IReadOnlyList<DiagnosticAnswer> Answers, int SessionsPerWeek, int SessionMinutes, string? Goal)
+    Guid UserId, Guid DiagnosticId, IReadOnlyList<DiagnosticAnswer> Answers, int SessionsPerWeek, int SessionMinutes, string? Goal,
+    IReadOnlyList<string>? SubjectCodes = null)
     : IRequest<DiagnosticResultDto>;
 
 public class SubmitDiagnosticCommandValidator : AbstractValidator<SubmitDiagnosticCommand>
@@ -284,71 +302,81 @@ public class SubmitDiagnosticCommandHandler : IRequestHandler<SubmitDiagnosticCo
         foreach (var (id, score) in updates)
             mastery[id] = score;
         var all = await StartDiagnosticCommandHandler.AllNotionsAsync(_notions, cancellationToken);
-        var sessions = StudyPlanBuilder.Build(
-            all.Where(n => n.Chapter.SchoolLevel == profile.SchoolLevel && StudentScope.From(profile).HasSubject(n.Chapter.Subject)).ToList(), all, mastery, request.SessionsPerWeek);
-
-        var plan = new StudyPlan
-        {
-            UserId = request.UserId, DiagnosticId = diagnostic.Id, SessionsPerWeek = request.SessionsPerWeek,
-            SessionMinutes = request.SessionMinutes, Goal = string.IsNullOrWhiteSpace(request.Goal) ? null : request.Goal.Trim(),
-            CreatedAt = DateTime.UtcNow,
-        };
-        foreach (var s in sessions)
-        {
-            plan.Items.Add(new StudyPlanItem
-            {
-                Week = s.Week, Order = s.Order, NotionId = s.Notion.Id, Minutes = request.SessionMinutes, Reason = s.Reason,
-                MasteryAtStart = s.MasteryAtStart,
-            });
-        }
+        var plan = StudyPlanWeekly.Make(
+            request.UserId, diagnostic.Id, request.SessionsPerWeek, request.SessionMinutes,
+            string.IsNullOrWhiteSpace(request.Goal) ? null : request.Goal.Trim(), request.SubjectCodes ?? [], profile, all, mastery,
+            DateTime.UtcNow, out var progress);
         // The answers, the diagnostic's end and the plan are saved together.
         await _plans.AddPlanAsync(plan, cancellationToken);
-
-        var byId = all.ToDictionary(n => n.Id);
-        foreach (var item in plan.Items)
-            item.Notion = byId[item.NotionId];
+        StudyPlanWeekly.AttachNotions(plan, all);
         return new DiagnosticResultDto(
-            corrections.Count(c => c.Correct), corrections.Count, corrections, GetStudyPlanQueryHandler.ToDto(plan, mastery));
+            corrections.Count(c => c.Correct), corrections.Count, corrections, GetStudyPlanQueryHandler.ToDto(plan, mastery, null, progress));
     }
 }
 
 // ---------- Read the plan ----------
 
-/// <summary>The student's latest study plan, with each session's progress, or null if he has none.</summary>
+/// <summary>
+/// The student's study plan for this week, with each session's progress and the review of last week, or null if he has
+/// none. A plan of an earlier week is made again first (<see cref="StudyPlanWeekly"/>).
+/// </summary>
 public sealed record GetStudyPlanQuery(Guid UserId) : IRequest<StudyPlanDto?>;
 
 public class GetStudyPlanQueryHandler : IRequestHandler<GetStudyPlanQuery, StudyPlanDto?>
 {
     private readonly IStudyPlanRepository _plans;
     private readonly INotionRepository _notions;
+    private readonly ILearnerProfileRepository _profiles;
+    private readonly IConversationRepository _conversations;
 
-    public GetStudyPlanQueryHandler(IStudyPlanRepository plans, INotionRepository notions)
+    public GetStudyPlanQueryHandler(
+        IStudyPlanRepository plans, INotionRepository notions, ILearnerProfileRepository profiles, IConversationRepository conversations)
     {
         _plans = plans;
         _notions = notions;
+        _profiles = profiles;
+        _conversations = conversations;
     }
 
     public async Task<StudyPlanDto?> Handle(GetStudyPlanQuery request, CancellationToken cancellationToken)
     {
-        var plan = await _plans.GetLatestPlanAsync(request.UserId, cancellationToken);
-        if (plan is null)
+        var current = await StudyPlanWeekly.CurrentAsync(_plans, _notions, _profiles, request.UserId, DateTime.UtcNow, cancellationToken);
+        if (current is null)
             return null;
-        var mastery = (await _notions.GetAllMasteriesAsync(request.UserId, cancellationToken))
-            .ToDictionary(m => m.NotionId, m => m.MasteryScore);
-        return ToDto(plan, mastery);
+        var subject = current.Plan.SubjectCodes.Count == 1 ? current.Plan.SubjectCodes[0] : null;
+        var courses = await _conversations.ListForUserAsync(request.UserId, cancellationToken);
+        var followed = PlanWeek.FollowedCourses(courses, PlanWeek.MondayOf(current.Plan.CreatedAt));
+
+        WeekReviewDto? lastWeek = null;
+        // Last week's plan: the latest one made before this Monday (a plan changed this week is not last week).
+        if (await _plans.GetPlanBeforeAsync(request.UserId, subject, PlanWeek.MondayOf(current.Plan.CreatedAt), cancellationToken) is { } previous)
+        {
+            var since = PlanWeek.MondayOf(previous.CreatedAt);
+            var before = PlanWeek.FollowedCourses(courses.Where(c => c.UpdatedAt < PlanWeek.MondayOf(current.Plan.CreatedAt)), since);
+            var week = ToDto(previous, current.Mastery, before, current.Progress).Items.Where(i => i.Week == 1).ToList();
+            if (week.Count > 0)
+                lastWeek = new WeekReviewDto(week.Count, week.Count(i => i.Done), week.Count(i => i.Succeeded));
+        }
+        return ToDto(current.Plan, current.Mastery, followed, current.Progress) with { LastWeek = lastWeek };
     }
 
-    public static StudyPlanDto ToDto(StudyPlan plan, IReadOnlyDictionary<Guid, double> mastery)
+    /// <param name="followed">Courses followed on each notion this week (<see cref="PlanWeek.FollowedCourses"/>); null: unknown.</param>
+    /// <param name="progress">The chapters seen in class (kept for callers; the sessions already follow it).</param>
+    public static StudyPlanDto ToDto(
+        StudyPlan plan, IReadOnlyDictionary<Guid, double> mastery,
+        IReadOnlyDictionary<Guid, int>? followed = null, IReadOnlyDictionary<Guid, ChapterStatus>? progress = null)
     {
         var items = plan.Items.OrderBy(i => i.Order).ToList();
         var dtos = items.Select(item =>
         {
             var sameNotion = items.Where(i => i.NotionId == item.NotionId).ToList();
+            var index = sameNotion.IndexOf(item) + 1;
             double? now = mastery.TryGetValue(item.NotionId, out var m) ? m : null;
-            var done = StudyPlanBuilder.IsDone(item.MasteryAtStart, now, sameNotion.IndexOf(item) + 1, sameNotion.Count);
+            var succeeded = StudyPlanBuilder.IsDone(item.MasteryAtStart, now, index, sameNotion.Count);
+            var attended = followed is not null && followed.TryGetValue(item.NotionId, out var n) && n >= index;
             return new StudyPlanItemDto(item.Id, item.Week, item.Order, item.NotionId, item.Notion.Title, item.Notion.Chapter.Title,
-                item.Minutes, item.Reason, now, done);
+                item.Minutes, item.Reason, now, attended || succeeded, succeeded, item.Notion.ChapterId);
         }).ToList();
-        return new StudyPlanDto(plan.Id, plan.CreatedAt, plan.SessionsPerWeek, plan.SessionMinutes, plan.Goal, dtos);
+        return new StudyPlanDto(plan.Id, plan.CreatedAt, plan.SessionsPerWeek, plan.SessionMinutes, plan.Goal, dtos, null, plan.SubjectCodes, plan.NotionOrder);
     }
 }

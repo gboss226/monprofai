@@ -1,14 +1,16 @@
 import { ReactNode, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import client from '../api/client'
 import { listFlashcards } from '../api/flashcards'
 import { getMyProfile } from '../api/learnerProfile'
 import { useAuthStore } from '../store/authStore'
+import { useSubjectStore } from '../store/subjectStore'
 import { SCHOOL_LEVELS } from '../types/learnerProfile'
 import { HomeSidebar, SidebarLink } from './home/HomeSidebar'
+import { BookIcon, CalendarIcon, CardsIcon, HistoryIcon, HomeIcon, SettingsIcon } from './icons'
 
 /** Flashcards due, shared by the pages so the badge does not reload on every page. */
-let dueCache: { at: number; count: number } | null = null
+let dueCache: { at: number; count: number; subject: string | null } | null = null
 
 /** Forget the badge's count (after a review). */
 export const refreshDueBadge = () => {
@@ -25,22 +27,30 @@ export function AppShell({ title, subtitle, actions, children }: { title?: strin
   const setProfile = useAuthStore((state) => state.setProfile)
   const logout = useAuthStore((state) => state.logout)
   const navigate = useNavigate()
-  const [due, setDue] = useState<number | undefined>(dueCache?.count)
+  const subject = useSubjectStore((state) => state.subject)
+  const setSubject = useSubjectStore((state) => state.setSubject)
+  const location = useLocation()
+  const [due, setDue] = useState<number | undefined>(dueCache?.subject === subject ? dueCache?.count : undefined)
 
   useEffect(() => {
     if (!profile) getMyProfile().then(setProfile).catch(() => {})
   }, [profile, setProfile])
 
   useEffect(() => {
-    if (dueCache && Date.now() - dueCache.at < 60_000) return
+    if (dueCache && dueCache.subject === subject && Date.now() - dueCache.at < 60_000) return
     listFlashcards()
       .then((cards) => {
         const count = cards.filter((c) => new Date(c.dueAt).getTime() <= Date.now()).length
-        dueCache = { at: Date.now(), count }
+        dueCache = { at: Date.now(), count, subject }
         setDue(count)
       })
       .catch(() => {})
-  }, [])
+  }, [subject])
+
+  // A subject removed in the settings: back to the choice.
+  useEffect(() => {
+    if (subject && profile && !profile.strugglingSubjects.includes(subject)) setSubject(null)
+  }, [subject, profile, setSubject])
 
   const handleLogout = async () => {
     try {
@@ -53,18 +63,22 @@ export function AppShell({ title, subtitle, actions, children }: { title?: strin
   }
 
   const links: SidebarLink[] = [
-    { to: '/dashboard', label: 'Accueil' },
-    { to: '/programme', label: 'Programme' },
-    { to: '/reviser', label: 'Réviser', badge: due },
-    { to: '/seances', label: 'Mes séances' },
-    { to: '/planning', label: 'Mon planning' },
-    { to: '/parametres', label: 'Paramètres', mobileOnly: true },
+    { to: '/dashboard', label: 'Accueil', icon: HomeIcon },
+    { to: '/programme', label: 'Programme', icon: BookIcon },
+    { to: '/reviser', label: 'Réviser', icon: CardsIcon, badge: due },
+    { to: '/seances', label: 'Mes séances', icon: HistoryIcon },
+    { to: '/planning', label: 'Mon planning', icon: CalendarIcon },
+    { to: '/parametres', label: 'Paramètres', icon: SettingsIcon, mobileOnly: true },
   ]
   const level = profile?.onboardingCompleted ? SCHOOL_LEVELS.find((l) => l.value === profile.schoolLevel)?.label ?? null : null
 
+  // Each subject is its own space: pick one first (the settings stay reachable, to add a subject).
+  if (!subject && profile?.onboardingCompleted && profile.strugglingSubjects.length > 0 && location.pathname !== '/parametres')
+    return <Navigate to="/matiere" replace />
+
   return (
     <div className="min-h-screen bg-white lg:flex">
-      <HomeSidebar links={links} name={user?.fullName ?? ''} level={level} onLogout={handleLogout} />
+      <HomeSidebar links={links} name={user?.fullName ?? ''} level={level} subject={subject} onLogout={handleLogout} />
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
         <div className="mx-auto max-w-6xl">
           {title && (

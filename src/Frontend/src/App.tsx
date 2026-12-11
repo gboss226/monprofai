@@ -5,6 +5,7 @@ import { Register } from './pages/Register'
 import { Dashboard } from './pages/Dashboard'
 import { Onboarding } from './pages/Onboarding'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { SubjectPicker } from './pages/SubjectPicker'
 import { TutorPicker } from './pages/TutorPicker'
 import { Reminders } from './components/planning/Reminders'
 
@@ -143,7 +144,15 @@ function App() {
             }
           />
         ))}
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route
+          path="/matiere"
+          element={
+            <ProtectedRoute>
+              <SubjectPicker />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/" element={<Navigate to="/matiere" replace />} />
       </Routes>
     </Router>
   )

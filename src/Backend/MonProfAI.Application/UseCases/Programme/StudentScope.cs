@@ -17,6 +17,12 @@ public sealed record StudentScope(SchoolLevel? Level, IReadOnlySet<string>? Subj
     {
         if (profile is not { OnboardingCompleted: true })
             return Everything;
+        // The subject he chose after logging in: only that one (a subject without programme matches no chapter).
+        if (SubjectFocus.For(profile) is { } focus)
+        {
+            var code = SchoolSubjects.CodeFor(focus, profile.SchoolLevel);
+            return new StudentScope(profile.SchoolLevel, code is null ? new HashSet<string>() : new HashSet<string> { code }, [focus]);
+        }
         var codes = profile.StrugglingSubjects
             .Select(s => SchoolSubjects.CodeFor(s, profile.SchoolLevel))
             .OfType<string>()

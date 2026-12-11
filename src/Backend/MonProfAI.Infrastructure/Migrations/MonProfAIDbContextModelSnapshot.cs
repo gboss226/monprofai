@@ -96,6 +96,10 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<Guid?>("StudentChapterId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Subject")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<DateTime?>("SummarizedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -650,6 +654,10 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<int>("SchoolLevel")
                         .HasColumnType("integer");
 
+                    b.Property<List<Guid>>("SeenChapterIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
                     b.Property<List<string>>("StrugglingSubjects")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -1034,11 +1042,19 @@ namespace MonProfAI.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<List<Guid>>("NotionOrder")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
                     b.Property<int>("SessionMinutes")
                         .HasColumnType("integer");
 
                     b.Property<int>("SessionsPerWeek")
                         .HasColumnType("integer");
+
+                    b.Property<List<string>>("SubjectCodes")
+                        .IsRequired()
+                        .HasColumnType("text[]");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");

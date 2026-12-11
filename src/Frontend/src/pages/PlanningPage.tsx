@@ -20,14 +20,13 @@ export function StudyPlanRoute() {
   return (
     <AppShell
       title="Plan d’étude"
-      subtitle="Un mini-diagnostic, puis Paul te prépare des séances semaine par semaine. Tu les places dans ton emploi du temps."
       actions={
         <Link to="/planning" className="rounded-lg border border-slate-300 px-4 py-2 text-[15px] text-slate-700 hover:bg-slate-50">
           ← Mon planning
         </Link>
       }
     >
-      <div className="max-w-3xl">
+      <div className="max-w-4xl">
         <StudyPlanPage embedded />
       </div>
     </AppShell>

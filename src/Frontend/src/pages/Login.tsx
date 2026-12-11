@@ -1,15 +1,20 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, Link, useSearchParams } from 'react-router-dom'
 import client from '../api/client'
 import { getMyProfile } from '../api/learnerProfile'
 import { useAuthStore } from '../store/authStore'
+import { useSubjectStore } from '../store/subjectStore'
 import { LoginRequest } from '../types/auth'
+import { AuthLayout, ErrorBox, Spinner, inputClass, labelClass, submitClass } from '../components/AuthLayout'
+import { PasswordInput } from '../components/PasswordInput'
 
 export function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [searchParams] = useSearchParams()
+  const justRegistered = searchParams.get('registered') === 'true'
   const navigate = useNavigate()
   const login = useAuthStore((state) => state.login)
   const setProfile = useAuthStore((state) => state.setProfile)
@@ -26,6 +31,7 @@ export function Login() {
       } as LoginRequest)
 
       login(response.data.user)
+      useSubjectStore.getState().setSubject(null)
     } catch (err: any) {
       setError(err.response?.data?.message || 'Connexion échouée')
       setLoading(false)
@@ -37,75 +43,67 @@ export function Login() {
     try {
       const profile = await getMyProfile()
       setProfile(profile)
-      navigate(profile.onboardingCompleted ? '/dashboard' : '/onboarding')
+      navigate(profile.onboardingCompleted ? '/matiere' : '/onboarding')
     } catch {
-      navigate('/dashboard')
+      navigate('/matiere')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center">
-      <div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-md">
-        <h1 className="mb-4 flex justify-center">
-          <img src="/logo.webp" alt="MonProfIA" width={512} height={502} className="h-auto w-56" />
-        </h1>
-        <p className="text-center text-gray-600 mb-8">
-          Connectez-vous pour continuer votre apprentissage
-        </p>
+    <AuthLayout title="Bon retour parmi nous" subtitle="Connecte-toi pour reprendre ton apprentissage.">
+      {justRegistered && !error && (
+        <div role="status" className="mb-5 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800">
+          Ton compte est créé ! Connecte-toi pour commencer.
+        </div>
+      )}
+      {error && <ErrorBox>{error}</ErrorBox>}
 
-        {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-            {error}
-          </div>
-        )}
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div>
+          <label htmlFor="email" className={labelClass}>
+            Adresse email
+          </label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            autoFocus
+            placeholder="prenom@exemple.fr"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={inputClass}
+            required
+          />
+        </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="mb-4">
-            <label htmlFor="email" className="block text-gray-700 font-medium mb-2">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              required
-            />
-          </div>
+        <div>
+          <label htmlFor="password" className={labelClass}>
+            Mot de passe
+          </label>
+          <PasswordInput
+            id="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
 
-          <div className="mb-6">
-            <label htmlFor="password" className="block text-gray-700 font-medium mb-2">
-              Mot de passe
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              required
-            />
-          </div>
+        <button type="submit" disabled={loading} className={submitClass}>
+          {loading && <Spinner />}
+          {loading ? 'Connexion…' : 'Se connecter'}
+        </button>
+      </form>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-blue-600 text-white font-medium py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 transition"
-          >
-            {loading ? 'Connexion...' : 'Se connecter'}
-          </button>
-        </form>
-
-        <p className="text-center text-gray-600 mt-6">
-          Pas encore de compte?{' '}
-          <Link to="/register" className="text-blue-600 hover:underline">
-            S'inscrire
-          </Link>
-        </p>
-      </div>
-    </div>
+      <p className="mt-8 text-center text-sm text-slate-600">
+        Pas encore de compte ?{' '}
+        <Link to="/register" className="font-semibold text-blue-600 hover:text-blue-700 hover:underline">
+          Créer un compte
+        </Link>
+      </p>
+    </AuthLayout>
   )
 }

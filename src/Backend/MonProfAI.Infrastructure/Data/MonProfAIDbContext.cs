@@ -103,6 +103,7 @@ public class MonProfAIDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
             entity.Property(e => e.SchoolLevel).IsRequired();
             entity.Property(e => e.StrugglingSubjects).IsRequired();
+            entity.Property(e => e.SeenChapterIds).IsRequired();
             entity.Property(e => e.LearningObjectives).HasMaxLength(1000);
             entity.Property(e => e.OnboardingCompleted).IsRequired();
         });
@@ -186,6 +187,7 @@ public class MonProfAIDbContext : DbContext
         modelBuilder.Entity<Conversation>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.Property(e => e.Subject).HasMaxLength(100);
             entity.HasOne(e => e.User)
                 .WithMany()
                 .HasForeignKey(e => e.UserId)
@@ -261,6 +263,8 @@ public class MonProfAIDbContext : DbContext
             entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(e => e.Diagnostic).WithMany().HasForeignKey(e => e.DiagnosticId).OnDelete(DeleteBehavior.SetNull);
             entity.Property(e => e.Goal).HasMaxLength(200);
+            entity.Property(e => e.SubjectCodes).IsRequired();
+            entity.Property(e => e.NotionOrder).IsRequired();
             entity.HasIndex(e => new { e.UserId, e.CreatedAt });
         });
 

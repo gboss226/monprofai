@@ -1,7 +1,22 @@
+import { useEffect, useState } from 'react'
 import { ScheduleEvent, SchoolTest } from '../../api/pages'
 import { DAY_NAMES, hourLabel, isoDate, isTestEvent, kindOf, minutesOf, occursOn, reminderLabel } from './schedule'
 
 const HOUR_PX = 52
+
+/** Minutes since midnight, refreshed every minute (for the « now » line). */
+function useNowMinutes() {
+  const read = () => {
+    const d = new Date()
+    return d.getHours() * 60 + d.getMinutes()
+  }
+  const [now, setNow] = useState(read)
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(read()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+  return now
+}
 
 /** Side by side when they overlap: each event gets a lane and the number of lanes of its group. */
 function lanes(events: ScheduleEvent[]) {
@@ -62,6 +77,7 @@ export function WeekCalendar({
   onTest: (test: SchoolTest) => void
 }) {
   const today = isoDate(new Date())
+  const nowMinutes = useNowMinutes()
   const shown = events.filter((e) => days.some((d) => occursOn(e, d)))
   const first = Math.min(8, ...shown.map((e) => Math.floor(minutesOf(e.start) / 60)))
   const last = Math.max(19, ...shown.map((e) => Math.ceil(minutesOf(e.end) / 60)))
@@ -69,25 +85,31 @@ export function WeekCalendar({
   const columns = { gridTemplateColumns: `3rem repeat(${days.length}, minmax(0, 1fr))` }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200">
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       {/* Day names, and the tests of each day. */}
-      <div className="grid border-b border-slate-200 bg-slate-50" style={columns}>
+      <div className="grid border-b border-slate-200 bg-white" style={columns}>
         <div />
         {days.map((d) => {
           const iso = isoDate(d)
           const dayTests = tests.filter((t) => t.date === iso)
           return (
             <div key={iso} className="border-l border-slate-200 px-1.5 py-2 text-center">
-              <p className={`text-[13px] ${iso === today ? 'font-bold text-blue-700' : 'text-slate-600'}`}>
-                {DAY_NAMES[(d.getDay() + 6) % 7].slice(0, 3)}.{' '}
-                <span className={iso === today ? 'rounded-full bg-blue-700 px-1.5 text-white' : ''}>{d.getDate()}</span>
+              <p className={`text-[11px] font-medium uppercase tracking-wide ${iso === today ? 'text-blue-600' : 'text-slate-500'}`}>
+                {DAY_NAMES[(d.getDay() + 6) % 7].slice(0, 3)}
+              </p>
+              <p
+                className={`mx-auto mt-0.5 flex h-8 w-8 items-center justify-center rounded-full text-[17px] tabular-nums ${
+                  iso === today ? 'bg-blue-600 font-semibold text-white' : 'font-medium text-slate-800'
+                }`}
+              >
+                {d.getDate()}
               </p>
               {dayTests.map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => onTest(t)}
-                  className="mt-1 block w-full truncate rounded bg-red-100 px-1 text-left text-[11px] font-semibold text-red-800 hover:bg-red-200"
+                  className="mt-1.5 block w-full truncate rounded-md border-l-[3px] border-red-600 bg-red-50 px-1.5 py-0.5 text-left text-[11px] font-semibold text-red-800 hover:bg-red-100"
                   title={`Contrôle de ${t.subject} : ${t.topic}`}
                   aria-label={`Contrôle de ${t.subject} le ${DAY_NAMES[(d.getDay() + 6) % 7]} ${d.getDate()} : ${t.topic}. Modifier`}
                 >
@@ -102,8 +124,8 @@ export function WeekCalendar({
       <div className="grid" style={columns}>
         <div>
           {hours.map((h) => (
-            <div key={h} className="relative text-right text-[11px] text-slate-400" style={{ height: HOUR_PX }}>
-              <span className="absolute top-0.5 right-1.5">{h} h</span>
+            <div key={h} className="relative text-right text-[11px] tabular-nums text-slate-400" style={{ height: HOUR_PX }}>
+              <span className={`absolute right-2 bg-white px-0.5 ${h === first ? 'top-0.5' : '-top-2'}`}>{h} h</span>
             </div>
           ))}
         </div>
@@ -111,17 +133,27 @@ export function WeekCalendar({
           const iso = isoDate(d)
           const dayName = DAY_NAMES[(d.getDay() + 6) % 7]
           return (
-            <div key={iso} className={`relative border-l border-slate-200 ${iso === today ? 'bg-blue-50/30' : ''}`}>
+            <div key={iso} className={`relative border-l border-slate-200 ${iso === today ? 'bg-blue-50/40' : ''}`}>
               {hours.map((h) => (
                 <button
                   key={h}
                   type="button"
                   onClick={() => onSlot(d, `${String(h).padStart(2, '0')}:00`)}
                   aria-label={`Ajouter une activité le ${dayName} ${d.getDate()} à ${h} h`}
-                  className="block w-full border-t border-slate-100 hover:bg-slate-100/70 focus-visible:bg-blue-50"
+                  className="block w-full border-t border-slate-100 first:border-t-0 hover:bg-blue-50/60 focus:outline-none focus-visible:bg-blue-50"
                   style={{ height: HOUR_PX }}
                 />
               ))}
+              {iso === today && nowMinutes >= first * 60 && nowMinutes <= last * 60 && (
+                <div
+                  className="pointer-events-none absolute inset-x-0 z-20 flex items-center"
+                  style={{ top: ((nowMinutes - first * 60) / 60) * HOUR_PX - 4 }}
+                  aria-hidden
+                >
+                  <span className="-ml-1 h-2 w-2 rounded-full bg-red-500" />
+                  <span className="h-0.5 flex-1 bg-red-500" />
+                </div>
+              )}
               {lanes(shown.filter((e) => occursOn(e, d))).map(({ event: e, lane, of }) => {
                 const top = ((minutesOf(e.start) - first * 60) / 60) * HOUR_PX
                 const height = Math.max(22, ((minutesOf(e.end) - minutesOf(e.start)) / 60) * HOUR_PX - 2)
@@ -129,8 +161,8 @@ export function WeekCalendar({
                 return (
                   <div
                     key={e.id}
-                    className={`absolute overflow-hidden rounded-md border px-1.5 py-0.5 shadow-sm ${kind.block}`}
-                    style={{ top: top + 1, height, left: `calc(${(lane / of) * 100}% + 2px)`, width: `calc(${100 / of}% - 4px)` }}
+                    className={`absolute z-10 overflow-hidden rounded-md border-l-[3px] px-2 py-1 shadow-sm ring-1 ring-black/5 transition-colors ${kind.accent}`}
+                    style={{ top: top + 1, height, left: `calc(${(lane / of) * 100}% + 3px)`, width: `calc(${100 / of}% - 6px)` }}
                   >
                     <button
                       type="button"

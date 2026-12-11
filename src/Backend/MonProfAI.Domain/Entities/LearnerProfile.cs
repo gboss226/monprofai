@@ -18,6 +18,12 @@ public class LearnerProfile
 
     public bool OnboardingCompleted { get; set; }
 
+    /// <summary>
+    /// The chapters his class has already done, in any order (teachers do not all follow the programme's). In a subject
+    /// where he ticked some, the others are not seen yet: the study plan and the diagnostic only work on what was seen.
+    /// </summary>
+    public List<Guid> SeenChapterIds { get; set; } = new();
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

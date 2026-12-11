@@ -3,6 +3,7 @@ using System.Text.Json;
 using MediatR;
 using MonProfAI.Application.Interfaces;
 using MonProfAI.Application.UseCases.Common;
+using MonProfAI.Application.UseCases.Programme;
 using MonProfAI.Application.UseCases.Tutor;
 using MonProfAI.Domain.Entities;
 
@@ -73,11 +74,30 @@ public sealed record ListFlashcardsQuery(Guid UserId, Guid? NotionId) : IRequest
 public class ListFlashcardsQueryHandler : IRequestHandler<ListFlashcardsQuery, IReadOnlyList<FlashcardDto>>
 {
     private readonly IFlashcardRepository _cards;
+    private readonly INotionRepository? _notions;
+    private readonly ILearnerProfileRepository? _profiles;
 
-    public ListFlashcardsQueryHandler(IFlashcardRepository cards) => _cards = cards;
+    public ListFlashcardsQueryHandler(IFlashcardRepository cards, INotionRepository? notions = null, ILearnerProfileRepository? profiles = null)
+    {
+        _cards = cards;
+        _notions = notions;
+        _profiles = profiles;
+    }
 
-    public async Task<IReadOnlyList<FlashcardDto>> Handle(ListFlashcardsQuery request, CancellationToken cancellationToken) =>
-        (await _cards.ListAsync(request.UserId, request.NotionId, cancellationToken)).Select(FlashcardDto.From).ToList();
+    public async Task<IReadOnlyList<FlashcardDto>> Handle(ListFlashcardsQuery request, CancellationToken cancellationToken)
+    {
+        var cards = await _cards.ListAsync(request.UserId, request.NotionId, cancellationToken);
+        // In a subject's space: only the cards of its notions.
+        if (SubjectFocus.Current is not null && _notions is not null && _profiles is not null
+            && await _profiles.GetByUserIdAsync(request.UserId) is { } profile && SubjectFocus.For(profile) is not null)
+        {
+            var subjects = (await _notions.GetReferentialAsync(cancellationToken))
+                .SelectMany(s => s.Chapters.SelectMany(c => c.Notions.Select(n => (n.Id, s.Code))))
+                .ToDictionary(x => x.Id, x => x.Code);
+            cards = cards.Where(c => SubjectFocus.Includes(profile, null, subjects.TryGetValue(c.NotionId, out var code) ? code : null)).ToList();
+        }
+        return cards.Select(FlashcardDto.From).ToList();
+    }
 }
 
 // ---------- Generate ----------

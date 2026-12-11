@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediatR;
+using MonProfAI.Application.UseCases.Programme;
 using MonProfAI.Application.Interfaces;
 using MonProfAI.Domain.Entities;
 
@@ -60,8 +61,16 @@ public class OpenConversationCommandHandler : IRequestHandler<OpenConversationCo
             throw new ValidationException("Ce chapitre est introuvable");
 
         var conversation = await _conversations.CreateAsync(request.UserId, request.NotionId, mode, cancellationToken);
-        if (request.StudentChapterId is { } chapterId)
-            await _conversations.UpdateAsync(conversation.Id, request.UserId, c => c.StudentChapterId = chapterId, cancellationToken);
+        var subject = SubjectFocus.Current is { } focus && focus.Length <= 100 ? focus : null;
+        if (request.StudentChapterId is not null || subject is not null)
+        {
+            // The subject he is in: the course is listed in that subject's space.
+            await _conversations.UpdateAsync(conversation.Id, request.UserId, c =>
+            {
+                c.StudentChapterId = request.StudentChapterId ?? c.StudentChapterId;
+                c.Subject = subject;
+            }, cancellationToken);
+        }
         return conversation.Id;
     }
 }
