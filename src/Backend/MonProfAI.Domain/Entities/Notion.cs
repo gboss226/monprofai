@@ -8,6 +8,10 @@ public class Notion
     public Guid ChapterId { get; set; }
     public Chapter Chapter { get; set; } = null!;
 
+    /// <summary>Stable identifier of a notion of the programme (e.g. <c>2nde.fonctions.carre</c>), kept when the
+    /// programme is updated and the notion moves to another chapter or place. Null for a notion outside it.</summary>
+    public string? Key { get; set; }
+
     public string Title { get; set; } = null!;
     public string? ShortDescription { get; set; }
 

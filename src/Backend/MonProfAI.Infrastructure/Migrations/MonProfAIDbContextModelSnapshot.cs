@@ -835,6 +835,10 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<Guid>("ChapterId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Key")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<int>("Order")
                         .HasColumnType("integer");
 
@@ -848,6 +852,9 @@ namespace MonProfAI.Infrastructure.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
 
                     b.HasIndex("ChapterId", "Order")
                         .IsUnique();

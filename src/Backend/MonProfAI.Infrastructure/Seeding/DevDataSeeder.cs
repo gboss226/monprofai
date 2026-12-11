@@ -79,7 +79,13 @@ public sealed class DevDataSeeder
             .Include(c => c.Notions)
             .ToListAsync(cancellationToken);
 
-        var notionsByKey = new Dictionary<string, Notion>();
+        // A notion is found by its key, wherever it was: the programme can move it to another chapter or place, and
+        // the masteries, diagnostics and prerequisites attached to it follow. The notions stored before keys existed
+        // got theirs from their place, in the AddNotionKey migration.
+        var existingNotions = existingChapters.SelectMany(c => c.Notions).ToList();
+        var byKey = existingNotions.Where(n => n.Key is not null).ToDictionary(n => n.Key!);
+        var placed = new List<(Notion Notion, Chapter Chapter, int Order, DevSeedData.NotionData Data)>();
+        var taken = new HashSet<Notion>();
 
         foreach (var chapterData in DevSeedData.Chapters)
         {
@@ -96,19 +102,40 @@ public sealed class DevDataSeeder
 
             for (var i = 0; i < chapterData.Notions.Count; i++)
             {
-                var notionData = chapterData.Notions[i];
+                var data = chapterData.Notions[i];
                 var order = i + 1;
-                var notion = chapter.Notions.SingleOrDefault(n => n.Order == order);
-                if (notion is null)
+                if (!byKey.TryGetValue(data.Key, out var notion))
                 {
-                    notion = new Notion { Chapter = chapter, Order = order };
-                    chapter.Notions.Add(notion);
+                    notion = new Notion();
                     notionsCreated++;
                 }
-                notion.Title = notionData.Title;
-                notion.ShortDescription = notionData.Description;
-                notionsByKey.Add(notionData.Key, notion);
+                taken.Add(notion);
+                placed.Add((notion, chapter, order, data));
             }
+        }
+
+        // The unique (chapter, order) index forbids two notions on one place, even for a moment: everything already
+        // stored is moved out of the way first, then put at its new place. A notion no longer in the programme (none
+        // today) stays out of the way, after the others of its chapter.
+        if (existingNotions.Count > 0)
+        {
+            foreach (var notion in existingNotions)
+                notion.Order += 100_000;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        var stored = existingNotions.ToHashSet();
+        var notionsByKey = new Dictionary<string, Notion>();
+        foreach (var (notion, chapter, order, data) in placed)
+        {
+            notion.Chapter = chapter;
+            notion.Order = order;
+            notion.Key = data.Key;
+            notion.Title = data.Title;
+            notion.ShortDescription = data.Description;
+            if (!stored.Contains(notion))
+                _db.Notions.Add(notion);
+            notionsByKey.Add(data.Key, notion);
         }
 
         await _db.SaveChangesAsync(cancellationToken);

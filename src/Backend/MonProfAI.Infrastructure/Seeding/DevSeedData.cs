@@ -3,8 +3,8 @@ using MonProfAI.Domain.Entities;
 namespace MonProfAI.Infrastructure.Seeding;
 
 /// <summary>
-/// Test data loaded by <see cref="DevDataSeeder"/>: the maths referential for 4ème and 3ème
-/// (split following the cycle 4 "repères annuels de progression") and a few fictional students.
+/// Test data loaded by <see cref="DevDataSeeder"/>: the programme of every class and subject, its prerequisite graph and
+/// a few fictional students.
 /// Never used outside the Development environment.
 /// </summary>
 public static partial class DevSeedData
@@ -38,192 +38,11 @@ public static partial class DevSeedData
         bool OnboardingCompleted,
         IReadOnlyList<MasteryData> Masteries);
 
-    /// <summary>Every chapter, from 6ème to Terminale, for every subject of the questionnaire.</summary>
-    public static readonly IReadOnlyList<ChapterData> Chapters = MathsChapters().Concat(CollegeChapters()).Concat(MoreChapters()).ToList();
-
-    private static IEnumerable<ChapterData> MathsChapters() => new[]
-    {
-        // ---------- 4ème ----------
-        new ChapterData(SchoolLevel.Quatrieme, 1, "Nombres relatifs", new[]
-        {
-            new NotionData("4e.relatifs.multiplier", "Multiplier des nombres relatifs", "Règle des signes pour un produit de deux ou plusieurs facteurs."),
-            new NotionData("4e.relatifs.diviser", "Diviser des nombres relatifs", "Quotient de deux nombres relatifs et règle des signes."),
-            new NotionData("4e.relatifs.priorites", "Enchaîner des opérations sur les relatifs", "Priorités opératoires avec des nombres relatifs."),
-        }),
-        new ChapterData(SchoolLevel.Quatrieme, 2, "Fractions", new[]
-        {
-            new NotionData("4e.fractions.additionner", "Additionner et soustraire des fractions", "Mise au même dénominateur dans le cas général."),
-            new NotionData("4e.fractions.multiplier", "Multiplier des fractions", "Produit de deux fractions et simplification."),
-            new NotionData("4e.fractions.diviser", "Diviser par une fraction", "Diviser par un nombre revient à multiplier par son inverse."),
-        }),
-        new ChapterData(SchoolLevel.Quatrieme, 3, "Puissances", new[]
-        {
-            new NotionData("4e.puissances.exposant", "Puissances d'exposant entier positif", "Notation aⁿ et calculs simples."),
-            new NotionData("4e.puissances.dix", "Puissances de 10", "Exposants positifs et négatifs, préfixes de nano à giga."),
-            new NotionData("4e.puissances.scientifique", "Écriture scientifique", "Écrire un nombre sous la forme a × 10ⁿ avec 1 ≤ a < 10."),
-            new NotionData("4e.puissances.racine", "Carré et racine carrée", "Racine carrée d'un nombre positif, carrés parfaits."),
-        }),
-        new ChapterData(SchoolLevel.Quatrieme, 4, "Calcul littéral", new[]
-        {
-            new NotionData("4e.litteral.reduire", "Réduire une expression littérale", "Regrouper les termes semblables."),
-            new NotionData("4e.litteral.developper", "Développer avec la simple distributivité", "k(a + b) = ka + kb."),
-            new NotionData("4e.litteral.factoriser", "Factoriser par un facteur commun", "ka + kb = k(a + b)."),
-            new NotionData("4e.litteral.double", "Développer avec la double distributivité", "(a + b)(c + d) = ac + ad + bc + bd."),
-        }),
-        new ChapterData(SchoolLevel.Quatrieme, 5, "Équations du premier degré", new[]
-        {
-            new NotionData("4e.equations.tester", "Tester si un nombre est solution", "Remplacer l'inconnue et comparer les deux membres."),
-            new NotionData("4e.equations.resoudre", "Résoudre une équation du premier degré", "Équations de la forme ax + b = cx + d."),
-            new NotionData("4e.equations.probleme", "Mettre un problème en équation", "Choisir l'inconnue, écrire l'équation, conclure."),
-        }),
-        new ChapterData(SchoolLevel.Quatrieme, 6, "Proportionnalité", new[]
-        {
-            new NotionData("4e.proportionnalite.quatrieme", "Calculer une quatrième proportionnelle", "Produit en croix et coefficient de proportionnalité."),
-            new NotionData("4e.proportionnalite.pourcentage", "Appliquer un pourcentage", "Calculer une augmentation ou une réduction en pourcentage."),
-            new NotionData("4e.proportionnalite.graphique", "Reconnaître une situation de proportionnalité sur un graphique", "Points alignés sur une droite passant par l'origine."),
-        }),
-        new ChapterData(SchoolLevel.Quatrieme, 7, "Théorème de Pythagore", new[]
-        {
-            new NotionData("4e.pythagore.longueur", "Calculer une longueur avec le théorème de Pythagore", "Dans un triangle rectangle, calculer l'hypoténuse ou un côté de l'angle droit."),
-            new NotionData("4e.pythagore.reciproque", "Démontrer qu'un triangle est rectangle", "Réciproque du théorème de Pythagore."),
-        }),
-        new ChapterData(SchoolLevel.Quatrieme, 8, "Statistiques et probabilités", new[]
-        {
-            new NotionData("4e.stats.moyenne", "Calculer une moyenne pondérée"),
-            new NotionData("4e.stats.mediane", "Déterminer une médiane"),
-            new NotionData("4e.probas.calculer", "Calculer une probabilité", "Situations d'équiprobabilité."),
-        }),
-
-        // ---------- 3ème ----------
-        new ChapterData(SchoolLevel.Troisieme, 1, "Arithmétique", new[]
-        {
-            new NotionData("3e.arithmetique.premiers", "Reconnaître un nombre premier", "Diviseurs, multiples et nombres premiers inférieurs à 100."),
-            new NotionData("3e.arithmetique.decomposition", "Décomposer en produit de facteurs premiers"),
-            new NotionData("3e.arithmetique.irreductible", "Rendre une fraction irréductible", "Simplifier à l'aide de la décomposition en facteurs premiers."),
-        }),
-        new ChapterData(SchoolLevel.Troisieme, 2, "Calcul littéral et identités", new[]
-        {
-            new NotionData("3e.litteral.identite", "Développer (a + b)(a − b)", "Identité (a + b)(a − b) = a² − b²."),
-            new NotionData("3e.litteral.factoriser", "Factoriser une expression", "Facteur commun ou différence de deux carrés."),
-            new NotionData("3e.litteral.demontrer", "Démontrer avec le calcul littéral", "Prouver une propriété générale sur les nombres."),
-        }),
-        new ChapterData(SchoolLevel.Troisieme, 3, "Équations et inéquations", new[]
-        {
-            new NotionData("3e.equations.produit", "Résoudre une équation produit nul", "Un produit est nul si et seulement si l'un de ses facteurs est nul."),
-            new NotionData("3e.equations.carre", "Résoudre une équation x² = a"),
-            new NotionData("3e.equations.inequation", "Résoudre une inéquation du premier degré"),
-        }),
-        new ChapterData(SchoolLevel.Troisieme, 4, "Fonctions", new[]
-        {
-            new NotionData("3e.fonctions.image", "Image et antécédent", "Notation f(x), lecture graphique et tableau de valeurs."),
-            new NotionData("3e.fonctions.lineaire", "Fonctions linéaires", "f(x) = ax, lien avec la proportionnalité."),
-            new NotionData("3e.fonctions.affine", "Fonctions affines", "f(x) = ax + b, coefficient directeur et ordonnée à l'origine."),
-        }),
-        new ChapterData(SchoolLevel.Troisieme, 5, "Théorème de Thalès", new[]
-        {
-            new NotionData("3e.thales.longueur", "Calculer une longueur avec le théorème de Thalès", "Configurations des triangles emboîtés et en papillon."),
-            new NotionData("3e.thales.reciproque", "Démontrer que deux droites sont parallèles", "Réciproque du théorème de Thalès."),
-        }),
-        new ChapterData(SchoolLevel.Troisieme, 6, "Trigonométrie", new[]
-        {
-            new NotionData("3e.trigo.longueur", "Calculer une longueur avec cosinus, sinus ou tangente"),
-            new NotionData("3e.trigo.angle", "Calculer un angle dans un triangle rectangle"),
-        }),
-        new ChapterData(SchoolLevel.Troisieme, 7, "Transformations et triangles semblables", new[]
-        {
-            new NotionData("3e.transformations.homothetie", "Construire l'image d'une figure par une homothétie"),
-            new NotionData("3e.transformations.semblables", "Reconnaître des triangles semblables", "Angles égaux deux à deux ou longueurs proportionnelles."),
-        }),
-        new ChapterData(SchoolLevel.Troisieme, 8, "Probabilités et statistiques", new[]
-        {
-            new NotionData("3e.probas.deux-epreuves", "Probabilités d'une expérience à deux épreuves", "Arbre ou tableau à double entrée."),
-            new NotionData("3e.stats.etendue", "Comparer des séries avec l'étendue et la médiane"),
-        }),
-
-        // ---------- 2nde (programme 2019) ----------
-        new ChapterData(SchoolLevel.Seconde, 1, "Vecteurs du plan", new[]
-        {
-            new NotionData("2nde.vecteurs.translation", "Vecteur et translation", "Vecteur associé à une translation, vecteurs égaux."),
-            new NotionData("2nde.vecteurs.somme", "Somme de vecteurs et relation de Chasles"),
-            new NotionData("2nde.vecteurs.coordonnees", "Coordonnées d'un vecteur dans un repère"),
-            new NotionData("2nde.vecteurs.colinearite", "Colinéarité de deux vecteurs", "Déterminant de deux vecteurs, points alignés, droites parallèles."),
-        }),
-        new ChapterData(SchoolLevel.Seconde, 2, "Géométrie repérée", new[]
-        {
-            new NotionData("2nde.reperee.distance", "Distance entre deux points dans un repère orthonormé"),
-            new NotionData("2nde.reperee.milieu", "Coordonnées du milieu d'un segment"),
-            new NotionData("2nde.reperee.droites", "Équations de droites", "Équation réduite y = mx + p et équation cartésienne."),
-        }),
-        new ChapterData(SchoolLevel.Seconde, 3, "Fonctions de référence", new[]
-        {
-            new NotionData("2nde.fonctions.carre", "Fonction carré", "Courbe, variations, résolution de x² = k."),
-            new NotionData("2nde.fonctions.inverse", "Fonction inverse"),
-            new NotionData("2nde.fonctions.racine", "Fonction racine carrée"),
-        }),
-        new ChapterData(SchoolLevel.Seconde, 4, "Équations et inéquations", new[]
-        {
-            new NotionData("2nde.equations.graphique", "Résoudre graphiquement f(x) = k et f(x) < k"),
-            new NotionData("2nde.equations.signe", "Tableau de signes d'un produit ou d'un quotient"),
-        }),
-
-        // ---------- 1ère, spécialité mathématiques ----------
-        new ChapterData(SchoolLevel.Premiere, 1, "Second degré", new[]
-        {
-            new NotionData("1ere.second-degre.canonique", "Forme canonique d'un trinôme"),
-            new NotionData("1ere.second-degre.discriminant", "Discriminant et racines d'un trinôme"),
-            new NotionData("1ere.second-degre.signe", "Signe d'un trinôme du second degré"),
-        }),
-        new ChapterData(SchoolLevel.Premiere, 2, "Trigonométrie", new[]
-        {
-            new NotionData("1ere.trigo.radian", "Cercle trigonométrique et radian", "Enroulement de la droite des réels sur le cercle."),
-            new NotionData("1ere.trigo.cos-sin", "Cosinus et sinus d'un nombre réel"),
-            new NotionData("1ere.trigo.remarquables", "Valeurs remarquables de cosinus et sinus"),
-        }),
-        new ChapterData(SchoolLevel.Premiere, 3, "Dérivation", new[]
-        {
-            new NotionData("1ere.derivation.tangente", "Nombre dérivé et tangente à une courbe"),
-            new NotionData("1ere.derivation.usuelles", "Dérivées des fonctions usuelles et opérations"),
-            new NotionData("1ere.derivation.variations", "Étudier les variations d'une fonction avec sa dérivée"),
-        }),
-        new ChapterData(SchoolLevel.Premiere, 4, "Produit scalaire", new[]
-        {
-            new NotionData("1ere.produit-scalaire.definition", "Produit scalaire de deux vecteurs", "Définition avec le cosinus et projeté orthogonal."),
-            new NotionData("1ere.produit-scalaire.coordonnees", "Produit scalaire en repère orthonormé et orthogonalité"),
-        }),
-        new ChapterData(SchoolLevel.Premiere, 5, "Suites numériques", new[]
-        {
-            new NotionData("1ere.suites.arithmetiques", "Suites arithmétiques"),
-            new NotionData("1ere.suites.geometriques", "Suites géométriques"),
-        }),
-
-        // ---------- Terminale, spécialité et mathématiques expertes ----------
-        new ChapterData(SchoolLevel.Terminale, 1, "Limites et continuité", new[]
-        {
-            new NotionData("tle.limites.fonctions", "Limites de fonctions"),
-            new NotionData("tle.limites.tvi", "Continuité et théorème des valeurs intermédiaires"),
-        }),
-        new ChapterData(SchoolLevel.Terminale, 2, "Fonction logarithme népérien", new[]
-        {
-            new NotionData("tle.ln.fonction", "La fonction ln", "Définition comme réciproque de exp, courbe, variations."),
-            new NotionData("tle.ln.proprietes", "Propriétés algébriques du logarithme"),
-        }),
-        new ChapterData(SchoolLevel.Terminale, 3, "Nombres complexes (maths expertes)", new[]
-        {
-            new NotionData("tle.complexes.algebrique", "Forme algébrique d'un nombre complexe", "z = a + ib, conjugué, opérations."),
-            new NotionData("tle.complexes.plan", "Représentation dans le plan complexe", "Image d'un nombre complexe, affixe d'un point et d'un vecteur."),
-            new NotionData("tle.complexes.module-argument", "Module et argument d'un nombre complexe"),
-            new NotionData("tle.complexes.trigonometrique", "Forme trigonométrique d'un nombre complexe", "z = r(cos θ + i sin θ)."),
-            new NotionData("tle.complexes.exponentielle", "Forme exponentielle d'un nombre complexe", "z = r e^{iθ}, formules d'Euler et de Moivre."),
-        }),
-        new ChapterData(SchoolLevel.Terminale, 4, "Primitives et intégrales", new[]
-        {
-            new NotionData("tle.integrales.primitives", "Primitives des fonctions usuelles"),
-            new NotionData("tle.integrales.aire", "Intégrale et aire sous une courbe"),
-        }),
-    };
+    /// <summary>Every chapter, from 6ème to Terminale, for every subject of the questionnaire (<see cref="ProgrammeChapters"/>).</summary>
+    public static readonly IReadOnlyList<ChapterData> Chapters = ProgrammeChapters().ToList();
 
     public static readonly IReadOnlyList<PrerequisiteData> Prerequisites = MathsPrerequisites().Concat(CollegePrerequisites()).Concat(MorePrerequisites())
-        .Concat(GraphPrerequisites()).Distinct().ToList();
+        .Concat(GraphPrerequisites()).Concat(ProgrammePrerequisites()).Distinct().ToList();
 
     private static IEnumerable<PrerequisiteData> MathsPrerequisites() => new[]
     {
