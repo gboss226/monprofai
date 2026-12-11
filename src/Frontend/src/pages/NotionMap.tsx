@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { getMyProfile } from '../api/learnerProfile'
 import { getReferential } from '../api/notions'
 import { getProgress } from '../api/progress'
+import { GapReminder } from '../components/GapCard'
 import { useAuthStore } from '../store/authStore'
 import { SCHOOL_LEVELS } from '../types/learnerProfile'
 import { masteryColor, masteryLevel, percent, Progress } from '../types/progress'
@@ -239,7 +240,6 @@ function NotionPanel({
   onSelect: (id: string) => void
 }) {
   const lvl = masteryLevel(score)
-  const weakPrerequisite = prerequisites.find((p) => (scores.get(p.notion.id) ?? 0) < 0.4)
   return (
     <section className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden" aria-label={notion.title}>
       <div className="px-4 py-3 text-white" style={{ background: masteryColor(score) }}>
@@ -267,7 +267,12 @@ function NotionPanel({
                 <li key={p.notion.id}>
                   <button onClick={() => onSelect(p.notion.id)} className="flex w-full items-center gap-2 text-left text-sm hover:underline">
                     <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: masteryColor(scores.get(p.notion.id)) }} aria-hidden />
-                    <span className="flex-1">{p.notion.title}</span>
+                    <span className="flex-1">
+                      {p.notion.title}
+                      {p.chapter.schoolLevel !== chapter.schoolLevel && (
+                        <span className="text-slate-500"> · {levelLabel(p.chapter.schoolLevel)}</span>
+                      )}
+                    </span>
                     <span className="text-xs text-slate-500">
                       {scores.has(p.notion.id) ? `${Math.round(scores.get(p.notion.id)! * 100)}%` : '—'}
                     </span>
@@ -275,13 +280,10 @@ function NotionPanel({
                 </li>
               ))}
             </ul>
-            {weakPrerequisite && (
-              <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                « {weakPrerequisite.notion.title} » est encore fragile : commence peut-être par lui.
-              </p>
-            )}
           </div>
         )}
+        {/* The gap may be further back than the prerequisites listed here. */}
+        {(score === undefined || score < 0.75) && <GapReminder notionId={notion.id} />}
 
         <div className="grid gap-2">
           <Link

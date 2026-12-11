@@ -809,6 +809,9 @@ namespace MonProfAI.Infrastructure.Migrations
                     b.Property<int>("NotionOrder")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("ProbeForNotionId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Question")
                         .IsRequired()
                         .HasMaxLength(1000)

@@ -42,6 +42,12 @@ public class LevelCheckQuestion
     /// <summary>Position of the notion in the diagnostic, from 1.</summary>
     public int NotionOrder { get; set; }
 
+    /// <summary>
+    /// Set when the notion is not one he asked to test but a prerequisite checked after a failure: the notion it was
+    /// checked for (the failed one, or the failed prerequisite above it).
+    /// </summary>
+    public Guid? ProbeForNotionId { get; set; }
+
     /// <summary>1 easy, 2 medium (asked first), 3 hard.</summary>
     public int Difficulty { get; set; }
 

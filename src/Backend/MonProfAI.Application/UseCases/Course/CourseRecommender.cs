@@ -1,3 +1,5 @@
+using MonProfAI.Application.UseCases.KnowledgeGraph;
+using MonProfAI.Application.UseCases.Tutor;
 using MonProfAI.Domain.Entities;
 
 namespace MonProfAI.Application.UseCases.Course;
@@ -9,10 +11,12 @@ public sealed record NotionSuggestion(Notion Notion, double? Mastery, string Rea
 /// Picks what a student should work on next, from his class, his mastery and the prerequisite graph. Pure and tested,
 /// so that it can be tuned on its own. In order:
 /// <list type="number">
-///   <item>a fragile prerequisite (score &lt; 0.4) of a notion he is currently learning: it holds him back;</item>
+///   <item>the gap behind a notion of his class he does not master: the fragile prerequisite (score &lt; 0.4) the trouble
+///   comes from, however far back in the graph (see <see cref="GapFinder"/>);</item>
 ///   <item>a notion of his class he is learning (0.4 to 0.75): consolidate it;</item>
 ///   <item>a fragile notion of his class: go back over it;</item>
-///   <item>a new notion of his class whose prerequisites are mastered (or that has none), in programme order.</item>
+///   <item>a new notion of his class whose prerequisites are mastered (or that has none), in programme order. A
+///   prerequisite of an earlier class never worked on here does not hold it back: nothing says he lacks it.</item>
 /// </list>
 /// </summary>
 public static class CourseRecommender
@@ -42,13 +46,12 @@ public static class CourseRecommender
                 suggestions.Add(new NotionSuggestion(notion, Score(notion), reason));
         }
 
-        foreach (var notion in learning)
+        foreach (var notion in learning.Concat(ofLevel.Where(n => Score(n) is < Fragile)))
         {
-            foreach (var prerequisite in notion.Prerequisites)
-            {
-                if (byId.TryGetValue(prerequisite.PrerequisiteNotionId, out var pre) && Score(pre) is < Fragile)
-                    Add(pre, $"Ce prérequis te bloque pour « {notion.Title} ».");
-            }
+            if (GapFinder.Find(notion, byId, mastery) is { } gap)
+                Add(gap.Root, gap.Root.Chapter.SchoolLevel < notion.Chapter.SchoolLevel
+                    ? $"Cette notion de {TutorPromptBuilder.LevelLabel(gap.Root.Chapter.SchoolLevel)} te bloque pour « {notion.Title} »."
+                    : $"Ce prérequis te bloque pour « {notion.Title} ».");
         }
 
         foreach (var notion in learning.OrderBy(n => Score(n)))
@@ -60,7 +63,8 @@ public static class CourseRecommender
         foreach (var notion in ofLevel.Where(n => Score(n) is null))
         {
             var ready = notion.Prerequisites.All(p =>
-                !byId.TryGetValue(p.PrerequisiteNotionId, out var pre) || Score(pre) is >= Mastered);
+                !byId.TryGetValue(p.PrerequisiteNotionId, out var pre) || Score(pre) is >= Mastered
+                || (Score(pre) is null && pre.Chapter.SchoolLevel < notion.Chapter.SchoolLevel));
             if (ready)
                 Add(notion, notion.Prerequisites.Count == 0
                     ? "Nouvelle notion du programme."

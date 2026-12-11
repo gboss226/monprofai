@@ -1,7 +1,11 @@
 import axios from 'axios'
 import client from './client'
+import { KnowledgeGap } from './knowledgeGraph'
 
-/** Diagnostic of a subject or a chapter: two questions per notion, easier or harder depending on the first answer. */
+/**
+ * Diagnostic of a subject or a chapter: two questions per notion, easier or harder depending on the first answer. When
+ * he fails a notion, Paul goes up its prerequisites, class after class, to find the gap.
+ */
 
 export type NotionLevel = 'acquis' | 'fragile' | 'a_revoir'
 export type ErrorType = 'notion' | 'methode' | 'calcul' | 'etourderie'
@@ -15,6 +19,9 @@ export interface LevelCheckQuestion {
   choices: string[] | null
   position: number
   total: number
+  /** A prerequisite being checked: the failed notion it is for, and the class it dates from (« 3ème »). */
+  probeFor: string | null
+  probeLevel: string | null
 }
 
 export interface LevelCheckResult {
@@ -38,6 +45,10 @@ export interface LevelCheckResult {
     feedback: string | null
   }[]
   history: { id: string; completedAt: string; mastered: number; fragile: number; toReview: number }[]
+  /** The older gaps behind the notions he failed. */
+  gaps: KnowledgeGap[]
+  /** The prerequisites checked that hold. */
+  solid: string[]
 }
 
 export interface LevelCheck {

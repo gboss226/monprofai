@@ -195,6 +195,57 @@ public class LevelCheckEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task AFailedNotion_IsFollowedByQuestionsOnItsPrerequisites_AndTheGapGetsAReminder()
+    {
+        // 5ème « Additionner » rests on 6ème « Fractions égales » (failed here) and « Fraction d'une quantité » (holds).
+        Guid chapterId, notionId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MonProfAIDbContext>();
+            var chapter = new Chapter { SubjectId = db.Subjects.Single().Id, SchoolLevel = SchoolLevel.Cinquieme, Order = 1, Title = "Fractions de 5ème" };
+            chapter.Notions.Add(new Notion { Title = "Additionner des fractions", Order = 1 });
+            db.Add(chapter);
+            db.SaveChanges();
+            (chapterId, notionId) = (chapter.Id, chapter.Notions.Single().Id);
+            db.Add(new NotionPrerequisite { NotionId = notionId, PrerequisiteNotionId = _notions[0] });
+            db.Add(new NotionPrerequisite { NotionId = notionId, PrerequisiteNotionId = _notions[2] });
+            db.SaveChanges();
+        }
+        var (client, _) = await Student();
+        var state = await (await client.PostAsJsonAsync("/api/level-checks", new { chapterId })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, state.GetProperty("current").GetProperty("probeFor").ValueKind);
+        state = await Answer(client, state, text: "");
+        state = await Answer(client, state, choice: -1);
+
+        // Both wrong: Paul goes up to 6ème.
+        var probe = state.GetProperty("current");
+        Assert.Equal("Fractions égales", probe.GetProperty("notionTitle").GetString());
+        Assert.Equal(("Additionner des fractions", "6ème"), (probe.GetProperty("probeFor").GetString(), probe.GetProperty("probeLevel").GetString()));
+        Assert.Equal(3, probe.GetProperty("position").GetInt32());
+        state = await Answer(client, state, text: "");
+        state = await Answer(client, state, choice: -1);
+        Assert.Equal("Fraction d'une quantité", state.GetProperty("current").GetProperty("notionTitle").GetString());
+        state = await Answer(client, state, text: "3/4"); // right: one question is enough
+
+        var id = state.GetProperty("id").GetGuid();
+        foreach (var result in new[] { state, await client.GetFromJsonAsync<JsonElement>($"/api/level-checks/{id}") }.Select(x => x.GetProperty("result")))
+        {
+            Assert.Equal("Additionner des fractions", Assert.Single(result.GetProperty("notions").EnumerateArray()).GetProperty("title").GetString());
+            var gap = Assert.Single(result.GetProperty("gaps").EnumerateArray());
+            Assert.Equal((_notions[0], "6ème"), (gap.GetProperty("root").GetProperty("notionId").GetGuid(), gap.GetProperty("root").GetProperty("level").GetString()));
+            Assert.True(gap.GetProperty("earlierClass").GetBoolean());
+            Assert.Equal("Fraction d'une quantité", Assert.Single(result.GetProperty("solid").EnumerateArray()).GetString());
+        }
+
+        // The gap is known from now on: behind the notion, and not for someone else.
+        var behind = await client.GetFromJsonAsync<JsonElement>($"/api/knowledge-graph/gaps?notionId={notionId}");
+        Assert.Equal("Fractions égales", Assert.Single(behind.EnumerateArray()).GetProperty("root").GetProperty("title").GetString());
+        var (other, _) = await Student();
+        Assert.Empty((await other.GetFromJsonAsync<JsonElement>($"/api/knowledge-graph/gaps?notionId={notionId}")).EnumerateArray());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _factory.CreateClient().GetAsync("/api/knowledge-graph/gaps")).StatusCode);
+    }
+
+    [Fact]
     public async Task ASubjectDiagnostic_TakesItsName_AndAnUnknownScopeIsRefused()
     {
         var (client, _) = await Student();

@@ -5,6 +5,7 @@ using MonProfAI.Application.UseCases.Course;
 using MonProfAI.Application.UseCases.Exercises;
 using MonProfAI.Application.UseCases.StudyPlans;
 using MonProfAI.Application.UseCases.Tutor;
+using MonProfAI.Application.UseCases.KnowledgeGraph;
 using MonProfAI.Domain.Entities;
 
 namespace MonProfAI.Application.UseCases.CoursePlans;
@@ -235,6 +236,10 @@ public sealed class CoursePlanTools
         var prerequisites = notion is null
             ? []
             : notion.Prerequisites.Where(p => all.ContainsKey(p.PrerequisiteNotionId)).Select(p => ToPlan(all[p.PrerequisiteNotionId])).ToList();
+        // The gap the trouble comes from may be further back than the direct prerequisites: it gets its reminder too.
+        if (notion is not null && all.TryGetValue(notion.Id, out var target) && GapFinder.Find(target, all, masteries) is { } gap
+            && prerequisites.All(p => p.Id != gap.Root.Id))
+            prerequisites.Insert(0, ToPlan(gap.Root));
 
         var difficulties = (await _exercises.ListRecentDifficultiesAsync(_conversation.UserId, RecentAttempts, ct))
             .Where(a => a.ErrorKind == AttemptErrorKind.Method && a.DifficultyNotionId is { } id && all.ContainsKey(id))

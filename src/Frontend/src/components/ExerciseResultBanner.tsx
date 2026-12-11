@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Exercise } from '../types/exercise'
 import { percent } from '../types/progress'
+import { GapReminder } from './GapCard'
 
 /** Shown once the exercise is over: how it went and how it moved the notion's mastery. */
 export function ExerciseResultBanner({ exercise }: { exercise: Exercise }) {
@@ -9,6 +10,7 @@ export function ExerciseResultBanner({ exercise }: { exercise: Exercise }) {
 
   const rose = result.masteryAfter >= result.masteryBefore
   return (
+    <>
     <section
       className={`rounded-lg border px-4 py-3 ${rose ? 'border-green-200 bg-green-50' : 'border-amber-200 bg-amber-50'}`}
       aria-label="Résultat de l'exercice"
@@ -27,5 +29,7 @@ export function ExerciseResultBanner({ exercise }: { exercise: Exercise }) {
         Voir ma progression
       </Link>
     </section>
+    {!result.succeeded && <GapReminder notionId={exercise.notion.id} />}
+    </>
   )
 }

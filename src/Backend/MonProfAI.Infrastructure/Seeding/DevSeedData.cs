@@ -222,7 +222,8 @@ public static partial class DevSeedData
         }),
     };
 
-    public static readonly IReadOnlyList<PrerequisiteData> Prerequisites = MathsPrerequisites().Concat(CollegePrerequisites()).Concat(MorePrerequisites()).ToList();
+    public static readonly IReadOnlyList<PrerequisiteData> Prerequisites = MathsPrerequisites().Concat(CollegePrerequisites()).Concat(MorePrerequisites())
+        .Concat(GraphPrerequisites()).Distinct().ToList();
 
     private static IEnumerable<PrerequisiteData> MathsPrerequisites() => new[]
     {
@@ -338,6 +339,27 @@ public static partial class DevSeedData
                 new MasteryData("3e.thales.longueur", 0.60, 4, 2),
                 new MasteryData("3e.fonctions.image", 0.40, 3, 1),
                 new MasteryData("3e.trigo.longueur", 0.20, 2, 0),
+            }),
+
+        // 2nde, stuck on functions because of the calcul littéral of 3ème: what the knowledge graph is for.
+        new StudentData(
+            Email: "adam.2nde@monprofai.test",
+            FullName: "Adam Girard",
+            Level: SchoolLevel.Seconde,
+            StrugglingSubjects: new[] { "Mathématiques", "Physique-Chimie" },
+            Goal: LearningGoal.ImproveGrades,
+            Style: LearningStyle.ConcreteExamples,
+            Objectives: "Comprendre les fonctions.",
+            OnboardingCompleted: true,
+            Masteries: new[]
+            {
+                new MasteryData("4e.litteral.developper", 0.80, 5, 90),
+                new MasteryData("4e.equations.resoudre", 0.78, 5, 80),
+                new MasteryData("3e.fonctions.image", 0.76, 4, 40),
+                new MasteryData("3e.litteral.identite", 0.80, 4, 35),
+                new MasteryData("3e.litteral.factoriser", 0.20, 4, 30),
+                new MasteryData("2nde.fonctions.carre", 0.25, 3, 2),
+                new MasteryData("2nde.equations.signe", 0.30, 2, 1),
             }),
 
         // Terminale with maths expertes, working on complex numbers.

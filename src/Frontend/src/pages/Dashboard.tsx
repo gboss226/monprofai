@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { getHome, Home } from '../api/home'
 import { getMyProfile } from '../api/learnerProfile'
 import { AppShell } from '../components/AppShell'
+import { GapReminder } from '../components/GapCard'
 import { ProgrammeList } from '../components/home/ProgrammeList'
 import { ResumeCard } from '../components/home/ResumeCard'
 import { StartCourseBox } from '../components/home/StartCourseBox'
@@ -162,6 +163,7 @@ export function Dashboard() {
       {home && (
         <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-7">
           <div className="space-y-8">
+            <GapReminder title="Ce qui te bloque" />
             {home.resume && (
               <section aria-labelledby="resume-title">
                 <h2 id="resume-title" className="mb-3 text-[17px] font-semibold text-slate-900">

@@ -5,6 +5,7 @@ using MediatR;
 using MonProfAI.Application.Interfaces;
 using MonProfAI.Application.UseCases.Common;
 using MonProfAI.Application.UseCases.Course;
+using MonProfAI.Application.UseCases.KnowledgeGraph;
 using MonProfAI.Application.UseCases.Programme;
 using MonProfAI.Application.UseCases.StudyPlans;
 using MonProfAI.Application.UseCases.Tutor;
@@ -23,8 +24,11 @@ public sealed class LevelCheckQuestionException(string message) : Exception(mess
 /// <param name="Choices">For a qcm; null for a short answer.</param>
 /// <param name="Position">1 for the first question.</param>
 /// <param name="Total">Questions announced (two per notion).</param>
+/// <param name="ProbeFor">When Paul checks a prerequisite: the failed notion it is for.</param>
+/// <param name="ProbeLevel">With it, the class the prerequisite dates from: « 3ème ».</param>
 public sealed record LevelCheckQuestionDto(
-    Guid Id, string NotionTitle, string Kind, string Question, IReadOnlyList<string>? Choices, int Position, int Total);
+    Guid Id, string NotionTitle, string Kind, string Question, IReadOnlyList<string>? Choices, int Position, int Total,
+    string? ProbeFor, string? ProbeLevel);
 
 /// <param name="Level">acquis, fragile or a_revoir.</param>
 /// <param name="PreviousLevel">Its level at his previous diagnostic that tested it; null when none did.</param>
@@ -41,9 +45,12 @@ public sealed record LevelCheckCorrectionDto(
 public sealed record LevelCheckPastDto(Guid Id, DateTime CompletedAt, int Mastered, int Fragile, int ToReview);
 
 /// <param name="History">His previous diagnostics on the same subject or chapter, most recent first.</param>
+/// <param name="Gaps">The older gaps found behind the notions he failed: each gets a targeted reminder.</param>
+/// <param name="Solid">The prerequisites checked that hold.</param>
 public sealed record LevelCheckResultDto(
     DateTime CompletedAt, int Correct, int Asked, IReadOnlyList<LevelCheckNotionDto> Notions,
-    IReadOnlyList<LevelCheckErrorCountDto> Errors, IReadOnlyList<LevelCheckCorrectionDto> Corrections, IReadOnlyList<LevelCheckPastDto> History);
+    IReadOnlyList<LevelCheckErrorCountDto> Errors, IReadOnlyList<LevelCheckCorrectionDto> Corrections, IReadOnlyList<LevelCheckPastDto> History,
+    IReadOnlyList<KnowledgeGapDto> Gaps, IReadOnlyList<string> Solid);
 
 /// <param name="Current">The question to answer; null once it is over.</param>
 /// <param name="Result">Once it is over.</param>
@@ -77,13 +84,7 @@ public class StartLevelCheckCommandHandler : IRequestHandler<StartLevelCheckComm
     public async Task<LevelCheckDto> Handle(StartLevelCheckCommand request, CancellationToken ct)
     {
         var referential = await _notions.GetReferentialAsync(ct);
-        foreach (var s in referential)
-            foreach (var c in s.Chapters)
-            {
-                c.Subject = s;
-                foreach (var n in c.Notions)
-                    n.Chapter = c;
-            }
+        var byId = GapFinder.Index(referential);
         var mastery = (await _notions.GetAllMasteriesAsync(request.UserId, ct)).ToDictionary(m => m.NotionId, m => m.MasteryScore);
 
         Subject subject;
@@ -116,7 +117,7 @@ public class StartLevelCheckCommandHandler : IRequestHandler<StartLevelCheckComm
             throw new LevelCheckScopeException("Pas encore de notion à tester ici.");
 
         // One call per notion, together: three questions each.
-        var written = await Task.WhenAll(notions.Select(n => WriteAsync(n, subject, ct)));
+        var written = await Task.WhenAll(notions.Select(n => LevelCheckPrompts.AskAsync(_ai, n, ct)));
         var check = new LevelCheck
         {
             UserId = request.UserId, SubjectCode = subject.Code, ChapterId = chapter?.Id, Title = chapter?.Title ?? subject.Name,
@@ -142,23 +143,7 @@ public class StartLevelCheckCommandHandler : IRequestHandler<StartLevelCheckComm
         first.AskedOrder = 1;
         await _checks.AddAsync(check, ct);
 
-        var titles = notions.ToDictionary(n => n.Id, n => n.Title);
-        return LevelCheckMapper.State(check, id => titles[id], null);
-    }
-
-    private async Task<IReadOnlyList<LevelCheckQuestion>> WriteAsync(Notion notion, Subject subject, CancellationToken ct)
-    {
-        try
-        {
-            var answer = await AiJson.AskAsync(_ai, LevelCheckPrompts.WriteSystem(subject.Name),
-                LevelCheckPrompts.Write(notion, notion.Chapter.SchoolLevel), JsonValueKind.Array, ct);
-            return LevelCheckPrompts.Parse(answer);
-        }
-        catch (AiServiceException)
-        {
-            // One notion without questions does not stop the diagnostic.
-            return [];
-        }
+        return LevelCheckMapper.State(check, byId, null);
     }
 }
 
@@ -179,7 +164,8 @@ public class AnswerLevelCheckCommandValidator : AbstractValidator<AnswerLevelChe
 
 /// <summary>
 /// Corrects his answer to the question asked (Paul corrects a short answer), then gives the next question, or ends the
-/// diagnostic: each notion gets its level and his mastery moves with it.
+/// diagnostic: each notion gets its level and his mastery moves with it. Before it ends, Paul goes up the prerequisites
+/// of the notions he failed, with questions on the earlier classes, to find where the gap comes from.
 /// </summary>
 public class AnswerLevelCheckCommandHandler : IRequestHandler<AnswerLevelCheckCommand, LevelCheckDto>
 {
@@ -202,6 +188,7 @@ public class AnswerLevelCheckCommandHandler : IRequestHandler<AnswerLevelCheckCo
         var question = check.Questions.FirstOrDefault(q => q.AskedOrder is not null && q.Correct is null);
         if (question is null || question.Id != request.QuestionId)
             throw new LevelCheckQuestionException("Cette question n'est plus celle du diagnostic : recharge la page.");
+        var byId = GapFinder.Index(await _notions.GetReferentialAsync(ct));
 
         if (question.Kind == LevelCheckPrompts.Qcm)
         {
@@ -228,7 +215,8 @@ public class AnswerLevelCheckCommandHandler : IRequestHandler<AnswerLevelCheckCo
                     question.Correct = true;
                 else
                 {
-                    var subject = (await _notions.GetReferentialAsync(ct)).FirstOrDefault(s => s.Code == check.SubjectCode)?.Name ?? check.SubjectCode;
+                    // The question's own subject: a prerequisite may come from another one.
+                    var subject = byId.TryGetValue(question.NotionId, out var asked) ? asked.Chapter.Subject.Name : check.SubjectCode;
                     var verdict = await AiJson.AskAsync(_ai, LevelCheckPrompts.CorrectSystem(subject),
                         LevelCheckPrompts.Correct(question, text), JsonValueKind.Object, ct);
                     question.Correct = verdict.TryGetProperty("juste", out var j) && j.ValueKind == JsonValueKind.True;
@@ -238,13 +226,27 @@ public class AnswerLevelCheckCommandHandler : IRequestHandler<AnswerLevelCheckCo
             }
         }
 
+        var before = (await _notions.GetAllMasteriesAsync(request.UserId, ct)).ToDictionary(m => m.NotionId, m => m.MasteryScore);
         var next = LevelCheckRules.Next(check.Questions.ToList());
+        if (next is null && LevelCheckRules.NextProbe(check.Questions.ToList(), byId, before) is { } probe)
+        {
+            // Without questions for it (the model failed), the diagnostic ends with what it has.
+            var written = await LevelCheckPrompts.AskAsync(_ai, probe.Notion, ct);
+            var order = check.Questions.Max(q => q.NotionOrder) + 1;
+            foreach (var q in written)
+            {
+                q.NotionId = probe.Notion.Id;
+                q.NotionOrder = order;
+                q.ProbeForNotionId = probe.For.Id;
+                check.Questions.Add(q);
+            }
+            next = LevelCheckRules.Next(check.Questions.ToList());
+        }
         if (next is not null)
             next.AskedOrder = check.Questions.Max(q => q.AskedOrder ?? 0) + 1;
         else
         {
             check.CompletedAt = DateTime.UtcNow;
-            var before = (await _notions.GetAllMasteriesAsync(request.UserId, ct)).ToDictionary(m => m.NotionId, m => m.MasteryScore);
             var updates = check.Questions.GroupBy(q => q.NotionId).ToDictionary(
                 g => g.Key,
                 g => LevelCheckRules.Mastery(before.TryGetValue(g.Key, out var p) ? p : null, LevelCheckRules.Level(g)));
@@ -253,7 +255,7 @@ public class AnswerLevelCheckCommandHandler : IRequestHandler<AnswerLevelCheckCo
         await _checks.SaveAsync(ct);
 
         var past = check.CompletedAt is null ? null : await _checks.ListCompletedAsync(request.UserId, ct);
-        return LevelCheckMapper.State(check, id => check.Questions.First(q => q.NotionId == id).Notion.Title, past);
+        return LevelCheckMapper.State(check, byId, past);
     }
 }
 
@@ -265,33 +267,43 @@ public sealed record GetLevelCheckQuery(Guid UserId, Guid LevelCheckId) : IReque
 public class GetLevelCheckQueryHandler : IRequestHandler<GetLevelCheckQuery, LevelCheckDto?>
 {
     private readonly ILevelCheckRepository _checks;
+    private readonly INotionRepository _notions;
 
-    public GetLevelCheckQueryHandler(ILevelCheckRepository checks) => _checks = checks;
+    public GetLevelCheckQueryHandler(ILevelCheckRepository checks, INotionRepository notions)
+    {
+        _checks = checks;
+        _notions = notions;
+    }
 
     public async Task<LevelCheckDto?> Handle(GetLevelCheckQuery request, CancellationToken ct)
     {
         if (await _checks.GetOwnedAsync(request.LevelCheckId, request.UserId, ct) is not { } check)
             return null;
         var past = check.CompletedAt is null ? null : await _checks.ListCompletedAsync(request.UserId, ct);
-        return LevelCheckMapper.State(check, id => check.Questions.First(q => q.NotionId == id).Notion.Title, past);
+        return LevelCheckMapper.State(check, GapFinder.Index(await _notions.GetReferentialAsync(ct)), past);
     }
 }
 
 internal static class LevelCheckMapper
 {
-    public static LevelCheckDto State(LevelCheck check, Func<Guid, string> title, IReadOnlyList<LevelCheck>? completed)
+    public static LevelCheckDto State(LevelCheck check, IReadOnlyDictionary<Guid, Notion> byId, IReadOnlyList<LevelCheck>? completed)
     {
+        string Title(Guid id) => byId.TryGetValue(id, out var n) ? n.Title : "";
         var questions = check.Questions.ToList();
         var current = questions.FirstOrDefault(q => q.AskedOrder is not null && q.Correct is null);
         var currentDto = current is null ? null : new LevelCheckQuestionDto(
-            current.Id, title(current.NotionId), current.Kind, current.Question,
+            current.Id, Title(current.NotionId), current.Kind, current.Question,
             current.Kind == LevelCheckPrompts.Qcm ? current.Choices() : null,
-            current.AskedOrder!.Value, Math.Max(LevelCheckRules.Total(questions), current.AskedOrder.Value));
+            current.AskedOrder!.Value, Math.Max(LevelCheckRules.Total(questions), current.AskedOrder.Value),
+            current.ProbeForNotionId is { } target ? Title(target) : null,
+            current.ProbeForNotionId is not null && byId.TryGetValue(current.NotionId, out var probed)
+                ? TutorPromptBuilder.LevelLabel(probed.Chapter.SchoolLevel) : null);
         return new LevelCheckDto(check.Id, check.Title, check.SubjectCode, check.ChapterId, currentDto,
-            check.CompletedAt is { } done ? Result(check, done, title, completed ?? []) : null);
+            check.CompletedAt is { } done ? Result(check, done, byId, Title, completed ?? []) : null);
     }
 
-    private static LevelCheckResultDto Result(LevelCheck check, DateTime done, Func<Guid, string> title, IReadOnlyList<LevelCheck> completed)
+    private static LevelCheckResultDto Result(
+        LevelCheck check, DateTime done, IReadOnlyDictionary<Guid, Notion> byId, Func<Guid, string> title, IReadOnlyList<LevelCheck> completed)
     {
         var asked = check.Questions.Where(q => q.Correct is not null).OrderBy(q => q.AskedOrder).ToList();
         var earlier = completed.Where(c => c.Id != check.Id && c.CompletedAt < done).OrderByDescending(c => c.CompletedAt).ToList();
@@ -300,7 +312,8 @@ internal static class LevelCheckMapper
             earlier.Select(c => c.Questions.Where(q => q.NotionId == notionId && q.Correct is not null).ToList())
                 .FirstOrDefault(qs => qs.Count > 0) is { } qs ? LevelCheckRules.Level(qs) : null;
 
-        var notions = check.Questions.GroupBy(q => q.NotionId).OrderBy(g => g.First().NotionOrder)
+        // The prerequisites checked are told apart: gaps, or solid.
+        var notions = check.Questions.Where(q => q.ProbeForNotionId is null).GroupBy(q => q.NotionId).OrderBy(g => g.First().NotionOrder)
             .Select(g => new LevelCheckNotionDto(g.Key, title(g.Key), LevelCheckRules.Level(g), Previous(g.Key)))
             .ToList();
         var errors = ErrorTypes.All
@@ -315,12 +328,19 @@ internal static class LevelCheckMapper
         var history = earlier.Where(c => c.SubjectCode == check.SubjectCode && c.ChapterId == check.ChapterId).Take(5)
             .Select(c =>
             {
-                var levels = c.Questions.GroupBy(q => q.NotionId).Select(LevelCheckRules.Level).ToList();
+                var levels = c.Questions.Where(q => q.ProbeForNotionId is null).GroupBy(q => q.NotionId).Select(LevelCheckRules.Level).ToList();
                 return new LevelCheckPastDto(c.Id, c.CompletedAt!.Value, levels.Count(l => l == NotionLevels.Mastered),
                     levels.Count(l => l == NotionLevels.Fragile), levels.Count(l => l == NotionLevels.ToReview));
             })
             .ToList();
-        return new LevelCheckResultDto(done, asked.Count(q => q.Correct == true), asked.Count, notions, errors, corrections, history);
+        var scores = check.Questions.GroupBy(q => q.NotionId)
+            .ToDictionary(g => g.Key, g => LevelCheckRules.Mastery(null, LevelCheckRules.Level(g)));
+        var gaps = GetKnowledgeGapsQueryHandler.Group(LevelCheckRules.Gaps(check.Questions.ToList(), byId), scores).ToList();
+        var solid = check.Questions.Where(q => q.ProbeForNotionId is not null).GroupBy(q => q.NotionId)
+            .Where(g => LevelCheckRules.Level(g) == NotionLevels.Mastered)
+            .Select(g => title(g.Key)).ToList();
+        return new LevelCheckResultDto(
+            done, asked.Count(q => q.Correct == true), asked.Count, notions, errors, corrections, history, gaps, solid);
     }
 }
 
@@ -331,6 +351,20 @@ public static class LevelCheckPrompts
     public const string Qcm = "qcm";
     public const string Short = "courte";
     public const string DontKnow = "Je ne sais pas";
+
+    /// <summary>The questions on a notion, written by Paul; none when he could not (it does not stop the diagnostic).</summary>
+    public static async Task<IReadOnlyList<LevelCheckQuestion>> AskAsync(IAiChatService ai, Notion notion, CancellationToken ct)
+    {
+        try
+        {
+            return Parse(await AiJson.AskAsync(ai, WriteSystem(notion.Chapter.Subject.Name),
+                Write(notion, notion.Chapter.SchoolLevel), JsonValueKind.Array, ct));
+        }
+        catch (AiServiceException)
+        {
+            return [];
+        }
+    }
 
     public static string WriteSystem(string subject) =>
         $"Tu es un professeur de {subject} français qui prépare un diagnostic de niveau. Tu réponds uniquement par un tableau JSON, sans aucun autre texte.";

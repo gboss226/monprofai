@@ -12,6 +12,7 @@ import {
   startLevelCheck,
 } from '../api/levelChecks'
 import { AppShell } from '../components/AppShell'
+import { GapCard } from '../components/GapCard'
 import { MathMarkdown } from '../components/MathMarkdown'
 
 const LEVEL_STYLES: Record<NotionLevel, string> = {
@@ -122,6 +123,12 @@ function QuestionCard({ check, question: q, onAnswered }: { check: LevelCheck; q
         <div className="h-full bg-blue-700 transition-all" style={{ width: `${((q.position - 1) / q.total) * 100}%` }} />
       </div>
 
+      {q.probeFor && (
+        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-[14px] text-amber-950">
+          Paul cherche d’où vient ton blocage sur « {q.probeFor} » : il vérifie une notion de {q.probeLevel}.
+        </p>
+      )}
+
       <div className="mt-5 rounded-xl border border-slate-200 bg-white px-5 py-5 text-[18px] text-slate-900">
         <MathMarkdown content={q.question} />
       </div>
@@ -213,9 +220,29 @@ function ResultView({ check, result: r }: { check: LevelCheck; result: LevelChec
             </li>
           ))}
         </ul>
+        {r.gaps.length > 0 && (
+          <div className="mt-6 space-y-3" aria-labelledby="gaps-title" role="group">
+            <h2 id="gaps-title" className="text-[17px] font-semibold text-slate-900">
+              D’où ça vient
+            </h2>
+            {r.gaps.map((g) => (
+              <GapCard key={g.root.notionId} gap={g} />
+            ))}
+          </div>
+        )}
+        {r.solid.length > 0 && (
+          <p className="mt-4 text-[14px] text-slate-600">
+            Bases vérifiées, et solides : {r.solid.map((t) => `« ${t} »`).join(', ')}.
+          </p>
+        )}
         <div className="mt-4 flex flex-wrap items-center gap-3">
           {toWork ? (
-            <Link to={`/cours/n/${toWork.notionId}`} className="rounded-lg bg-blue-700 px-5 py-2.5 font-semibold text-white hover:bg-blue-800">
+            <Link
+              to={`/cours/n/${toWork.notionId}`}
+              className={`rounded-lg px-5 py-2.5 font-semibold ${
+                r.gaps.length > 0 ? 'border border-slate-300 text-slate-800 hover:bg-slate-50' : 'bg-blue-700 text-white hover:bg-blue-800'
+              }`}
+            >
               Travailler ça avec Paul
             </Link>
           ) : (

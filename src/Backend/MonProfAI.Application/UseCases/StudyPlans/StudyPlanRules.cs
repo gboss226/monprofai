@@ -1,6 +1,7 @@
 using System.Globalization;
 using MonProfAI.Application.UseCases.Course;
 using MonProfAI.Application.Interfaces;
+using MonProfAI.Application.UseCases.KnowledgeGraph;
 using MonProfAI.Domain.Entities;
 
 namespace MonProfAI.Application.UseCases.StudyPlans;
@@ -109,12 +110,16 @@ public static class StudyPlanBuilder
         {
             if (planned.Contains(notion.Id) || Mastered(notion) || sessions.Count >= capacity)
                 return;
-            // Its unmastered prerequisites first (one level up is enough to keep the plan short).
+            // First the gap the trouble comes from, however far back; then its unmastered prerequisites (one level up is
+            // enough to keep the plan short). One of an earlier class never worked on is left out: nothing says he lacks it.
             if (depth == 0)
             {
+                if (Score(notion) is not null && GapFinder.Find(notion, byId, mastery) is { } gap && Seen(gap.Root))
+                    Plan(gap.Root, notion.Title, depth + 1);
                 foreach (var p in notion.Prerequisites)
                 {
-                    if (byId.TryGetValue(p.PrerequisiteNotionId, out var pre) && Seen(pre))
+                    if (byId.TryGetValue(p.PrerequisiteNotionId, out var pre) && Seen(pre)
+                        && (Score(pre) is not null || pre.Chapter.SchoolLevel >= notion.Chapter.SchoolLevel))
                         Plan(pre, notion.Title, depth + 1);
                 }
             }
