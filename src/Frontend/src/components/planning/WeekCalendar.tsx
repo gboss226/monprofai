@@ -94,11 +94,11 @@ export function WeekCalendar({
           const dayTests = tests.filter((t) => t.date === iso)
           return (
             <div key={iso} className="border-l border-slate-200 px-1.5 py-2 text-center">
-              <p className={`text-[11px] font-medium uppercase tracking-wide ${iso === today ? 'text-blue-600' : 'text-slate-500'}`}>
+              <p className={`text-2xs font-medium uppercase tracking-wide ${iso === today ? 'text-blue-600' : 'text-slate-500'}`}>
                 {DAY_NAMES[(d.getDay() + 6) % 7].slice(0, 3)}
               </p>
               <p
-                className={`mx-auto mt-0.5 flex h-8 w-8 items-center justify-center rounded-full text-[17px] tabular-nums ${
+                className={`mx-auto mt-0.5 flex h-8 w-8 items-center justify-center rounded-full text-lead tabular-nums ${
                   iso === today ? 'bg-blue-600 font-semibold text-white' : 'font-medium text-slate-800'
                 }`}
               >
@@ -109,7 +109,7 @@ export function WeekCalendar({
                   key={t.id}
                   type="button"
                   onClick={() => onTest(t)}
-                  className="mt-1.5 block w-full truncate rounded-md border-l-[3px] border-red-600 bg-red-50 px-1.5 py-0.5 text-left text-[11px] font-semibold text-red-800 hover:bg-red-100"
+                  className="mt-1.5 block w-full truncate rounded-md border-l-[3px] border-red-600 bg-red-50 px-1.5 py-0.5 text-left text-2xs font-semibold text-red-800 hover:bg-red-100"
                   title={`Contrôle de ${t.subject} : ${t.topic}`}
                   aria-label={`Contrôle de ${t.subject} le ${DAY_NAMES[(d.getDay() + 6) % 7]} ${d.getDate()} : ${t.topic}. Modifier`}
                 >
@@ -124,7 +124,7 @@ export function WeekCalendar({
       <div className="grid" style={columns}>
         <div>
           {hours.map((h) => (
-            <div key={h} className="relative text-right text-[11px] tabular-nums text-slate-400" style={{ height: HOUR_PX }}>
+            <div key={h} className="relative text-right text-2xs tabular-nums text-slate-400" style={{ height: HOUR_PX }}>
               <span className={`absolute right-2 bg-white px-0.5 ${h === first ? 'top-0.5' : '-top-2'}`}>{h} h</span>
             </div>
           ))}
@@ -170,9 +170,9 @@ export function WeekCalendar({
                       className="block h-full w-full pr-5 text-left"
                       aria-label={`${e.title}, ${dayName} de ${hourLabel(e.start)} à ${hourLabel(e.end)}${e.location ? `, ${e.location}` : ''}. Modifier`}
                     >
-                      <span className="block truncate text-[12px] font-semibold leading-tight">{e.title}</span>
+                      <span className="block truncate text-xs font-semibold leading-tight">{e.title}</span>
                       {height > 30 && (
-                        <span className="block truncate text-[11px] leading-tight opacity-80">
+                        <span className="block truncate text-2xs leading-tight opacity-80">
                           {hourLabel(e.start)}–{hourLabel(e.end)}
                           {e.location ? ` · ${e.location}` : ''}
                         </span>

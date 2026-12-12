@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { Flashcard, FlashcardCheck, generateFlashcards, KIND_LABELS, listFlashcards, reviewFlashcard } from '../api/flashcards'
 import { findNotion, getReferential } from '../api/notions'
 import { FlashcardFace } from '../components/FlashcardFace'
 import { ReviewScreen } from '../components/flashcards/ReviewScreen'
 import { exportPdf } from '../flashcards/exportDeck'
+import { AppShell } from '../components/AppShell'
+import { CardsIcon, DownloadIcon, RefreshIcon } from '../components/icons'
+import { BackLink, Button, ButtonLink, Card, Skeleton } from '../components/ui'
 
 const errorMessage = (error: unknown) =>
   isAxiosError(error) && typeof error.response?.data?.message === 'string'
@@ -115,7 +118,15 @@ export function Flashcards() {
   }, [])
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <AppShell
+      title={title ?? 'Flashcards'}
+      subtitle="Flashcards"
+      actions={
+        <ButtonLink to={`/cours/n/${notionId}`} variant="secondary">
+          Prendre un cours
+        </ButtonLink>
+      }
+    >
       {current && (
         <ReviewScreen
           label={reviewLabel}
@@ -130,98 +141,82 @@ export function Flashcards() {
           onClose={stop}
         />
       )}
-      <header className="bg-gradient-to-r from-violet-700 to-indigo-700 text-white shadow">
-        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Link to="/carte" className="text-violet-100 hover:text-white p-2 -ml-2 rounded" aria-label="Retour à la carte des notions">
-            ←
-          </Link>
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] uppercase tracking-wider text-violet-200">Flashcards</p>
-            <h1 className="font-semibold truncate">{title ?? '…'}</h1>
-          </div>
-          <Link to={`/cours/n/${notionId}`} className="hidden sm:inline text-sm text-violet-100 hover:text-white">
-            Prendre un cours →
-          </Link>
-        </div>
-      </header>
+      <BackLink to="/reviser">Réviser</BackLink>
 
-      <main className="max-w-4xl mx-auto px-4 py-6 space-y-6">
-        {error && <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">{error}</div>}
-        {!cards && !error && <p className="text-gray-500">Chargement…</p>}
+      <div className="max-w-4xl space-y-6">
+        {error && (
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-body text-red-700">
+            {error}
+          </p>
+        )}
+        {!cards && !error && (
+          <>
+            <Skeleton className="h-24 rounded-2xl" />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Skeleton className="h-44" />
+              <Skeleton className="h-44" />
+            </div>
+          </>
+        )}
 
         {cards && cards.length === 0 && (
-          <section className="rounded-2xl bg-white border border-slate-200 shadow-sm px-6 py-8 text-center">
-            <p className="text-4xl mb-2" aria-hidden>
-              🃏
-            </p>
+          <Card className="px-6 py-8 text-center">
+            <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-blue-50 text-blue-600">
+              <CardsIcon size={24} />
+            </span>
             <h2 className="text-xl font-semibold text-slate-900">Tes flashcards sur cette notion</h2>
-            <p className="mt-1 text-slate-600 max-w-md mx-auto">
-              Ton prof prépare 8 à 12 cartes : définitions, formules, méthode, exemples et pièges classiques, adaptées à
-              ta classe et à tes erreurs.
+            <p className="mx-auto mt-1 max-w-md text-body text-slate-600">
+              Paul prépare 8 à 12 cartes adaptées à ta classe : définitions, formules, méthodes et pièges.
             </p>
-            <button
-              onClick={() => generate()}
-              disabled={generating}
-              className="mt-4 rounded-full bg-violet-600 px-6 py-2.5 font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
-            >
-              {generating ? 'Ton prof prépare tes cartes…' : 'Créer mes flashcards'}
-            </button>
-          </section>
+            <Button onClick={() => generate()} disabled={generating} size="lg" className="mt-4">
+              {generating ? 'Paul prépare tes cartes…' : 'Créer mes flashcards'}
+            </Button>
+          </Card>
         )}
 
         {cards && cards.length > 0 && (
           <>
             {/* Review */}
-            <section className="rounded-2xl bg-white border border-slate-200 shadow-sm px-4 py-5 sm:px-6" aria-label="Réviser">
+            <Card className="px-4 py-5 sm:px-6" aria-label="Réviser">
               {current ? (
                 <p className="text-sm text-slate-500">Révision en cours…</p>
               ) : (
-                <div className="flex flex-wrap items-center gap-4">
-                  <div className="flex-1 min-w-[200px]">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="min-w-[200px] flex-1">
                     <h2 className="text-lg font-semibold text-slate-900">
-                      {queue ? 'Bravo, séance terminée !' : due.length > 0 ? `${due.length} carte${due.length > 1 ? 's' : ''} à réviser` : 'Tout est révisé ✨'}
+                      {queue ? 'Bravo, séance terminée !' : due.length > 0 ? `${due.length} carte${due.length > 1 ? 's' : ''} à réviser` : 'Tout est révisé'}
                     </h2>
                     {(queue || (due.length === 0 && nextDue)) && (
                       <p className="text-sm text-slate-600">
                         {queue
-                          ? `${knownCount} carte${knownCount > 1 ? 's' : ''} sue${knownCount > 1 ? 's' : ''}. Les cartes sues reviennent plus tard, les autres demain.`
-                          : `Prochaine carte à revoir le ${nextDue!.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}.`}
+                          ? `${knownCount} carte${knownCount > 1 ? 's' : ''} sue${knownCount > 1 ? 's' : ''}. Les autres reviennent demain.`
+                          : `Prochaine carte le ${nextDue!.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}.`}
                       </p>
                     )}
                   </div>
-                  {due.length > 0 && (
-                    <button onClick={() => startReview(false)} className="rounded-full bg-violet-600 px-5 py-2 font-semibold text-white hover:bg-violet-700">
-                      Réviser
-                    </button>
-                  )}
-                  <button onClick={() => startReview(true)} className="rounded-full border border-slate-300 px-5 py-2 font-medium text-slate-800 hover:bg-slate-50">
+                  {due.length > 0 && <Button onClick={() => startReview(false)}>Réviser</Button>}
+                  <Button variant="secondary" onClick={() => startReview(true)}>
                     Tout le paquet
-                  </button>
+                  </Button>
                 </div>
               )}
-            </section>
+            </Card>
 
             {/* Download */}
             <section className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={downloadPdf}
-                disabled={exporting}
-                className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-              >
-                {exporting ? 'Création du PDF…' : '⬇ Télécharger en PDF'}
-              </button>
-              <button
-                onClick={() => generate(true)}
-                disabled={generating}
-                className="ml-auto rounded-full px-4 py-2 text-sm text-slate-600 hover:text-slate-900 disabled:opacity-60"
-              >
-                {generating ? 'Nouvelles cartes en préparation…' : '↻ Refaire les cartes'}
-              </button>
+              <Button variant="secondary" size="sm" onClick={downloadPdf} disabled={exporting}>
+                <DownloadIcon size={16} />
+                {exporting ? 'Création du PDF…' : 'Télécharger en PDF'}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => generate(true)} disabled={generating} className="ml-auto font-medium">
+                <RefreshIcon size={16} />
+                {generating ? 'Nouvelles cartes en préparation…' : 'Refaire les cartes'}
+              </Button>
             </section>
 
             {/* The whole deck: these faces are also the ones captured for the PDF. */}
             <section aria-label="Toutes les cartes">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-3">Toutes les cartes ({cards.length})</h2>
+              <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Toutes les cartes ({cards.length})</h2>
               <ul className="grid gap-4 sm:grid-cols-2">
                 {cards.map((card, i) => (
                   <li key={card.id} className="space-y-2">
@@ -254,7 +249,7 @@ export function Flashcards() {
             </section>
           </>
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   )
 }

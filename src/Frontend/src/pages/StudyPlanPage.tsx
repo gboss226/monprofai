@@ -14,6 +14,7 @@ import {
 import { ClassProgressPicker } from '../components/planning/ClassProgressPicker'
 import { MathMarkdown } from '../components/MathMarkdown'
 import { BookIcon, CalendarIcon, CardsIcon, CheckIcon, ChevronRightIcon, SparkIcon } from '../components/icons'
+import { Card, Pill, buttonClass, masteryTone } from '../components/ui'
 
 type Step = 'loading' | 'plan' | 'intro' | 'class' | 'preparing' | 'quiz' | 'rhythm' | 'sending' | 'result'
 
@@ -27,12 +28,7 @@ const message = (error: unknown, fallback: string) =>
 const pct = (score: number) => Math.round(score * 100)
 
 /** Colours of a mastery, same thresholds as the rest of the app. */
-function levelOf(mastery: number | null) {
-  if (mastery === null) return { bar: 'bg-slate-300', text: 'text-slate-500', label: 'Pas commencé' }
-  if (mastery >= 0.75) return { bar: 'bg-emerald-500', text: 'text-emerald-700', label: 'Maîtrisé' }
-  if (mastery >= 0.4) return { bar: 'bg-blue-600', text: 'text-blue-700', label: 'En cours' }
-  return { bar: 'bg-amber-500', text: 'text-amber-700', label: 'Fragile' }
-}
+const levelOf = (mastery: number | null) => masteryTone(mastery)
 
 /**
  * The study plan. First the chapters seen in class, a mini-diagnostic on them (with « je ne sais pas ») and his rhythm;
@@ -113,7 +109,7 @@ export function StudyPlanPage({ embedded = false }: { embedded?: boolean } = {})
   return (
     <div className={embedded ? 'space-y-5' : 'mx-auto max-w-3xl space-y-5 px-4 py-6'}>
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[14px] text-red-700" role="alert">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
           {error}
         </div>
       )}
@@ -131,8 +127,8 @@ export function StudyPlanPage({ embedded = false }: { embedded?: boolean } = {})
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
             <CalendarIcon size={24} />
           </span>
-          <h2 className="mt-4 text-[22px] font-bold text-slate-900">Ton plan d’étude</h2>
-          <p className="mt-1 text-[15px] text-slate-600">3 minutes pour le créer.</p>
+          <h2 className="mt-4 text-title font-bold text-slate-900">Ton plan d’étude</h2>
+          <p className="mt-1 text-body text-slate-600">3 minutes pour le créer.</p>
           <ol className="mt-6 space-y-3">
             {[
               ['Chapitres vus en classe', '20 s'],
@@ -140,17 +136,17 @@ export function StudyPlanPage({ embedded = false }: { embedded?: boolean } = {})
               ['Ton rythme', '20 s'],
             ].map(([title, time], i) => (
               <li key={title} className="flex items-start gap-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[13px] font-bold text-white">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 text-note font-bold text-white">
                   {i + 1}
                 </span>
-                <span className="min-w-0 flex-1 text-[15px] font-semibold text-slate-900">{title}</span>
-                <span className="shrink-0 text-[12px] text-slate-400">{time}</span>
+                <span className="min-w-0 flex-1 text-body font-semibold text-slate-900">{title}</span>
+                <span className="shrink-0 text-xs text-slate-400">{time}</span>
               </li>
             ))}
           </ol>
           <button
             onClick={() => setStep('class')}
-            className="mt-7 flex items-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm hover:bg-blue-700"
+            className="mt-7 flex items-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2.5 text-body font-semibold text-white shadow-sm hover:bg-blue-700"
           >
             Commencer
             <ChevronRightIcon size={17} />
@@ -161,7 +157,7 @@ export function StudyPlanPage({ embedded = false }: { embedded?: boolean } = {})
       {step === 'class' && (
         <Card className="p-5 sm:p-6">
           <Stepper current={1} />
-          <h2 className="mt-5 mb-4 text-[19px] font-bold text-slate-900">Qu’as-tu déjà vu en classe ?</h2>
+          <h2 className="mt-5 mb-4 text-lg font-bold text-slate-900">Qu’as-tu déjà vu en classe ?</h2>
           <ClassProgressPicker
             chooseSubjects
             submitLabel="Continuer"
@@ -180,7 +176,7 @@ export function StudyPlanPage({ embedded = false }: { embedded?: boolean } = {})
       {step === 'quiz' && diagnostic && question && (
         <Card className="p-5 sm:p-6" aria-label="Diagnostic">
           <Stepper current={2} />
-          <div className="mt-5 flex items-center justify-between text-[13px] text-slate-500">
+          <div className="mt-5 flex items-center justify-between text-note text-slate-500">
             <span className="font-medium">
               Question {index + 1} / {diagnostic.questions.length}
             </span>
@@ -189,8 +185,8 @@ export function StudyPlanPage({ embedded = false }: { embedded?: boolean } = {})
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
             <div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${(index / diagnostic.questions.length) * 100}%` }} />
           </div>
-          <p className="mt-5 text-[12px] font-semibold uppercase tracking-wide text-blue-700">{question.notionTitle}</p>
-          <div className="mt-1 text-[18px] leading-relaxed text-slate-900">
+          <p className="mt-5 text-xs font-semibold uppercase tracking-wide text-blue-700">{question.notionTitle}</p>
+          <div className="mt-1 text-lg leading-relaxed text-slate-900">
             <MathMarkdown content={question.question} />
           </div>
           <div className="mt-5 grid gap-2 sm:grid-cols-2">
@@ -205,13 +201,13 @@ export function StudyPlanPage({ embedded = false }: { embedded?: boolean } = {})
                   }`}
                 >
                   <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[12px] font-bold ${
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-bold ${
                       picked ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'
                     }`}
                   >
                     {'ABCD'[i]}
                   </span>
-                  <span className="min-w-0 text-[15px] text-slate-800">
+                  <span className="min-w-0 text-body text-slate-800">
                     <MathMarkdown content={choice} />
                   </span>
                 </button>
@@ -222,13 +218,13 @@ export function StudyPlanPage({ embedded = false }: { embedded?: boolean } = {})
             <button
               onClick={() => setIndex(Math.max(0, index - 1))}
               disabled={index === 0}
-              className="rounded-lg px-2 py-1.5 text-[14px] text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:invisible"
+              className="rounded-lg px-2 py-1.5 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:invisible"
             >
               ← Précédente
             </button>
             <button
               onClick={() => choose(DONT_KNOW)}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-[14px] font-medium text-slate-700 hover:bg-slate-50"
+              className={buttonClass('secondary', 'sm')}
             >
               Je ne sais pas
             </button>
@@ -239,24 +235,24 @@ export function StudyPlanPage({ embedded = false }: { embedded?: boolean } = {})
       {step === 'rhythm' && (
         <Card className="p-5 sm:p-6" aria-label="Ton rythme">
           <Stepper current={3} />
-          <h2 className="mt-5 text-[19px] font-bold text-slate-900">Ton rythme</h2>
+          <h2 className="mt-5 text-lg font-bold text-slate-900">Ton rythme</h2>
           <RhythmFields sessions={sessions} minutes={minutes} onSessions={setSessions} onMinutes={setMinutes} />
           <label className="mt-5 block">
-            <span className="text-[14px] font-semibold text-slate-800">Objectif</span>
-            <span className="ml-1 text-[13px] text-slate-400">(facultatif)</span>
+            <span className="text-sm font-semibold text-slate-800">Objectif</span>
+            <span className="ml-1 text-note text-slate-400">(facultatif)</span>
             <input
               value={goal}
               onChange={(e) => setGoal(e.target.value)}
               maxLength={200}
               placeholder="Ex. : contrôle vendredi"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-[15px] placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
+              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-body placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
             />
           </label>
           <div className="mt-6 flex items-center justify-between">
-            <button onClick={() => setStep('quiz')} className="rounded-lg px-2 py-1.5 text-[14px] text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+            <button onClick={() => setStep('quiz')} className="rounded-lg px-2 py-1.5 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800">
               ← Retour
             </button>
-            <button onClick={send} className="rounded-lg bg-blue-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm hover:bg-blue-700">
+            <button onClick={send} className={buttonClass('primary', 'lg')}>
               Créer mon plan
             </button>
           </div>
@@ -272,14 +268,6 @@ export function StudyPlanPage({ embedded = false }: { embedded?: boolean } = {})
 
 // ---------- Building blocks ----------
 
-function Card({ children, className = '', ...rest }: { children: ReactNode; className?: string; 'aria-label'?: string }) {
-  return (
-    <section className={`rounded-2xl border border-slate-200 bg-white shadow-sm ${className}`} {...rest}>
-      {children}
-    </section>
-  )
-}
-
 function Stepper({ current }: { current: 1 | 2 | 3 }) {
   const steps = ['Chapitres vus', 'Diagnostic', 'Rythme']
   return (
@@ -291,13 +279,13 @@ function Stepper({ current }: { current: 1 | 2 | 3 }) {
         return (
           <li key={label} className="flex flex-1 items-center gap-2">
             <span
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                 done ? 'bg-emerald-500 text-white' : active ? 'bg-blue-600 text-white ring-4 ring-blue-600/15' : 'bg-slate-100 text-slate-400'
               }`}
             >
               {done ? <CheckIcon size={13} strokeWidth={3} /> : n}
             </span>
-            <span className={`hidden text-[13px] sm:inline ${active ? 'font-semibold text-slate-900' : 'text-slate-500'}`}>{label}</span>
+            <span className={`hidden text-note sm:inline ${active ? 'font-semibold text-slate-900' : 'text-slate-500'}`}>{label}</span>
             {n < 3 && <span className={`h-px flex-1 ${done ? 'bg-blue-400' : 'bg-slate-200'}`} />}
           </li>
         )
@@ -310,7 +298,7 @@ function Waiting({ text }: { text: string }) {
   return (
     <Card className="px-6 py-14 text-center">
       <span className="mx-auto mb-4 block h-9 w-9 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600" aria-hidden />
-      <p className="text-[15px] text-slate-600" role="status">
+      <p className="text-body text-slate-600" role="status">
         {text}
       </p>
     </Card>
@@ -323,7 +311,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`min-w-[3rem] rounded-lg px-3.5 py-2 text-[14px] font-medium transition ${
+      className={`min-w-[3rem] rounded-lg px-3.5 py-2 text-sm font-medium transition ${
         active ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
       }`}
     >
@@ -346,7 +334,7 @@ function RhythmFields({
   return (
     <div className="mt-5 grid gap-5 sm:grid-cols-2">
       <fieldset>
-        <legend className="mb-2 text-[14px] font-semibold text-slate-800">Séances par semaine</legend>
+        <legend className="mb-2 text-sm font-semibold text-slate-800">Séances par semaine</legend>
         <div className="flex flex-wrap gap-1.5">
           {SESSION_CHOICES.map((n) => (
             <Chip key={n} active={sessions === n} onClick={() => onSessions(n)}>
@@ -356,7 +344,7 @@ function RhythmFields({
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-2 text-[14px] font-semibold text-slate-800">Durée d’une séance</legend>
+        <legend className="mb-2 text-sm font-semibold text-slate-800">Durée d’une séance</legend>
         <div className="flex flex-wrap gap-1.5">
           {MINUTE_CHOICES.map((n) => (
             <Chip key={n} active={minutes === n} onClick={() => onMinutes(n)}>
@@ -386,7 +374,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
         className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-[18px] font-bold text-slate-900">{title}</h2>
+          <h2 className="text-lg font-bold text-slate-900">{title}</h2>
           <button onClick={onClose} aria-label="Fermer" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
             ✕
           </button>
@@ -406,16 +394,16 @@ function DiagnosticReview({ result }: { result: DiagnosticResult }) {
     <Card className="p-5 sm:p-6" aria-label="Résultat du diagnostic">
       <div className="flex flex-wrap items-center gap-4">
         <span
-          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-[18px] font-bold tabular-nums ${
+          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-lg font-bold tabular-nums ${
             ratio >= 0.75 ? 'bg-emerald-50 text-emerald-700' : ratio >= 0.4 ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'
           }`}
         >
           {result.correct}/{result.total}
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[17px] font-semibold text-slate-900">Ton plan est prêt</h2>
+          <h2 className="text-lead font-semibold text-slate-900">Ton plan est prêt</h2>
         </div>
-        <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="text-[14px] font-medium text-blue-700 hover:underline">
+        <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="text-sm font-medium text-blue-700 hover:underline">
           {open ? 'Masquer' : 'Correction'}
         </button>
       </div>
@@ -425,9 +413,9 @@ function DiagnosticReview({ result }: { result: DiagnosticResult }) {
             const dontKnow = q.answerIndex === DONT_KNOW
             return (
               <li key={q.id} className="rounded-xl bg-slate-50 px-4 py-3">
-                <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-slate-900">
+                <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
                   <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] text-white ${
+                    className={`flex h-5 w-5 items-center justify-center rounded-full text-2xs text-white ${
                       q.correct ? 'bg-emerald-500' : dontKnow ? 'bg-slate-400' : 'bg-amber-500'
                     }`}
                     aria-label={q.correct ? 'Juste' : dontKnow ? 'Je ne sais pas' : 'Faux'}
@@ -435,9 +423,9 @@ function DiagnosticReview({ result }: { result: DiagnosticResult }) {
                     {q.correct ? <CheckIcon size={12} strokeWidth={3} /> : dontKnow ? '?' : '✕'}
                   </span>
                   {q.notionTitle}
-                  <span className="text-[12px] font-normal text-slate-500">→ {pct(q.masteryAfter)} %</span>
+                  <span className="text-xs font-normal text-slate-500">→ {pct(q.masteryAfter)} %</span>
                 </p>
-                <div className="mt-1 text-[14px] text-slate-700">
+                <div className="mt-1 text-sm text-slate-700">
                   <MathMarkdown content={`${q.question} **Réponse : ${q.choices[q.correctIndex]}.** ${q.explanation}`} />
                 </div>
               </li>
@@ -493,7 +481,7 @@ function PlanView({ plan, onRedo, onChanged }: { plan: StudyPlan; onRedo: () => 
         <div className="flex min-w-0 flex-1 items-center gap-4">
           {thisWeek.length > 0 ? (
             <>
-              <p className="shrink-0 text-[15px] text-slate-600">
+              <p className="shrink-0 text-body text-slate-600">
                 Cette semaine <span className="ml-1 font-bold tabular-nums text-slate-900">{done}/{thisWeek.length}</span>
               </p>
               <span className="h-1.5 w-full max-w-[10rem] overflow-hidden rounded-full bg-slate-100" aria-hidden>
@@ -501,9 +489,9 @@ function PlanView({ plan, onRedo, onChanged }: { plan: StudyPlan; onRedo: () => 
               </span>
             </>
           ) : (
-            <p className="text-[15px] font-medium text-slate-700">{plan.items.length === 0 ? 'Tout est maîtrisé.' : 'Rien cette semaine.'}</p>
+            <p className="text-body font-medium text-slate-700">{plan.items.length === 0 ? 'Tout est maîtrisé.' : 'Rien cette semaine.'}</p>
           )}
-          <span className="hidden shrink-0 text-[13px] text-slate-400 md:inline">
+          <span className="hidden shrink-0 text-note text-slate-400 md:inline">
             {plan.sessionsPerWeek} × {plan.sessionMinutes} min
             {review && ` · sem. dernière ${review.done}/${review.planned}`}
           </span>
@@ -511,7 +499,7 @@ function PlanView({ plan, onRedo, onChanged }: { plan: StudyPlan; onRedo: () => 
         <div className="flex gap-2">
           <button
             onClick={() => setPanel('class')}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-[14px] font-medium text-slate-700 hover:bg-slate-50"
+            className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             <BookIcon size={15} className="text-slate-500" />
             Chapitres vus
@@ -519,7 +507,7 @@ function PlanView({ plan, onRedo, onChanged }: { plan: StudyPlan; onRedo: () => 
           {plan.items.length > 0 && (
             <Link
               to="/planning"
-              className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[14px] font-semibold text-white shadow-sm hover:bg-blue-700"
+              className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
             >
               <CalendarIcon size={15} />
               Planning
@@ -532,7 +520,7 @@ function PlanView({ plan, onRedo, onChanged }: { plan: StudyPlan; onRedo: () => 
       {next && <NextSession item={next} />}
 
       {moveError && (
-        <p className="rounded-lg bg-red-50 px-4 py-2 text-[14px] text-red-700" role="alert">
+        <p className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700" role="alert">
           {moveError}
         </p>
       )}
@@ -540,7 +528,7 @@ function PlanView({ plan, onRedo, onChanged }: { plan: StudyPlan; onRedo: () => 
       {/* The rest of this week */}
       {thisWeek.length > 0 && (
         <section>
-          <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500">Cette semaine</h3>
+          <h3 className="mb-2 text-note font-semibold uppercase tracking-wide text-slate-500">Cette semaine</h3>
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             {thisWeek.map((item) => (
               <SessionRow key={item.id} item={item} isNext={item.id === next?.id} total={total} busy={moving} onMove={move} />
@@ -552,7 +540,7 @@ function PlanView({ plan, onRedo, onChanged }: { plan: StudyPlan; onRedo: () => 
       {/* The weeks after */}
       {later.length > 0 && (
         <section>
-          <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500">Ensuite</h3>
+          <h3 className="mb-2 text-note font-semibold uppercase tracking-wide text-slate-500">Ensuite</h3>
           <div className="space-y-2">
             {later.map((week) => {
               const items = plan.items.filter((i) => i.week === week)
@@ -565,12 +553,12 @@ function PlanView({ plan, onRedo, onChanged }: { plan: StudyPlan; onRedo: () => 
                     className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold text-slate-900">{weekLabel(week)}</span>
-                      <span className="block truncate text-[13px] text-slate-500">{[...new Set(items.map((i) => i.notionTitle))].join(' · ')}</span>
+                      <span className="block text-body font-semibold text-slate-900">{weekLabel(week)}</span>
+                      <span className="block truncate text-note text-slate-500">{[...new Set(items.map((i) => i.notionTitle))].join(' · ')}</span>
                     </span>
-                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-medium text-slate-600">
+                    <Pill tone="slate">
                       {items.length} séance{items.length > 1 ? 's' : ''}
-                    </span>
+                    </Pill>
                     <ChevronRightIcon size={18} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`} />
                   </button>
                   {open && (
@@ -587,7 +575,7 @@ function PlanView({ plan, onRedo, onChanged }: { plan: StudyPlan; onRedo: () => 
         </section>
       )}
 
-      <footer className="flex justify-end border-t border-slate-200 pt-4 text-[13px] text-slate-500">
+      <footer className="flex justify-end border-t border-slate-200 pt-4 text-note text-slate-500">
         <button onClick={onRedo} className="font-medium text-slate-600 hover:text-slate-900 hover:underline">
           Refaire un diagnostic
         </button>
@@ -613,7 +601,7 @@ function PlanView({ plan, onRedo, onChanged }: { plan: StudyPlan; onRedo: () => 
 function MasteryLine({ mastery }: { mastery: number | null }) {
   const level = levelOf(mastery)
   return (
-    <span className="flex items-center gap-2 text-[12px]">
+    <span className="flex items-center gap-2 text-xs">
       <span className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100" aria-hidden>
         <span className={`block h-full rounded-full ${level.bar}`} style={{ width: `${mastery === null ? 0 : Math.max(4, pct(mastery))}%` }} />
       </span>
@@ -630,11 +618,11 @@ function NextSession({ item }: { item: StudyPlanItem }) {
         <SparkIcon size={20} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-blue-600">
+        <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
           {item.done ? 'À refaire' : 'Prochaine séance'} · {item.minutes} min
         </p>
-        <h3 className="truncate text-[17px] font-semibold text-slate-900">{item.notionTitle}</h3>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-500">
+        <h3 className="truncate text-lead font-semibold text-slate-900">{item.notionTitle}</h3>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-note text-slate-500">
           <span className="truncate">{item.chapterTitle}</span>
           <MasteryLine mastery={item.mastery} />
         </div>
@@ -642,7 +630,7 @@ function NextSession({ item }: { item: StudyPlanItem }) {
       <div className="flex gap-2">
         <Link
           to={`/flashcards/${item.notionId}`}
-          className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-[14px] font-medium text-slate-700 hover:bg-slate-50"
+          className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           title="Flashcards"
         >
           <CardsIcon size={15} className="text-slate-500" />
@@ -650,7 +638,7 @@ function NextSession({ item }: { item: StudyPlanItem }) {
         </Link>
         <Link
           to={`/cours/n/${item.notionId}`}
-          className="flex items-center gap-1 rounded-lg bg-blue-600 px-4 py-2 text-[14px] font-semibold text-white shadow-sm hover:bg-blue-700"
+          className="flex items-center gap-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
         >
           Commencer
           <ChevronRightIcon size={16} />
@@ -685,7 +673,7 @@ function SessionRow({
             value={item.order}
             disabled={busy}
             onChange={(e) => onMove(item, Number(e.target.value))}
-            className="h-8 w-[3.25rem] cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white pl-2 pr-5 text-[13px] font-bold tabular-nums text-slate-700 hover:border-blue-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50"
+            className="h-8 w-[3.25rem] cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white pl-2 pr-5 text-note font-bold tabular-nums text-slate-700 hover:border-blue-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50"
           >
             {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>
@@ -693,7 +681,7 @@ function SessionRow({
               </option>
             ))}
           </select>
-          <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] text-slate-400" aria-hidden>
+          <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-3xs text-slate-400" aria-hidden>
             ▼
           </span>
         </label>
@@ -706,10 +694,10 @@ function SessionRow({
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className={`block truncate text-[15px] ${status === 'succeeded' ? 'text-slate-400 line-through' : 'font-medium text-slate-900'}`}>
+        <span className={`block truncate text-body ${status === 'succeeded' ? 'text-slate-400 line-through' : 'font-medium text-slate-900'}`}>
           {item.notionTitle}
         </span>
-        <span className="block truncate text-[12px] text-slate-500">
+        <span className="block truncate text-xs text-slate-500">
           {item.chapterTitle} · {item.minutes} min
           {status === 'followed' && ' · faite'}
         </span>
@@ -718,7 +706,7 @@ function SessionRow({
       {status !== 'succeeded' && !compact && (
         <Link
           to={`/cours/n/${item.notionId}`}
-          className="shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-semibold text-blue-700 hover:bg-blue-50"
+          className="shrink-0 rounded-lg px-3 py-1.5 text-note font-semibold text-blue-700 hover:bg-blue-50"
         >
           {status === 'followed' ? 'Refaire' : 'Commencer'}
         </Link>

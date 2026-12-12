@@ -24,7 +24,22 @@ import { askForNotifications } from '../components/planning/schedule'
 import { chime, fitToMinutes, notifyTimeUp, timeUpMessage } from '../components/timerAlarm'
 import { ExplainableBlocks, notUnderstoodMessage } from '../components/ExplainableBlocks'
 import { StudentSheet } from '../components/StudentSheet'
-import { ArrowLeftIcon, CameraIcon, ClipIcon, MicIcon, SendIcon, SpeakerIcon, SpeakerOffIcon, StopIcon } from '../components/icons'
+import {
+  AlarmIcon,
+  ArrowLeftIcon,
+  AwardIcon,
+  CameraIcon,
+  ClipIcon,
+  FileIcon,
+  FlameIcon,
+  MicIcon,
+  SendIcon,
+  SpeakerIcon,
+  SpeakerOffIcon,
+  StopIcon,
+  TimerIcon,
+} from '../components/icons'
+import { SkeletonList, buttonClass } from '../components/ui'
 import { TutorAvatar, TutorMood } from '../components/TutorAvatar'
 import { useAuthStore } from '../store/authStore'
 import { BoardAction, isBoardAction, replayBoard } from '../types/board'
@@ -46,14 +61,17 @@ const AUTO_PREFIXES = ['[Chrono]', '[Page]']
 const isAutoMessage = (text: string) => AUTO_PREFIXES.some((p) => text.startsWith(p))
 const MAX_DOCUMENTS = 3
 /** « [Support de cours joint : cours.pdf] », as saved by the server, shown like the page shows it when sending. */
-const showDocuments = (text: string) => text.replace(/\[Support de cours joint : ([^\]]+)\]/g, '📄 $1')
+const showDocuments = (text: string) => text.replace(/\[Support de cours joint : ([^\]]+)\]/g, `${DOC_MARK}$1`)
+/** In the student's bubbles: a course file joined (« [doc] cours.pdf ») and photos joined (« … [photo] »), drawn as icons. */
+const DOC_MARK = '[doc] '
+const PHOTO_MARK = ' [photo]'
 /** Without any activity for this long on an open exercise, the tutor is asked to offer a hint. */
 const IDLE_MS = 3 * 60_000
 const MAX_NUDGES_PER_EXERCISE = 2
 const CHRONO_CHOICES = [
-  { label: 'Sans chrono', message: 'Sans chrono.' },
-  { label: '⏱ Chrono indicatif', message: 'Chrono indicatif, s’il te plaît.' },
-  { label: '🔥 Mode défi', message: 'Mode défi !' },
+  { label: 'Sans chrono', message: 'Sans chrono.', icon: null },
+  { label: 'Chrono indicatif', message: 'Chrono indicatif, s’il te plaît.', icon: TimerIcon },
+  { label: 'Mode défi', message: 'Mode défi !', icon: FlameIcon },
 ]
 const HINT_REQUEST = 'Je peux avoir un indice ?'
 const EXPLAIN_AGAIN = 'Tu peux m’expliquer autrement, plus simplement, avec un autre exemple ?'
@@ -317,8 +335,8 @@ export function CoursePage() {
               id: nextId++,
               role: 'user' as const,
               content:
-                (options.images?.length ? `${message} 📎` : message) +
-                (options.documents?.length ? `\n\n📄 ${options.documents.map((d) => d.fileName).join(', ')}` : ''),
+                (options.images?.length ? `${message}${PHOTO_MARK}` : message) +
+                (options.documents?.length ? `\n\n${DOC_MARK}${options.documents.map((d) => d.fileName).join(', ')}` : ''),
               status: 'done' as const,
             },
           ]),
@@ -629,14 +647,14 @@ export function CoursePage() {
           role="alert"
           className="fixed right-4 top-4 z-50 flex max-w-sm items-start gap-3 rounded-2xl border border-rose-200 bg-white px-4 py-3 shadow-lg"
         >
-          <span className="text-2xl" aria-hidden="true">
-            ⏰
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">
+            <AlarmIcon size={20} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-semibold text-slate-900">{timeUp.title}</p>
-            <p className="mt-0.5 text-[14px] text-slate-700">{timeUp.body}</p>
+            <p className="text-body font-semibold text-slate-900">{timeUp.title}</p>
+            <p className="mt-0.5 text-sm text-slate-700">{timeUp.body}</p>
           </div>
-          <button onClick={() => setTimeUp(null)} className="rounded-lg bg-slate-900 px-3 py-1.5 text-[13px] font-semibold text-white">
+          <button onClick={() => setTimeUp(null)} className="rounded-lg bg-slate-900 px-3 py-1.5 text-note font-semibold text-white">
             OK
           </button>
         </div>
@@ -680,7 +698,7 @@ export function CoursePage() {
             <button
               onClick={finish}
               disabled={!hasConversation}
-              className="h-11 rounded-xl bg-slate-900 px-5 text-[15px] font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
+              className="h-11 rounded-xl bg-slate-900 px-5 text-body font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
             >
               Terminer
             </button>
@@ -702,13 +720,14 @@ export function CoursePage() {
               <NoPlanState suggestions={suggestions ?? []} disabled={streaming} onPick={(s) => send(s.message)} />
             )}
             {planError && (
-              <p className="mt-1 text-[13px] text-red-700" role="alert">
+              <p className="mt-1 text-note text-red-700" role="alert">
                 {planError}
               </p>
             )}
             {documents.length > 0 && (
-              <p className="mt-1 truncate text-[13px] text-slate-500" title={documents.map((d) => d.preview).join('\n')}>
-                📄 Paul suit le cours de ton professeur : {documents.map(documentLabel).join(', ')}
+              <p className="mt-1 flex items-center gap-1.5 truncate text-note text-slate-500" title={documents.map((d) => d.preview).join('\n')}>
+                <FileIcon size={14} className="shrink-0" />
+                <span className="truncate">Cours du prof : {documents.map(documentLabel).join(', ')}</span>
               </p>
             )}
           </div>
@@ -722,7 +741,7 @@ export function CoursePage() {
           <section className="order-1 shrink-0 border-b border-slate-200 bg-white px-4 py-3 lg:py-4" aria-label="Ton prof">
             <div className="flex items-center gap-3">
               <div className="relative shrink-0">
-                <div className="overflow-hidden rounded-full bg-indigo-50 ring-2 ring-indigo-200">
+                <div className="overflow-hidden rounded-full bg-blue-50 ring-2 ring-blue-200">
                   <TutorAvatar mood={mood} getLevel={speech.synthesizer.level ? () => speech.synthesizer.level!() : undefined} size={64} />
                 </div>
                 <span className="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-500 ring-2 ring-white" aria-hidden />
@@ -732,7 +751,7 @@ export function CoursePage() {
                   <span className="font-semibold">Paul</span> <span className="text-slate-500">· ton prof particulier</span>
                 </p>
                 {voiceError ? (
-                  <p className="mt-1 text-[13px] leading-snug text-red-700" role="alert">
+                  <p className="mt-1 text-note leading-snug text-red-700" role="alert">
                     {voiceError}
                   </p>
                 ) : (
@@ -765,7 +784,7 @@ export function CoursePage() {
                   {loadError} <Link to="/cours" className="font-medium underline">Commencer un nouveau cours</Link>
                 </div>
               )}
-              {loading && <p className="py-6 text-center text-gray-500">Chargement du cours…</p>}
+              {loading && <SkeletonList count={3} className="h-20" />}
 
               {messages.map((m) => (
                 <Bubble
@@ -776,11 +795,14 @@ export function CoursePage() {
               ))}
 
               {supportRequest && (
-                <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3" role="group" aria-label="Le cours de ton professeur">
-                  <p className="text-[15px] text-indigo-950">
-                    📄 Tu as le cours de ton professeur sur <strong>{supportRequest}</strong> ? Paul s’en servira comme base.
+                <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3" role="group" aria-label="Le cours de ton professeur">
+                  <p className="flex items-start gap-2 text-body text-slate-900">
+                    <FileIcon size={18} className="mt-0.5 shrink-0 text-blue-600" />
+                    <span>
+                      Tu as ton cours sur <strong>{supportRequest}</strong> ? Paul partira de là.
+                    </span>
                   </p>
-                  <p className="text-[13px] text-indigo-800">Un PDF, un fichier Word ou des photos des pages.</p>
+                  <p className="ml-[26px] text-note text-slate-600">PDF, Word ou photos des pages.</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <DocumentUpload
                       disabled={streaming}
@@ -792,7 +814,7 @@ export function CoursePage() {
                         send(`Voici le cours de mon professeur sur ${topic} : sers-t’en comme base.`, { documents: [d] })
                       }}
                       busyLabel="Lecture du fichier…"
-                      className="rounded-lg bg-indigo-700 px-3 py-2 text-[14px] font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
+                      className={buttonClass('primary', 'sm')}
                     >
                       Envoyer mon cours
                     </DocumentUpload>
@@ -803,7 +825,7 @@ export function CoursePage() {
                         setSupportRequest(null)
                         send(NO_SUPPORT)
                       }}
-                      className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-[14px] text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
+                      className="rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm text-blue-800 hover:bg-blue-100 disabled:opacity-50"
                     >
                       Je n’en ai pas
                     </button>
@@ -823,9 +845,10 @@ export function CoursePage() {
                 <button
                   type="button"
                   onClick={() => setEndOpen(true)}
-                  className="w-full rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-left text-sm font-medium text-indigo-800 hover:bg-indigo-100"
+                  className="flex w-full items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-left text-sm font-medium text-blue-800 hover:bg-blue-100"
                 >
-                  🎉 Revoir le bilan de la séance
+                  <AwardIcon size={18} className="shrink-0" />
+                  Revoir le bilan de la séance
                 </button>
               )}
 
@@ -834,6 +857,7 @@ export function CoursePage() {
                   {showChronoChoices &&
                     CHRONO_CHOICES.map((c) => (
                       <Chip key={c.label} onClick={() => chooseChrono(c.message)}>
+                        {c.icon && <c.icon size={15} />}
                         {c.label}
                       </Chip>
                     ))}
@@ -854,7 +878,7 @@ export function CoursePage() {
 
           <form onSubmit={onSubmit} className="order-4 shrink-0 border-t border-slate-200 bg-white" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
             {documentError && (
-              <p className="px-4 pt-2 text-[13px] text-red-700" role="alert">
+              <p className="px-4 pt-2 text-note text-red-700" role="alert">
                 {documentError}
               </p>
             )}
@@ -865,7 +889,7 @@ export function CoursePage() {
                   onClick={toggleListening}
                   aria-pressed={listening}
                   className={`grid h-14 w-14 shrink-0 place-items-center rounded-full text-white ring-4 ${
-                    listening ? 'animate-pulse bg-red-600 ring-red-100' : 'bg-indigo-600 ring-indigo-100 hover:bg-indigo-700'
+                    listening ? 'animate-pulse bg-red-600 ring-red-100' : 'bg-blue-600 ring-blue-100 hover:bg-blue-700'
                   }`}
                   title={listening ? 'Arrêter d’écouter' : 'Parler au prof'}
                 >
@@ -886,7 +910,7 @@ export function CoursePage() {
                 rows={1}
                 maxLength={MAX_MESSAGE_LENGTH}
                 placeholder="Écris ta réponse…"
-                className="mb-1 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 px-4 py-2.5 text-base leading-6 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="mb-1 min-w-0 flex-1 resize-none rounded-xl border border-slate-200 px-4 py-2.5 text-base leading-6 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <DocumentUpload
                 disabled={streaming || !hasConversation || documents.filter((d) => !d.filed).length >= MAX_DOCUMENTS}
@@ -976,26 +1000,51 @@ function Chip({ children, onClick }: { children: ReactNode; onClick: () => void 
     <button
       type="button"
       onClick={onClick}
-      className="h-9 rounded-full border border-indigo-200 bg-white px-4 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-blue-200 bg-white px-4 text-sm font-medium text-blue-700 hover:bg-blue-50"
     >
       {children}
     </button>
   )
 }
 
+/** A line of the student's bubble, with the files and photos he joined as icons. */
+function UserLine({ line }: { line: string }) {
+  const doc = line.indexOf(DOC_MARK)
+  if (doc >= 0)
+    return (
+      <div>
+        {line.slice(0, doc)}
+        <span className="inline-flex items-center gap-1.5 text-sm text-blue-100">
+          <FileIcon size={14} className="shrink-0" />
+          {line.slice(doc + DOC_MARK.length)}
+        </span>
+      </div>
+    )
+  if (line.endsWith(PHOTO_MARK))
+    return (
+      <div>
+        {line.slice(0, -PHOTO_MARK.length)}{' '}
+        <ClipIcon size={14} className="inline align-[-2px] text-blue-100" aria-label="photo jointe" />
+      </div>
+    )
+  return <div>{line || '\u00a0'}</div>
+}
+
 function Bubble({ message, onNotUnderstood }: { message: ChatMessage; onNotUnderstood?: (block: string) => void }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-xl bg-indigo-600 px-4 py-2.5 font-medium text-white">
-          {message.content}
+        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-xl bg-blue-600 px-4 py-2.5 font-medium text-white">
+          {message.content.split('\n').map((line, i) => (
+            <UserLine key={i} line={line} />
+          ))}
         </div>
       </div>
     )
   }
   const waiting = message.status === 'streaming' && !message.content
   return (
-    <div className="min-w-0 rounded-xl bg-slate-100 px-4 py-3 text-[15px] leading-relaxed text-slate-800">
+    <div className="min-w-0 rounded-xl bg-slate-100 px-4 py-3 text-body leading-relaxed text-slate-800">
       {waiting ? (
         <span className="flex items-center gap-1.5 py-1" role="status" aria-label="Le prof prépare sa réponse">
           <span className="typing-dot h-2 w-2 rounded-full bg-slate-500" />

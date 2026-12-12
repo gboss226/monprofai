@@ -146,7 +146,7 @@ export function Board({ state, figureHeight = 280 }: Props) {
   return (
     <div className="board space-y-3" aria-label="Tableau du prof">
       {frame && (
-        <div className="relative rounded-lg overflow-hidden border border-gray-200 bg-white" role="img" aria-label="Figure du prof">
+        <div className="relative rounded-lg overflow-hidden border border-slate-200 bg-white" role="img" aria-label="Figure du prof">
           <Figure frame={frame} shapes={state.shapes} height={figureHeight} />
         </div>
       )}
@@ -159,15 +159,15 @@ export function Board({ state, figureHeight = 280 }: Props) {
               <li
                 key={i}
                 className={`min-w-0 overflow-x-auto rounded-xl px-5 py-4 ${
-                  example ? 'border border-dashed border-indigo-300 bg-white' : 'bg-indigo-50'
+                  example ? 'border border-dashed border-blue-300 bg-white' : 'bg-blue-50'
                 }`}
               >
                 {f.legende && (
-                  <p className={`text-xs font-semibold uppercase tracking-wider ${example ? 'text-slate-600' : 'text-indigo-700'}`}>
+                  <p className={`text-xs font-semibold uppercase tracking-wider ${example ? 'text-slate-600' : 'text-blue-700'}`}>
                     {f.legende}
                   </p>
                 )}
-                <div className="board-formula text-indigo-950" dangerouslySetInnerHTML={{ __html: f.html }} />
+                <div className="board-formula text-blue-950" dangerouslySetInnerHTML={{ __html: f.html }} />
               </li>
             )
           })}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { ClassSubject, getClassProgress, setClassProgress } from '../../api/studyPlan'
 import { CheckIcon } from '../icons'
+import { buttonClass } from '../ui'
 
 const loadError = (e: unknown) =>
   isAxiosError(e) && e.response?.status === 404
@@ -67,7 +68,7 @@ export function ClassProgressPicker({
     })
   const toggle = (code: string) => setChosen((all) => (all.includes(code) ? all.filter((c) => c !== code) : [...all, code]))
 
-  if (error && !subjects) return <p className="rounded-lg bg-red-50 px-4 py-3 text-[14px] text-red-700">{error}</p>
+  if (error && !subjects) return <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
   if (!subjects)
     return (
       <div className="space-y-2">
@@ -76,7 +77,7 @@ export function ClassProgressPicker({
         ))}
       </div>
     )
-  if (subjects.length === 0) return <p className="text-[14px] text-slate-600">Pas encore de programme détaillé pour ta classe.</p>
+  if (subjects.length === 0) return <p className="text-sm text-slate-600">Pas encore de programme détaillé pour ta classe.</p>
 
   const shown = subjects.filter((s) => chosen.includes(s.code))
 
@@ -84,7 +85,7 @@ export function ClassProgressPicker({
     <div className="space-y-6">
       {chooseSubjects && subjects.length > 1 && (
         <fieldset>
-          <legend className="mb-2 text-[15px] font-semibold text-slate-900">Matière</legend>
+          <legend className="mb-2 text-body font-semibold text-slate-900">Matière</legend>
           <div className="flex flex-wrap gap-2">
             {subjects.map((s) => {
               const on = chosen.includes(s.code)
@@ -94,7 +95,7 @@ export function ClassProgressPicker({
                   type="button"
                   onClick={() => toggle(s.code)}
                   aria-pressed={on}
-                  className={`flex items-center gap-1.5 rounded-full border px-4 py-2 text-[14px] font-medium transition ${
+                  className={`flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition ${
                     on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -113,10 +114,10 @@ export function ClassProgressPicker({
         return (
           <fieldset key={subject.code}>
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-              <legend className="text-[15px] font-semibold text-slate-900">
+              <legend className="text-body font-semibold text-slate-900">
                 {shown.length > 1 || chooseSubjects ? subject.name : 'Chapitres vus'}
               </legend>
-              <span className="text-[13px] text-slate-500">
+              <span className="text-note text-slate-500">
                 {ticked.length}/{subject.chapters.length} ·{' '}
                 <button
                   type="button"
@@ -133,7 +134,7 @@ export function ClassProgressPicker({
                 return (
                   <li key={c.id}>
                     <label
-                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-[14px] transition ${
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm transition ${
                         on ? 'border-emerald-300 bg-emerald-50 text-slate-900' : 'border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50'
                       }`}
                     >
@@ -146,25 +147,25 @@ export function ClassProgressPicker({
                       >
                         {on && <CheckIcon size={13} strokeWidth={3} />}
                       </span>
-                      <span className="w-12 shrink-0 text-[13px] tabular-nums text-slate-400">Ch. {c.number}</span>
+                      <span className="w-12 shrink-0 text-note tabular-nums text-slate-400">Ch. {c.number}</span>
                       <span className={`min-w-0 flex-1 truncate ${on ? 'font-medium' : ''}`}>{c.title}</span>
-                      {on && <span className="shrink-0 text-[12px] font-medium text-emerald-700">Vu</span>}
+                      {on && <span className="shrink-0 text-xs font-medium text-emerald-700">Vu</span>}
                     </label>
                   </li>
                 )
               })}
             </ul>
             {ticked.length === 0 && (
-              <p className="mt-2 text-[13px] text-slate-500">Rien de coché = tout le programme.</p>
+              <p className="mt-2 text-note text-slate-500">Rien de coché = tout le programme.</p>
             )}
           </fieldset>
         )
       })}
 
-      {error && <p className="text-[14px] text-red-700">{error}</p>}
+      {error && <p className="text-sm text-red-700">{error}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {onCancel && (
-          <button type="button" onClick={onCancel} className="rounded-lg px-3 py-2 text-[14px] text-slate-600 hover:bg-slate-100">
+          <button type="button" onClick={onCancel} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
             Annuler
           </button>
         )}
@@ -172,7 +173,7 @@ export function ClassProgressPicker({
           type="button"
           onClick={save}
           disabled={saving || chosen.length === 0}
-          className="rounded-lg bg-blue-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass('primary', 'lg')}
         >
           {saving ? 'Enregistrement…' : submitLabel}
         </button>

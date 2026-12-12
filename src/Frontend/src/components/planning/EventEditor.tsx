@@ -5,8 +5,9 @@ import { StudyPlanItem } from '../../api/studyPlan'
 import { subjectsFor } from '../../types/learnerProfile'
 import { BellIcon } from './WeekCalendar'
 import { askForNotifications, DAY_NAMES, EditorKind, KINDS, minutesOf, REMINDER_CHOICES, timeOf } from './schedule'
+import { buttonClass } from '../ui'
 
-const field = 'mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-[15px]'
+const field = 'mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-body'
 
 /** What the editor fills in: an activity of the timetable, or a test (kind « controle »: date, subject, and the title is its topic). */
 export type EditorInput = Omit<ScheduleEventInput, 'kind'> & { kind: EditorKind }
@@ -112,17 +113,17 @@ export function EventEditor({
         aria-labelledby="event-title"
         className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white px-5 py-4 shadow-xl sm:rounded-2xl"
       >
-        <h2 id="event-title" className="text-[18px] font-semibold text-slate-900">
+        <h2 id="event-title" className="text-lg font-semibold text-slate-900">
           {heading}
         </h2>
 
         {planItem && (
-          <div className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-[14px] text-emerald-900">
+          <div className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900">
             <p>
               <span className="font-semibold">{planItem.notionTitle}</span> · {planItem.chapterTitle} · {planItem.minutes} min
             </p>
-            <p className="text-[13px] text-emerald-800">{planItem.reason}</p>
-            <p className="mt-1 text-[13px]">
+            <p className="text-note text-blue-800">{planItem.reason}</p>
+            <p className="mt-1 text-note">
               Choisis quand tu la fais, ou{' '}
               <Link to={`/cours/n/${planItem.notionId}`} className="font-semibold underline">
                 commence-la maintenant
@@ -141,8 +142,8 @@ export function EventEditor({
                 type="button"
                 aria-pressed={form.kind === k.value}
                 onClick={() => setKind(k.value)}
-                className={`flex items-center gap-1.5 rounded-lg border-2 px-3 py-1.5 text-[14px] font-medium ${
-                  form.kind === k.value ? 'border-blue-700 bg-blue-50 text-blue-800' : 'border-slate-300 text-slate-700'
+                className={`flex items-center gap-1.5 rounded-lg border-2 px-3 py-1.5 text-sm font-medium ${
+                  form.kind === k.value ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-slate-300 text-slate-700'
                 }`}
               >
                 <span className={`h-2.5 w-2.5 rounded-full ${k.dot}`} aria-hidden="true" />
@@ -153,7 +154,7 @@ export function EventEditor({
         )}
 
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="text-[14px] text-slate-700">
+          <label className="text-sm text-slate-700">
             Matière
             <select required={test} value={form.subject ?? ''} onChange={(e) => set({ subject: e.target.value || null })} className={field}>
               {!test && <option value="">—</option>}
@@ -162,7 +163,7 @@ export function EventEditor({
               ))}
             </select>
           </label>
-          <label className="text-[14px] text-slate-700">
+          <label className="text-sm text-slate-700">
             {test ? 'Sur quoi ?' : 'Nom'}
             <input
               required={test}
@@ -176,14 +177,14 @@ export function EventEditor({
         </div>
 
         {test ? (
-          <label className="mt-3 block text-[14px] text-slate-700 sm:w-1/2">
+          <label className="mt-3 block text-sm text-slate-700 sm:w-1/2">
             Date du contrôle
             <input type="date" required value={form.date ?? ''} onChange={(e) => set({ date: e.target.value })} className={field} />
           </label>
         ) : (
           <fieldset className="mt-3">
-            <legend className="text-[14px] text-slate-700">Quand</legend>
-            <div className="mt-1 flex gap-4 text-[14px]">
+            <legend className="text-sm text-slate-700">Quand</legend>
+            <div className="mt-1 flex gap-4 text-sm">
               <label className="flex items-center gap-1.5">
                 <input type="radio" name="repeat" checked={form.weekly} onChange={() => set({ weekly: true })} /> Chaque semaine
               </label>
@@ -193,7 +194,7 @@ export function EventEditor({
             </div>
             <div className="mt-2 grid grid-cols-3 gap-3">
               {form.weekly ? (
-                <label className="text-[14px] text-slate-700">
+                <label className="text-sm text-slate-700">
                   Jour
                   <select value={form.dayOfWeek} onChange={(e) => set({ dayOfWeek: Number(e.target.value) })} className={field}>
                     {DAY_NAMES.map((d, i) => (
@@ -204,16 +205,16 @@ export function EventEditor({
                   </select>
                 </label>
               ) : (
-                <label className="text-[14px] text-slate-700">
+                <label className="text-sm text-slate-700">
                   Date
                   <input type="date" required value={form.date ?? ''} onChange={(e) => set({ date: e.target.value })} className={field} />
                 </label>
               )}
-              <label className="text-[14px] text-slate-700">
+              <label className="text-sm text-slate-700">
                 De
                 <input type="time" required step={300} value={form.start} onChange={(e) => setStart(e.target.value)} className={field} />
               </label>
-              <label className="text-[14px] text-slate-700">
+              <label className="text-sm text-slate-700">
                 À
                 <input type="time" required step={300} value={form.end} onChange={(e) => set({ end: e.target.value })} className={field} />
               </label>
@@ -222,13 +223,13 @@ export function EventEditor({
         )}
 
         {form.kind === 'cours' && !form.weekly && (
-          <p className="mt-2 text-[13px] text-slate-600">
-            Un contrôle ? Écris-le dans le nom (« Contrôle de maths », « DS », « interro ») : il s’affiche en rouge et Paul t’aide à le préparer.
+          <p className="mt-2 text-note text-slate-600">
+            Un contrôle ? Mets « Contrôle » ou « DS » dans le nom : Paul t’aide à le préparer.
           </p>
         )}
 
         {!test && form.kind !== 'paul' && (
-          <label className="mt-3 block text-[14px] text-slate-700">
+          <label className="mt-3 block text-sm text-slate-700">
             Lieu <span className="text-slate-400">(facultatif)</span>
             <input value={form.location ?? ''} maxLength={60} onChange={(e) => set({ location: e.target.value })} placeholder="salle B12" className={`${field} placeholder:text-slate-400`} />
           </label>
@@ -241,7 +242,7 @@ export function EventEditor({
                 type="button"
                 aria-pressed={form.reminder}
                 onClick={() => set({ reminder: !form.reminder })}
-                className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[14px] font-medium ${
+                className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium ${
                   form.reminder ? 'border-amber-400 bg-amber-50 text-amber-800' : 'border-slate-300 bg-white text-slate-700'
                 }`}
               >
@@ -253,7 +254,7 @@ export function EventEditor({
                   aria-label="Quand me le rappeler"
                   value={form.reminderMinutes}
                   onChange={(e) => set({ reminderMinutes: Number(e.target.value) })}
-                  className="rounded-lg border border-slate-300 px-2 py-1.5 text-[14px]"
+                  className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
                 >
                   {REMINDER_CHOICES.map((c) => (
                     <option key={c.minutes} value={c.minutes}>
@@ -264,14 +265,14 @@ export function EventEditor({
               )}
             </div>
             {form.reminder && (
-              <p className="mt-1 text-[12px] text-slate-500">Le rappel s’affiche quand MonProfIA est ouvert (et en notification si ton navigateur l’autorise).</p>
+              <p className="mt-1 text-xs text-slate-500">Le rappel s’affiche quand MonProfIA est ouvert (et en notification si ton navigateur l’autorise).</p>
             )}
           </>
         )}
-        {test && <p className="mt-3 text-[13px] text-slate-500">Paul voit tes contrôles des trois semaines à venir et propose de les préparer.</p>}
+        {test && <p className="mt-3 text-note text-slate-500">Paul voit tes contrôles des trois semaines à venir et propose de les préparer.</p>}
 
         {error && (
-          <p className="mt-3 text-[14px] text-red-700" role="alert">
+          <p className="mt-3 text-sm text-red-700" role="alert">
             {error}
           </p>
         )}
@@ -281,25 +282,25 @@ export function EventEditor({
             ref={kinds.length > 1 ? undefined : first}
             type="submit"
             disabled={busy}
-            className="rounded-lg bg-blue-700 px-4 py-2 text-[15px] font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+            className={buttonClass('primary', 'md')}
           >
             Enregistrer
           </button>
-          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-[15px] text-slate-700">
+          <button type="button" onClick={onClose} className={buttonClass('secondary', 'md')}>
             Annuler
           </button>
           {onStart && (
-            <button type="button" onClick={onStart} className="rounded-lg border border-teal-600 px-4 py-2 text-[15px] font-semibold text-teal-800">
+            <button type="button" onClick={onStart} className="rounded-lg border border-blue-600 px-4 py-2 text-body font-semibold text-blue-700 hover:bg-blue-50">
               {test || (form.kind === 'cours' && !form.weekly) ? 'Réviser avec Paul' : 'Commencer maintenant'}
             </button>
           )}
           {onDiagnostic && (
-            <button type="button" onClick={onDiagnostic} className="rounded-lg border border-slate-300 px-4 py-2 text-[15px] text-slate-700 hover:bg-slate-50">
+            <button type="button" onClick={onDiagnostic} className={buttonClass('secondary', 'md')}>
               Faire le diagnostic
             </button>
           )}
           {onDelete && (
-            <button type="button" disabled={busy} onClick={remove} className="ml-auto text-[14px] text-red-700 underline">
+            <button type="button" disabled={busy} onClick={remove} className="ml-auto text-sm text-red-700 underline">
               Supprimer
             </button>
           )}

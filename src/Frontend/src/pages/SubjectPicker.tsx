@@ -66,7 +66,7 @@ export function SubjectPicker() {
       <header className="mx-auto flex max-w-3xl items-center justify-between px-5 py-5">
         <span className="flex items-center gap-2.5">
           <img src="/logo-mark.png" alt="" width={40} height={40} className="h-10 w-10" />
-          <span className="text-xl font-bold tracking-tight text-[#14285a]">MonProfIA</span>
+          <span className="text-xl font-display font-bold tracking-tight text-brand">MonProfIA</span>
         </span>
         <button
           onClick={handleLogout}
@@ -79,12 +79,12 @@ export function SubjectPicker() {
       </header>
 
       <main className="mx-auto max-w-3xl px-5 pb-16 pt-8 sm:pt-16">
-        <p className="text-[15px] font-medium text-slate-500">
+        <p className="text-body font-medium text-slate-500">
           {greeting}
           {firstName ? ` ${firstName}` : ''}
-          {level && <span className="ml-2 rounded-full bg-white px-2 py-0.5 text-[12px] font-semibold text-slate-600 ring-1 ring-slate-200">{level}</span>}
+          {level && <span className="ml-2 rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">{level}</span>}
         </p>
-        <h1 className="mt-2 text-[28px] font-bold tracking-tight text-slate-900 sm:text-[32px]">Tu travailles quoi aujourd’hui ?</h1>
+        <h1 className="mt-2 text-display font-bold tracking-tight text-slate-900 sm:text-3xl">Tu travailles quoi aujourd’hui ?</h1>
 
         {error && !profile && (
           <p className="mt-8 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700" role="alert">
@@ -118,8 +118,8 @@ export function SubjectPicker() {
                         <look.Icon size={24} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[17px] font-semibold text-slate-900">{look.label}</span>
-                        {last && <span className="block text-[13px] font-medium text-blue-600">Dernière matière</span>}
+                        <span className="block truncate text-lead font-semibold text-slate-900">{look.label}</span>
+                        {last && <span className="block text-note font-medium text-blue-600">Dernière matière</span>}
                       </span>
                       <ChevronRightIcon size={20} className="shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
                     </button>
@@ -129,7 +129,7 @@ export function SubjectPicker() {
             </ul>
             <Link
               to="/parametres"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-slate-500 hover:bg-white hover:text-blue-700"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-500 hover:bg-white hover:text-blue-700"
             >
               <PlusIcon size={16} />
               Ajouter une matière

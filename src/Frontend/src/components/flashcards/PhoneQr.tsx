@@ -56,7 +56,7 @@ export function PhoneQr({ onPhoto }: { onPhoto: (photo: Blob) => void }) {
   }, [state.kind, token, onPhoto])
 
   const again = (
-    <button type="button" onClick={open} className="mt-2 text-[13px] text-blue-700 underline">
+    <button type="button" onClick={open} className="mt-2 text-note text-blue-700 underline">
       Nouveau QR code
     </button>
   )
@@ -65,10 +65,10 @@ export function PhoneQr({ onPhoto }: { onPhoto: (photo: Blob) => void }) {
     <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-4 text-center">
       {state.kind === 'loading' && <div className="h-[120px] w-[120px] animate-pulse rounded-lg bg-slate-100" aria-label="Préparation du QR code" />}
       {state.kind === 'ready' && <img src={state.qr} alt="QR code pour envoyer la photo depuis ton téléphone" title={state.url} className="h-[120px] w-[120px]" />}
-      {state.kind === 'received' && <p className="text-[14px] font-semibold text-emerald-700">Photo reçue de ton téléphone ✓</p>}
-      {state.kind === 'expired' && <p className="text-[13px] text-slate-600">Le QR code a expiré.</p>}
-      {state.kind === 'error' && <p className="text-[13px] text-red-700">Le QR code n’a pas pu être préparé.</p>}
-      {state.kind === 'ready' && <p className="mt-3 text-[13px] leading-snug text-slate-700">Scanne pour prendre la photo avec ton téléphone</p>}
+      {state.kind === 'received' && <p className="text-sm font-semibold text-emerald-700">Photo reçue de ton téléphone ✓</p>}
+      {state.kind === 'expired' && <p className="text-note text-slate-600">Le QR code a expiré.</p>}
+      {state.kind === 'error' && <p className="text-note text-red-700">Le QR code n’a pas pu être préparé.</p>}
+      {state.kind === 'ready' && <p className="mt-3 text-note leading-snug text-slate-700">Scanne pour prendre la photo avec ton téléphone</p>}
       {state.kind !== 'ready' && state.kind !== 'loading' && again}
     </div>
   )

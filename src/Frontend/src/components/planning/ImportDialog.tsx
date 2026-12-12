@@ -2,6 +2,7 @@ import { ChangeEvent, useEffect, useRef, useState } from 'react'
 import { importSchedule, ScheduleImportResult } from '../../api/pages'
 import { ImportPlan, planImport } from './ical'
 import { DAY_NAMES, hourLabel } from './schedule'
+import { buttonClass } from '../ui'
 
 /**
  * « Importer mon emploi du temps » : a calendar file (.ics) from Pronote, the ENT, Google Agenda or Outlook. The page
@@ -57,55 +58,55 @@ export function ImportDialog({ hasClasses, onDone, onClose }: { hasClasses: bool
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-labelledby="import-title" className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white px-5 py-4 shadow-xl sm:rounded-2xl">
-        <h2 id="import-title" className="text-[18px] font-semibold text-slate-900">
+        <h2 id="import-title" className="text-lg font-semibold text-slate-900">
           Importer mon emploi du temps
         </h2>
 
         {result ? (
           <>
-            <p className="mt-3 text-[15px] text-slate-800" role="status">
+            <p className="mt-3 text-body text-slate-800" role="status">
               {result.imported} cours importé{result.imported > 1 ? 's' : ''}
               {result.duplicates ? `, ${result.duplicates} déjà dans ton emploi du temps` : ''}
               {result.refused ? `, ${result.refused} refusé${result.refused > 1 ? 's' : ''}` : ''}.
             </p>
             {result.reasons.length > 0 && (
-              <ul className="mt-1 list-disc pl-5 text-[13px] text-slate-600">
+              <ul className="mt-1 list-disc pl-5 text-note text-slate-600">
                 {result.reasons.map((r, i) => (
                   <li key={i}>{r}</li>
                 ))}
               </ul>
             )}
-            <button onClick={onClose} className="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-[15px] font-semibold text-white hover:bg-blue-800">
+            <button onClick={onClose} className={buttonClass('primary', 'md', 'mt-4')}>
               Voir mon emploi du temps
             </button>
           </>
         ) : (
           <>
-            <p className="mt-1 text-[14px] text-slate-600">
+            <p className="mt-1 text-sm text-slate-600">
               Un fichier de calendrier <strong>.ics</strong> : Pronote, ton ENT, Google Agenda ou Outlook savent exporter ton emploi du temps
               sous ce format (cherche « Exporter », « iCal » ou « .ics »).
             </p>
-            <label className="mt-3 block text-[14px] text-slate-700">
+            <label className="mt-3 block text-sm text-slate-700">
               Fichier
               <input
                 ref={input}
                 type="file"
                 accept=".ics,text/calendar"
                 onChange={read}
-                className="mt-1 block w-full text-[14px] file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-slate-800"
+                className="mt-1 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-slate-800"
               />
             </label>
 
             {plan && (
-              <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[14px]">
+              <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
                 <p className="font-semibold text-slate-900">
                   {fileName} : {plan.weekly} cours chaque semaine
                   {plan.once ? `, ${plan.once} une seule fois` : ''}
                 </p>
                 {plan.skipped > 0 && (
-                  <p className="text-[13px] text-slate-500">{plan.skipped} laissés de côté (journées entières, cours passés ou sur plusieurs jours).</p>
+                  <p className="text-note text-slate-500">{plan.skipped} laissés de côté (journées entières, cours passés ou sur plusieurs jours).</p>
                 )}
-                <ul className="mt-2 space-y-1 text-[13px] text-slate-700">
+                <ul className="mt-2 space-y-1 text-note text-slate-700">
                   {byDay.map((d) => (
                     <li key={d.name}>
                       <span className="font-semibold capitalize">{d.name}</span> :{' '}
@@ -113,18 +114,18 @@ export function ImportDialog({ hasClasses, onDone, onClose }: { hasClasses: bool
                     </li>
                   ))}
                 </ul>
-                <label className="mt-3 flex items-start gap-2 text-[14px] text-slate-800">
+                <label className="mt-3 flex items-start gap-2 text-sm text-slate-800">
                   <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} className="mt-1" />
                   <span>
                     Remplacer mes cours en classe actuels
-                    <span className="block text-[12px] text-slate-500">Tes séances avec Paul et tes autres activités sont gardées.</span>
+                    <span className="block text-xs text-slate-500">Tes séances avec Paul et tes autres activités sont gardées.</span>
                   </span>
                 </label>
               </div>
             )}
 
             {error && (
-              <p className="mt-3 text-[14px] text-red-700" role="alert">
+              <p className="mt-3 text-sm text-red-700" role="alert">
                 {error}
               </p>
             )}
@@ -133,11 +134,11 @@ export function ImportDialog({ hasClasses, onDone, onClose }: { hasClasses: bool
               <button
                 onClick={send}
                 disabled={!plan || busy}
-                className="rounded-lg bg-blue-700 px-4 py-2 text-[15px] font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+                className={buttonClass('primary', 'md')}
               >
                 {busy ? 'Import…' : 'Importer'}
               </button>
-              <button onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-[15px] text-slate-700">
+              <button onClick={onClose} className={buttonClass('secondary', 'md')}>
                 Annuler
               </button>
             </div>

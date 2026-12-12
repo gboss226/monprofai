@@ -83,7 +83,7 @@ export function Register() {
               key={value}
               aria-pressed={role === value}
               onClick={() => setRole(value)}
-              className={`rounded-lg border-2 px-3 py-2.5 text-[15px] font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-600/20 ${
+              className={`rounded-lg border-2 px-3 py-2.5 text-body font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-600/20 ${
                 role === value ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
               }`}
             >
@@ -141,7 +141,7 @@ export function Register() {
             onChange={handleChange}
             required
           />
-          <ul id="password-rules" className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[13px]">
+          <ul id="password-rules" className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 text-note">
             {PASSWORD_RULES.map((rule) => {
               const ok = rule.test(formData.password)
               return (
@@ -177,7 +177,7 @@ export function Register() {
             required
           />
           {confirmMismatch && (
-            <p className="mt-1.5 text-[13px] text-red-600">Les mots de passe ne correspondent pas.</p>
+            <p className="mt-1.5 text-note text-red-600">Les mots de passe ne correspondent pas.</p>
           )}
         </div>
 

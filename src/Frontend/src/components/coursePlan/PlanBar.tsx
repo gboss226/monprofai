@@ -86,8 +86,8 @@ export function PlanBar({
   return (
     <div ref={barRef} className="plan-in relative flex items-center gap-3" key={plan.id}>
       <div className="hidden shrink-0 sm:block">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-700">{PLAN_TYPE_LABELS[plan.type]}</p>
-        {done && <p className="text-[12px] font-medium text-emerald-700">Plan terminé ✓</p>}
+        <p className="text-2xs font-semibold uppercase tracking-wide text-blue-700">{PLAN_TYPE_LABELS[plan.type]}</p>
+        {done && <p className="text-xs font-medium text-emerald-700">Plan terminé ✓</p>}
       </div>
       <ol ref={listRef} className="relative flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none]" aria-label={`Plan : ${PLAN_TYPE_LABELS[plan.type]}`}>
         {plan.etapes.map((step, i) => {
@@ -97,7 +97,7 @@ export function PlanBar({
           const glowing = highlight?.step === step.id
           return (
             <li key={step.id} className="flex shrink-0 items-center gap-2">
-              {i > 0 && <span className={`h-px w-3 ${isDone || active ? 'bg-indigo-300' : 'bg-slate-300'}`} aria-hidden />}
+              {i > 0 && <span className={`h-px w-3 ${isDone || active ? 'bg-blue-300' : 'bg-slate-300'}`} aria-hidden />}
               <button
                 type="button"
                 data-step={step.id}
@@ -106,13 +106,13 @@ export function PlanBar({
                 onClick={(e) => show(step, e.currentTarget, true)}
                 onMouseEnter={(e) => !open?.pinned && show(step, e.currentTarget, false)}
                 onMouseLeave={() => setOpen((current) => (current?.pinned ? current : null))}
-                className={`inline-flex h-8 max-w-[15rem] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-colors ${
+                className={`inline-flex h-8 max-w-[15rem] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-note font-medium transition-colors ${
                   glowing ? 'plan-glow ring-2 ring-amber-400' : ''
                 } ${
                   isDone
                     ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                     : active
-                      ? 'bg-indigo-600 text-white shadow-sm hover:bg-indigo-700'
+                      ? 'bg-blue-600 text-white shadow-sm hover:bg-blue-700'
                       : skipped
                         ? 'bg-slate-50 text-slate-400 line-through hover:bg-slate-100'
                         : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
@@ -122,7 +122,7 @@ export function PlanBar({
                 <span className={`truncate ${active ? '' : 'max-w-[9rem]'}`}>
                   <MathMarkdown content={step.titre} inline />
                 </span>
-                {step.ajoutee && !isDone && <span className="text-[10px] text-amber-500" aria-label="ajoutée pendant la séance">●</span>}
+                {step.ajoutee && !isDone && <span className="text-2xs text-amber-500" aria-label="ajoutée pendant la séance">●</span>}
               </button>
             </li>
           )
@@ -134,7 +134,7 @@ export function PlanBar({
             disabled={busy}
             aria-expanded={adding}
             title="Demander une étape à Paul"
-            className="grid h-8 w-8 place-items-center rounded-full border border-dashed border-slate-300 text-slate-500 hover:border-indigo-300 hover:text-indigo-700 disabled:opacity-40"
+            className="grid h-8 w-8 place-items-center rounded-full border border-dashed border-slate-300 text-slate-500 hover:border-blue-300 hover:text-blue-700 disabled:opacity-40"
           >
             +<span className="sr-only">Ajouter une étape</span>
           </button>
@@ -159,7 +159,7 @@ export function PlanBar({
       )}
       {adding && (
         <div className="plan-in absolute right-0 top-full z-30 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-lg" role="menu">
-          <p className="px-2 pb-1 pt-1 text-[12px] text-slate-500">Demander à Paul d’ajouter…</p>
+          <p className="px-2 pb-1 pt-1 text-xs text-slate-500">Demander à Paul d’ajouter…</p>
           {ADD_REQUESTS.map((r) => (
             <button
               key={r.label}

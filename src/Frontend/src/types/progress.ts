@@ -1,3 +1,5 @@
+import { masteryTone } from '../components/ui/Mastery'
+
 export interface NotionMastery {
   notionId: string
   /** From 0 to 1. */
@@ -47,12 +49,10 @@ export interface MasteryLevel {
   badge: string
 }
 
-/** Same thresholds as the tutor's prompt (TutorPromptBuilder.MasteryLabel). */
+/** Same thresholds as the tutor's prompt (TutorPromptBuilder.MasteryLabel) and the rest of the site. */
 export function masteryLevel(score: number | undefined): MasteryLevel {
-  if (score === undefined) return { label: 'À découvrir', bar: 'bg-gray-300', badge: 'bg-gray-100 text-gray-600' }
-  if (score < 0.4) return { label: 'Fragile', bar: 'bg-red-400', badge: 'bg-red-50 text-red-800' }
-  if (score < 0.75) return { label: 'En cours', bar: 'bg-amber-400', badge: 'bg-amber-50 text-amber-800' }
-  return { label: 'Maîtrisée', bar: 'bg-green-500', badge: 'bg-green-50 text-green-800' }
+  const tone = masteryTone(score, 'À découvrir')
+  return { label: tone.label === 'Maîtrisé' ? 'Maîtrisée' : tone.label, bar: tone.bar, badge: tone.pill }
 }
 
 export const percent = (score: number) => `${Math.round(score * 100)} %`

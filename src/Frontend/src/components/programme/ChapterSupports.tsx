@@ -6,6 +6,8 @@ import {
   documentLabel,
 } from "../../api/courseDocuments";
 import { DocumentUpload } from "../DocumentUpload";
+import { ClipIcon, FileIcon } from '../icons'
+import { buttonClass } from '../ui'
 
 /** Documents filed under one chapter. Same limit as the server. */
 export const MAX_CHAPTER_DOCUMENTS = 5;
@@ -47,17 +49,18 @@ export function ChapterSupports({
   return (
     <div>
       {documents.length > 0 ? (
-        <ul className="space-y-1 text-[14px] text-slate-700">
+        <ul className="space-y-1 text-sm text-slate-700">
           {documents.map((d) => (
             <li key={d.id} className="flex items-center justify-between gap-3">
-              <span className="min-w-0 truncate" title={d.preview}>
-                📄 {documentLabel(d)}
+              <span className="flex min-w-0 items-center gap-1.5" title={d.preview}>
+                <FileIcon size={15} className="shrink-0 text-slate-500" />
+                <span className="truncate">{documentLabel(d)}</span>
               </span>
               {d.filed && (
                 <button
                   type="button"
                   onClick={() => remove(d)}
-                  className="shrink-0 text-[13px] text-slate-500 underline hover:text-red-700"
+                  className="shrink-0 text-note text-slate-500 underline hover:text-red-700"
                 >
                   Retirer
                 </button>
@@ -66,7 +69,7 @@ export function ChapterSupports({
           ))}
         </ul>
       ) : compact ? null : (
-        <p className="text-[14px] text-slate-500">
+        <p className="text-sm text-slate-500">
           Aucun support pour l’instant : Paul fera le cours à partir du
           programme.
         </p>
@@ -79,20 +82,21 @@ export function ChapterSupports({
           onError={setError}
           onUploaded={(d) => onChange([...documents, d])}
           busyLabel="Lecture du fichier…"
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-[14px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          className={buttonClass('secondary', 'sm')}
         >
-          {compact ? "📎 Ajouter un support de cours" : "+ Ajouter un support"}
+          <ClipIcon size={15} className="mr-1.5 inline align-[-2px]" />
+          {compact ? "Ajouter un support de cours" : "Ajouter un support"}
         </DocumentUpload>
         {after}
       </div>
       {!compact && (
-        <p className="mt-1 text-[12px] text-slate-500">
+        <p className="mt-1 text-xs text-slate-500">
           PDF, Word, texte ou photo des pages : Paul s’en sert comme base pour
           ses cours sur ce chapitre.
         </p>
       )}
       {error && (
-        <p className="mt-1 text-[13px] text-red-700" role="alert">
+        <p className="mt-1 text-note text-red-700" role="alert">
           {error}
         </p>
       )}

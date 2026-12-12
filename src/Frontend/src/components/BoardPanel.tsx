@@ -11,7 +11,7 @@ export function BoardPanel({
   children,
   title = 'Tableau',
   subtitle,
-  className = 'shrink-0 border-b border-gray-200 bg-gray-100 lg:order-2 lg:w-1/2 lg:border-b-0 lg:border-l lg:overflow-y-auto',
+  className = 'shrink-0 border-b border-slate-200 bg-slate-100 lg:order-2 lg:w-1/2 lg:border-b-0 lg:border-l lg:overflow-y-auto',
 }: {
   board: BoardState
   children?: ReactNode
@@ -27,8 +27,8 @@ export function BoardPanel({
   return (
     <section className={className} aria-label={title}>
       <div className="flex items-center justify-between px-3 py-2 lg:hidden">
-        <span className="text-xs font-semibold uppercase tracking-wide text-gray-600">{title}</span>
-        <button onClick={() => setOpen(!open)} aria-expanded={open} className="text-xs font-medium text-indigo-700 hover:underline">
+        <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">{title}</span>
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className="text-xs font-medium text-blue-700 hover:underline">
           {open ? 'Replier' : 'Afficher'}
         </button>
       </div>
@@ -36,7 +36,7 @@ export function BoardPanel({
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:p-6">
           <div className="mb-4 hidden items-baseline gap-3 lg:flex">
             <h2 className="font-semibold text-slate-900">{title}</h2>
-            {subtitle && <span className="ml-auto text-[13px] text-slate-500">{subtitle}</span>}
+            {subtitle && <span className="ml-auto text-note text-slate-500">{subtitle}</span>}
           </div>
           {isBoardEmpty(board) ? (
             <p className="rounded-xl border border-dashed border-slate-300 px-3 py-6 text-center text-sm text-slate-500">

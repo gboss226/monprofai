@@ -34,8 +34,8 @@ export const FlashcardFace = forwardRef<HTMLDivElement, Props>(function Flashcar
       style={{ background: front ? '#ffffff' : color.soft, borderColor: `${color.band}55`, ...style }}
     >
       <div className="flex items-center gap-2 px-4 py-2 text-white" style={{ background: color.band }}>
-        <span className="text-[11px] font-bold uppercase tracking-wider">{front ? KIND_LABELS[card.kind] : 'Réponse'}</span>
-        <span className="ml-auto truncate text-[11px] opacity-90">{card.notionTitle}</span>
+        <span className="text-2xs font-bold uppercase tracking-wider">{front ? KIND_LABELS[card.kind] : 'Réponse'}</span>
+        <span className="ml-auto truncate text-2xs opacity-90">{card.notionTitle}</span>
       </div>
       <div
         className={`flashcard-content flex flex-1 items-center justify-center px-5 py-3 text-center ${front ? 'text-lg font-medium' : 'text-base'}`}
@@ -45,7 +45,7 @@ export const FlashcardFace = forwardRef<HTMLDivElement, Props>(function Flashcar
           <MathMarkdown content={front ? card.front : card.back} />
         </div>
       </div>
-      <div className="flex items-center justify-between px-4 pb-2 text-[10px] text-slate-400">
+      <div className="flex items-center justify-between px-4 pb-2 text-2xs text-slate-400">
         <span>MonProfIA</span>
         {number !== undefined && total !== undefined && (
           <span>

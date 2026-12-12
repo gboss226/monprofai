@@ -1,8 +1,9 @@
-import { Link } from 'react-router-dom'
 import { CourseRecap, RecapNotion } from '../api/course'
 import { masteryColor, percent } from '../types/progress'
 import { MathMarkdown } from './MathMarkdown'
 import { ThinkingDots } from './TutorPresence'
+import { AwardIcon, CalendarIcon, CheckCircleIcon, TimerIcon } from './icons'
+import { Button, ButtonLink } from './ui'
 
 interface Props {
   recap: CourseRecap | null
@@ -86,16 +87,27 @@ export function SessionEnd({ recap, preparing, succeeded, exercises, minutes, no
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="session-end-title">
       <div className="max-h-[100dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white shadow-2xl sm:max-h-[90vh] sm:rounded-3xl">
-        <div className="bg-gradient-to-br from-indigo-600 to-violet-600 px-6 pb-6 pt-7 text-white">
-          <p className="text-sm text-indigo-100">Fin de la séance</p>
-          <h2 id="session-end-title" className="mt-1 text-2xl font-bold">
-            Bien joué ! 🎉
-          </h2>
+        <div className="border-b border-slate-100 px-6 pb-5 pt-6">
+          <div className="flex items-center gap-4">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-blue-50 text-blue-600">
+              <AwardIcon size={24} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm text-slate-500">Fin de la séance</p>
+              <h2 id="session-end-title" className="text-2xl font-bold text-slate-900">
+                Bien joué !
+              </h2>
+            </div>
+          </div>
           <div className="mt-4 flex flex-wrap gap-2 text-sm">
-            <span className="rounded-full bg-white/15 px-3 py-1">⏱ {minutes} min</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-700">
+              <TimerIcon size={15} />
+              {minutes} min
+            </span>
             {exercises > 0 && (
-              <span className="rounded-full bg-white/15 px-3 py-1">
-                ✅ {succeeded}/{exercises} exercice{exercises > 1 ? 's' : ''} réussi{succeeded > 1 ? 's' : ''}
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-700">
+                <CheckCircleIcon size={15} />
+                {succeeded}/{exercises} exercice{exercises > 1 ? 's' : ''} réussi{succeeded > 1 ? 's' : ''}
               </span>
             )}
           </div>
@@ -104,7 +116,7 @@ export function SessionEnd({ recap, preparing, succeeded, exercises, minutes, no
         <div className="space-y-6 px-6 py-6">
           {preparing || !recap ? (
             <p className="flex items-center gap-2 text-slate-600" role="status">
-              <ThinkingDots className="text-indigo-600" />
+              <ThinkingDots className="text-blue-600" />
               Paul prépare ton bilan…
             </p>
           ) : (
@@ -123,7 +135,7 @@ export function SessionEnd({ recap, preparing, succeeded, exercises, minutes, no
               )}
 
               {recap.summary && (
-                <section className="rounded-2xl bg-slate-50 px-4 py-3 text-[15px] text-slate-700" aria-label="Le mot de Paul">
+                <section className="rounded-2xl bg-slate-50 px-4 py-3 text-body text-slate-700" aria-label="Le mot de Paul">
                   <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Le mot de Paul</p>
                   <MathMarkdown content={recap.summary} />
                 </section>
@@ -136,7 +148,7 @@ export function SessionEnd({ recap, preparing, succeeded, exercises, minutes, no
                   </h3>
                   <ul className="space-y-1.5">
                     {recap.toReview.map((item) => (
-                      <li key={item} className="flex gap-2 text-[15px] text-slate-800">
+                      <li key={item} className="flex gap-2 text-body text-slate-800">
                         <span className="mt-1 text-amber-500" aria-hidden>
                           ●
                         </span>
@@ -148,21 +160,21 @@ export function SessionEnd({ recap, preparing, succeeded, exercises, minutes, no
               )}
 
               {recap.nextReviewAt && (
-                <section className="flex items-center gap-4 rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-4" aria-label="Prochaine révision">
-                  <span className="text-3xl" aria-hidden>
-                    📅
+                <section className="flex items-center gap-4 rounded-2xl border border-blue-100 bg-blue-50 px-4 py-4" aria-label="Prochaine révision">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-blue-600">
+                    <CalendarIcon size={20} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm text-indigo-700">Prochaine révision</p>
-                    <p className="font-semibold text-indigo-950 first-letter:uppercase">
+                    <p className="text-sm text-blue-700">Prochaine révision</p>
+                    <p className="font-semibold text-slate-900 first-letter:uppercase">
                       {reviewDay(recap.nextReviewAt)}
-                      {recap.nextReviewNotionTitle && <span className="font-normal text-indigo-800"> · {recap.nextReviewNotionTitle}</span>}
+                      {recap.nextReviewNotionTitle && <span className="font-normal text-slate-600"> · {recap.nextReviewNotionTitle}</span>}
                     </p>
                   </div>
                   {nextNotion && (
-                    <Link to={`/flashcards/${nextNotion}`} className="shrink-0 rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+                    <ButtonLink to={`/flashcards/${nextNotion}`} size="sm">
                       Flashcards
-                    </Link>
+                    </ButtonLink>
                   )}
                 </section>
               )}
@@ -170,15 +182,13 @@ export function SessionEnd({ recap, preparing, succeeded, exercises, minutes, no
           )}
 
           <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-5">
-            <Link to="/dashboard" className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
-              Retour à l’accueil
-            </Link>
-            <Link to="/carte" className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50">
+            <ButtonLink to="/dashboard">Retour à l’accueil</ButtonLink>
+            <ButtonLink to="/carte" variant="secondary">
               Ma carte des notions
-            </Link>
-            <button onClick={onContinue} className="ml-auto rounded-xl px-4 py-2.5 text-sm font-medium text-slate-600 hover:text-slate-900">
+            </ButtonLink>
+            <Button variant="ghost" onClick={onContinue} className="ml-auto font-medium">
               Continuer le cours
-            </button>
+            </Button>
           </div>
         </div>
       </div>

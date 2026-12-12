@@ -84,8 +84,8 @@ export function AppShell({ title, subtitle, actions, children }: { title?: strin
           {title && (
             <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h1 className="text-2xl font-bold text-slate-900 sm:text-[28px]">{title}</h1>
-                {subtitle && <p className="mt-1 text-[15px] text-slate-600">{subtitle}</p>}
+                <h1 className="text-2xl font-bold text-slate-900 sm:text-display">{title}</h1>
+                {subtitle && <p className="mt-1 text-body text-slate-600">{subtitle}</p>}
               </div>
               {actions}
             </header>
@@ -97,16 +97,5 @@ export function AppShell({ title, subtitle, actions, children }: { title?: strin
   )
 }
 
-/** « Ch. 3 » bar: the mastery of a chapter or a notion, or « pas commencé ». */
-export function MasteryBar({ value, className = '' }: { value: number | null; className?: string }) {
-  if (value === null) return <span className={`text-[13px] text-slate-500 ${className}`}>pas commencé</span>
-  const pct = Math.round(value * 100)
-  return (
-    <span className={`flex items-center gap-2 ${className}`}>
-      <span className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-100" aria-hidden>
-        <span className={`block h-full rounded-full ${pct >= 75 ? 'bg-emerald-600' : pct >= 40 ? 'bg-blue-700' : 'bg-amber-600'}`} style={{ width: `${pct}%` }} />
-      </span>
-      <span className="w-11 text-right text-[14px] tabular-nums text-slate-800">{pct} %</span>
-    </span>
-  )
-}
+/** « Ch. 3 » bar: the shared one, kept here for the pages that import it from the frame. */
+export { MasteryBar } from './ui'

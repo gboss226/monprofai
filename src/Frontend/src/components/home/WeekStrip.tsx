@@ -8,10 +8,10 @@ export function WeekStrip({ week }: { week: Home['week'] }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-baseline justify-between">
-        <p className="text-[22px] font-bold tabular-nums text-slate-900">
+        <p className="text-title font-bold tabular-nums text-slate-900">
           {week.totalMinutes > 0 ? week.total : '0 min'}
         </p>
-        <p className="text-[13px] text-slate-500">
+        <p className="text-note text-slate-500">
           {activeDays > 0 ? `${activeDays} jour${activeDays > 1 ? 's' : ''} de travail` : 'Pas encore de travail cette semaine'}
         </p>
       </div>
@@ -26,7 +26,7 @@ export function WeekStrip({ week }: { week: Home['week'] }) {
                   style={{ height: worked ? `${Math.max(10, (d.minutes / max) * 100)}%` : 0 }}
                 />
               </span>
-              <span className={`text-[12px] ${d.isToday ? 'font-bold text-blue-700' : 'text-slate-500'}`}>{shortDay(d.date).replace('.', '')}</span>
+              <span className={`text-xs ${d.isToday ? 'font-bold text-blue-700' : 'text-slate-500'}`}>{shortDay(d.date).replace('.', '')}</span>
               <span className="sr-only">{worked ? `${d.minutes} min` : 'rien'}</span>
             </li>
           )

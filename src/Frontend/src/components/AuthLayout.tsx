@@ -7,31 +7,40 @@ const BENEFITS = [
   'Un planning de révision qui suit ta progression',
 ]
 
-/** Shared split layout for the login / register pages: brand panel (desktop) + centred form column. */
+/**
+ * Shared split layout for the login, register and questionnaire pages: brand panel (desktop) + centred form column.
+ * `panel` replaces the panel's benefits (the questionnaire shows its steps there).
+ */
 export function AuthLayout({
   title,
   subtitle,
   children,
+  panel,
+  width = 'max-w-sm',
 }: {
   title: string
-  subtitle: string
+  subtitle?: string
   children: ReactNode
+  panel?: ReactNode
+  /** Tailwind max width of the form column. */
+  width?: string
 }) {
   return (
     <div className="flex min-h-screen bg-slate-50">
-      <aside className="relative hidden w-[46%] flex-col justify-between overflow-hidden bg-[#14285a] p-12 text-white lg:flex">
+      <aside className="relative hidden w-[46%] flex-col justify-between overflow-hidden bg-brand p-12 text-white lg:flex">
         <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-teal-400/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-orange-400/20 blur-3xl" />
 
-        <p className="relative text-2xl font-bold tracking-tight">MonProfIA</p>
+        <p className="relative font-display text-2xl font-bold tracking-tight">MonProfIA</p>
 
+        {panel ?? (
         <div className="relative max-w-md">
           <h2 className="text-4xl font-bold leading-tight">
             Ton prof particulier,
             <br />
             <span className="text-teal-300">disponible à toute heure.</span>
           </h2>
-          <ul className="mt-8 space-y-4 text-[15px] text-blue-100">
+          <ul className="mt-8 space-y-4 text-body text-blue-100">
             {BENEFITS.map((item) => (
               <li key={item} className="flex items-start gap-3">
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-400/20 text-teal-300">
@@ -42,22 +51,23 @@ export function AuthLayout({
             ))}
           </ul>
         </div>
+        )}
 
         <p className="relative text-sm text-blue-200/70">© {new Date().getFullYear()} MonProfIA</p>
       </aside>
 
       <main className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 text-center">
+        <div className={`w-full ${width}`}>
+          <div className={`mb-8 ${panel ? 'text-left' : 'text-center'}`}>
             <img
               src="/logo.webp"
               alt="MonProfIA"
               width={512}
               height={502}
-              className="mx-auto h-auto w-36 sm:w-40"
+              className={panel ? 'mb-6 h-auto w-24 lg:hidden' : 'mx-auto mb-6 h-auto w-36 sm:w-40'}
             />
-            <h1 className="mt-6 text-2xl font-bold text-slate-900">{title}</h1>
-            <p className="mt-2 text-[15px] text-slate-500">{subtitle}</p>
+            <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
+            {subtitle && <p className="mt-2 text-body text-slate-500">{subtitle}</p>}
           </div>
           {children}
         </div>

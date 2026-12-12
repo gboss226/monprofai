@@ -5,6 +5,7 @@ import { getSessions, renameSession, Session } from '../api/pages'
 import { AppShell } from '../components/AppShell'
 import { ChevronRightIcon, ClipIcon, HistoryIcon, PenIcon, TimerIcon } from '../components/icons'
 import { MathMarkdown } from '../components/MathMarkdown'
+import { Pill, Skeleton, buttonClass } from '../components/ui'
 
 type Order = 'recent' | 'old'
 
@@ -71,9 +72,9 @@ export function SessionsPage() {
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600">
             <HistoryIcon size={22} />
           </span>
-          <p className="mt-4 text-[16px] font-semibold text-slate-900">Pas encore de séance</p>
-          <p className="mt-1 text-[15px] text-slate-600">Tes cours avec Paul apparaîtront ici, pour les reprendre quand tu veux.</p>
-          <Link to="/dashboard" className="mt-5 inline-block rounded-lg bg-blue-600 px-4 py-2 text-[15px] font-semibold text-white hover:bg-blue-700">
+          <p className="mt-4 text-base font-semibold text-slate-900">Pas encore de séance</p>
+          <p className="mt-1 text-body text-slate-600">Tes cours avec Paul apparaîtront ici, pour les reprendre quand tu veux.</p>
+          <Link to="/dashboard" className={buttonClass('primary', 'md', 'mt-5')}>
             Commencer un cours
           </Link>
         </div>
@@ -92,12 +93,12 @@ export function SessionsPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Rechercher : fractions, Pythagore, contrôle…"
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-[15px] shadow-sm placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
+              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-body shadow-sm placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
             />
           </label>
-          <label className="flex items-center gap-2 text-[14px] text-slate-700">
+          <label className="flex items-center gap-2 text-sm text-slate-700">
             Trier
-            <select value={order} onChange={(e) => setOrder(e.target.value as Order)} className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-[15px] shadow-sm focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15">
+            <select value={order} onChange={(e) => setOrder(e.target.value as Order)} className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-body shadow-sm focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15">
               <option value="recent">Plus récentes d’abord</option>
               <option value="old">Plus anciennes d’abord</option>
             </select>
@@ -106,16 +107,16 @@ export function SessionsPage() {
       )}
 
       {sessions && sessions.length > 0 && query.trim() && (
-        <p className="mb-3 text-[14px] text-slate-600" aria-live="polite">
+        <p className="mb-3 text-sm text-slate-600" aria-live="polite">
           {found === 0 ? `Aucune séance ne parle de « ${query.trim()} ».` : `${found} séance${found > 1 ? 's' : ''} trouvée${found > 1 ? 's' : ''}.`}
         </p>
       )}
 
       {months.map((m) => (
         <section key={m.month} aria-label={m.month} className="mb-6">
-          <h2 className="mb-3 flex items-center gap-3 text-[13px] font-semibold uppercase tracking-wide text-slate-500">
+          <h2 className="mb-3 flex items-center gap-3 text-note font-semibold uppercase tracking-wide text-slate-500">
             {m.month}
-            <span className="text-[12px] font-medium normal-case tracking-normal text-slate-400">
+            <span className="text-xs font-medium normal-case tracking-normal text-slate-400">
               {m.sessions.length} séance{m.sessions.length > 1 ? 's' : ''}
             </span>
             <span className="h-px flex-1 bg-slate-200" aria-hidden />
@@ -181,14 +182,14 @@ function SessionCard({ session: s, onRenamed }: { session: Session; onRenamed: (
     <li className="group/card flex gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow sm:p-5">
       {/* Date tile */}
       <div className="hidden w-12 shrink-0 flex-col items-center rounded-lg bg-slate-50 py-2 sm:flex" aria-hidden>
-        <span className="text-[11px] font-medium uppercase text-slate-500">{weekday}</span>
-        <span className="text-[20px] font-bold leading-tight tabular-nums text-slate-900">{when.getDate()}</span>
+        <span className="text-2xs font-medium uppercase text-slate-500">{weekday}</span>
+        <span className="text-xl font-bold leading-tight tabular-nums text-slate-900">{when.getDate()}</span>
       </div>
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-note text-slate-500">
               <span>{date.charAt(0).toUpperCase() + date.slice(1)}</span>
               {s.minutes > 0 && (
                 <span className="flex items-center gap-1">
@@ -197,12 +198,12 @@ function SessionCard({ session: s, onRenamed }: { session: Session; onRenamed: (
                 </span>
               )}
               {s.chapter && (
-                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[12px] font-medium text-blue-700">{s.chapter}</span>
+                <Pill tone="blue">{s.chapter}</Pill>
               )}
               {s.finished ? (
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[12px] font-medium text-emerald-700">Terminée</span>
+                <Pill tone="emerald">Terminée</Pill>
               ) : (
-                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[12px] font-medium text-amber-700">En cours</span>
+                <Pill tone="amber">En cours</Pill>
               )}
             </div>
             {naming ? (
@@ -215,20 +216,20 @@ function SessionCard({ session: s, onRenamed }: { session: Session; onRenamed: (
                   onKeyDown={(e) => e.key === 'Escape' && setNaming(false)}
                   placeholder={s.title}
                   aria-label="Nom de la séance"
-                  className="w-72 max-w-full rounded-lg border border-slate-300 px-3 py-1.5 text-[16px] placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
+                  className="w-72 max-w-full rounded-lg border border-slate-300 px-3 py-1.5 text-base placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
                 />
-                <button type="submit" disabled={saving} className="rounded-lg bg-blue-600 px-3 py-1.5 text-[14px] font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
+                <button type="submit" disabled={saving} className={buttonClass('primary', 'sm')}>
                   Enregistrer
                 </button>
-                <button type="button" onClick={() => setNaming(false)} className="rounded-lg px-2 py-1.5 text-[14px] text-slate-600 hover:bg-slate-100">
+                <button type="button" onClick={() => setNaming(false)} className="rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100">
                   Annuler
                 </button>
-                {s.renamed && <span className="w-full text-[12px] text-slate-500">Laisse vide pour revenir au nom de la notion.</span>}
-                {nameError && <span className="w-full text-[13px] text-red-700" role="alert">{nameError}</span>}
+                {s.renamed && <span className="w-full text-xs text-slate-500">Laisse vide pour revenir au nom de la notion.</span>}
+                {nameError && <span className="w-full text-note text-red-700" role="alert">{nameError}</span>}
               </form>
             ) : (
               <div className="mt-1 flex items-center gap-1">
-                <h3 className="truncate text-[17px] font-semibold text-slate-900">{s.title}</h3>
+                <h3 className="truncate text-lead font-semibold text-slate-900">{s.title}</h3>
                 <button
                   onClick={startNaming}
                   aria-label="Renommer la séance"
@@ -242,7 +243,7 @@ function SessionCard({ session: s, onRenamed }: { session: Session; onRenamed: (
           </div>
           <Link
             to={`/cours/c/${s.conversationId}`}
-            className={`flex items-center gap-1 rounded-lg px-3.5 py-2 text-[14px] font-semibold transition ${
+            className={`flex items-center gap-1 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
               s.finished
                 ? 'border border-slate-300 text-slate-700 hover:bg-slate-50'
                 : 'bg-blue-600 text-white shadow-sm hover:bg-blue-700'
@@ -254,7 +255,7 @@ function SessionCard({ session: s, onRenamed }: { session: Session; onRenamed: (
         </div>
 
         {s.summary && (
-          <div className="mt-3 border-l-2 border-slate-200 pl-3 text-[14px] leading-relaxed text-slate-600">
+          <div className="mt-3 border-l-2 border-slate-200 pl-3 text-sm leading-relaxed text-slate-600">
             {!s.summarized && <span className="font-medium text-slate-500">Paul en était à : </span>}
             <MathMarkdown content={s.summary} inline={!s.summarized} />
           </div>
@@ -262,8 +263,8 @@ function SessionCard({ session: s, onRenamed }: { session: Session; onRenamed: (
 
         {s.formulas.length > 0 && (
           <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2" aria-label="Tableau de la séance">
-            <p className="text-[12px] uppercase tracking-wide text-slate-500">Au tableau</p>
-            <ul className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-[15px]">
+            <p className="text-xs uppercase tracking-wide text-slate-500">Au tableau</p>
+            <ul className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-body">
               {s.formulas.map((f, i) => (
                 <li key={i}>
                   <MathMarkdown content={'$' + f + '$'} inline />
@@ -273,7 +274,7 @@ function SessionCard({ session: s, onRenamed }: { session: Session; onRenamed: (
           </div>
         )}
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-slate-500">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-note text-slate-500">
           {s.plan && (
             <span className="flex items-center gap-2">
               <span className="text-slate-600">{planLabel || s.plan}</span>
@@ -308,11 +309,15 @@ function SessionCard({ session: s, onRenamed }: { session: Session; onRenamed: (
         </div>
         {open && (
           <ul className="mt-3 space-y-2 border-t border-slate-100 pt-3">
-            {!exercises && <li className="text-slate-500">Chargement…</li>}
+            {!exercises && (
+              <li aria-label="Chargement">
+                <Skeleton className="h-6" />
+              </li>
+            )}
             {exercises?.map((e) => (
-              <li key={e.id} className="flex items-start gap-2 text-[15px] text-slate-800">
+              <li key={e.id} className="flex items-start gap-2 text-body text-slate-800">
                 <span
-                  className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold ${
+                  className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
                     e.result?.succeeded ? 'bg-emerald-50 text-emerald-700' : e.result ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500'
                   }`}
                 >

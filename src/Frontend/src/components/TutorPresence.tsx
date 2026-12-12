@@ -58,7 +58,7 @@ export function ThinkingDots({ className = '' }: { className?: string }) {
 }
 
 const LOOK: Record<TutorMood, { pill: string; label: string }> = {
-  speaking: { pill: 'bg-indigo-50 text-indigo-700', label: 'Paul parle' },
+  speaking: { pill: 'bg-blue-50 text-blue-700', label: 'Paul parle' },
   listening: { pill: 'bg-red-50 text-red-700', label: 'Paul t’écoute' },
   thinking: { pill: 'bg-amber-50 text-amber-800', label: 'Paul réfléchit' },
   idle: { pill: 'bg-slate-100 text-slate-600', label: 'À toi' },
@@ -83,7 +83,7 @@ export function TutorPresence({
   const look = LOOK[mood]
   return (
     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1" role="status" aria-live="polite">
-      <span className={`inline-flex h-7 items-center gap-2 rounded-full px-2.5 text-[13px] font-semibold ${look.pill}`}>
+      <span className={`inline-flex h-7 items-center gap-2 rounded-full px-2.5 text-note font-semibold ${look.pill}`}>
         {mood === 'speaking' && <SoundWave getLevel={getTutorLevel} />}
         {mood === 'listening' && (
           <>
@@ -99,7 +99,7 @@ export function TutorPresence({
         {mood === 'thinking' && <ThinkingDots />}
         {look.label}
       </span>
-      {hint && <span className="text-[13px] leading-snug text-slate-500">{hint}</span>}
+      {hint && <span className="text-note leading-snug text-slate-500">{hint}</span>}
     </div>
   )
 }

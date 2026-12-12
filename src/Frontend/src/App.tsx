@@ -6,8 +6,10 @@ import { Dashboard } from './pages/Dashboard'
 import { Onboarding } from './pages/Onboarding'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { SubjectPicker } from './pages/SubjectPicker'
+import { PageTitle } from './utils/PageTitle'
 import { TutorPicker } from './pages/TutorPicker'
 import { Reminders } from './components/planning/Reminders'
+import { PageSkeleton } from './components/ui'
 
 // Loaded on demand: Markdown + KaTeX weigh more than the rest of the app.
 const TutorChat = lazy(() => import('./pages/TutorChat').then((m) => ({ default: m.TutorChat })))
@@ -29,11 +31,12 @@ const ParentAddChild = lazy(() => import('./pages/ParentHome').then((m) => ({ de
 const ParentChild = lazy(() => import('./pages/ParentChild').then((m) => ({ default: m.ParentChild })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 
-const loading = <p className="p-6 text-gray-500">Chargement…</p>
+const loading = <PageSkeleton />
 
 function App() {
   return (
     <Router>
+      <PageTitle />
       {/* The bells of the timetable ring on every page. */}
       <Reminders />
       <Routes>
@@ -79,7 +82,7 @@ function App() {
             path={path}
             element={
               <ProtectedRoute>
-                <Suspense fallback={<p className="p-6 text-gray-500">Chargement…</p>}>
+                <Suspense fallback={loading}>
                   <TutorChat />
                 </Suspense>
               </ProtectedRoute>

@@ -37,7 +37,7 @@ export function HomeSidebar({
   onLogout: () => void
 }) {
   const item = ({ isActive }: { isActive: boolean }) =>
-    `group relative flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-[15px] transition-colors ${
+    `group relative flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-body transition-colors ${
       isActive
         ? 'bg-blue-50 font-semibold text-blue-700 lg:before:absolute lg:before:-left-3 lg:before:top-1.5 lg:before:bottom-1.5 lg:before:w-1 lg:before:rounded-r-full lg:before:bg-blue-600'
         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -48,7 +48,7 @@ export function HomeSidebar({
       <div className="flex items-center justify-between px-4 pt-4 lg:px-5 lg:pt-7">
         <Link to="/dashboard" className="flex items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
           <img src="/logo-mark.png" alt="" width={40} height={40} className="h-10 w-10" />
-          <span className="text-xl font-bold tracking-tight text-[#14285a]">MonProfIA</span>
+          <span className="text-xl font-display font-bold tracking-tight text-brand">MonProfIA</span>
         </Link>
         <button
           onClick={onLogout}
@@ -72,8 +72,8 @@ export function HomeSidebar({
                 <look.Icon size={17} />
               </span>
               <span className="min-w-0 flex-1 leading-tight">
-                <span className="block truncate text-[14px] font-semibold text-slate-900">{look.label}</span>
-                <span className="block text-[12px] text-slate-500 group-hover:text-blue-600">Changer de matière</span>
+                <span className="block truncate text-sm font-semibold text-slate-900">{look.label}</span>
+                <span className="block text-xs text-slate-500 group-hover:text-blue-600">Changer de matière</span>
               </span>
               <ChevronRightIcon size={16} className="shrink-0 text-slate-400" />
             </Link>
@@ -131,13 +131,13 @@ export function HomeSidebar({
         <div className="mt-2 flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-2.5">
           <span
             aria-hidden
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#14285a] text-sm font-semibold text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white"
           >
             {initials(name)}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-slate-900">{name || 'Élève'}</p>
-            {level && <p className="truncate text-[13px] text-slate-500">{level}</p>}
+            {level && <p className="truncate text-note text-slate-500">{level}</p>}
           </div>
           <button
             onClick={onLogout}

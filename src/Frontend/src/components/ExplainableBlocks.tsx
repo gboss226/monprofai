@@ -1,4 +1,5 @@
 import { MathMarkdown } from './MathMarkdown'
+import { HelpIcon } from './icons'
 
 /**
  * Splits a tutor message into its blocks (paragraphs, lists, display formulas), keeping a $$…$$ formula whole even
@@ -47,7 +48,8 @@ export function ExplainableBlocks({ content, onNotUnderstood }: { content: strin
               className="not-understood mb-1 rounded-full border border-amber-200 bg-white px-2.5 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-100 focus:opacity-100"
               title="Demander au prof de réexpliquer ce passage"
             >
-              🤔 Je n'ai pas compris
+              <HelpIcon size={13} className="mr-1 inline align-[-2px]" />
+              Je n'ai pas compris
             </button>
           </div>
         </div>

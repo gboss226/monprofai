@@ -72,17 +72,17 @@ export function ExerciseNew() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-slate-50">
       <header className="bg-white shadow-sm">
         <div className="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3">
           <Link
             to="/dashboard"
-            className="text-gray-500 hover:text-gray-800 p-2 -ml-2 rounded"
+            className="text-slate-500 hover:text-slate-800 p-2 -ml-2 rounded"
             aria-label="Retour au tableau de bord"
           >
             ←
           </Link>
-          <h1 className="text-lg font-semibold text-gray-900">J'ai un exercice</h1>
+          <h1 className="text-lg font-semibold text-slate-900">J'ai un exercice</h1>
         </div>
       </header>
 
@@ -90,10 +90,10 @@ export function ExerciseNew() {
         <form onSubmit={onSubmit} className="space-y-6">
           <div className="grid gap-4 md:grid-cols-2">
             <div>
-              <label htmlFor="statement" className="block font-medium text-gray-900 mb-1">
+              <label htmlFor="statement" className="block font-medium text-slate-900 mb-1">
                 L'énoncé
               </label>
-              <p id="statement-help" className="text-sm text-gray-500 mb-2">
+              <p id="statement-help" className="text-sm text-slate-500 mb-2">
                 Prends ton exercice en photo, ou colle-le ou tape-le. Tu peux écrire les formules entre dollars, par
                 exemple <code>{'$\\frac{2}{3}$'}</code> ou <code>{'$x^2$'}</code> : l'aperçu te montre le résultat.
               </p>
@@ -115,32 +115,32 @@ export function ExerciseNew() {
                 required
                 readOnly={readingPhoto}
                 placeholder="Exemple : Le triangle ABC est rectangle en A, avec AB = 3 cm et AC = 4 cm. Calcule BC."
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-base leading-6 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base leading-6 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
-              <p className="text-xs text-gray-400 text-right mt-1">
+              <p className="text-xs text-slate-400 text-right mt-1">
                 {statement.length} / {MAX_STATEMENT_LENGTH}
               </p>
             </div>
 
             <div>
-              <p className="block font-medium text-gray-900 mb-1">Aperçu</p>
-              <p className="text-sm text-gray-500 mb-2">Vérifie que les formules s'affichent bien.</p>
+              <p className="block font-medium text-slate-900 mb-1">Aperçu</p>
+              <p className="text-sm text-slate-500 mb-2">Vérifie que les formules s'affichent bien.</p>
               <div
-                className="relative min-h-[15rem] rounded-lg border border-dashed border-gray-300 bg-white px-4 py-3 text-gray-900"
+                className="relative min-h-[15rem] rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3 text-slate-900"
                 aria-live="polite"
               >
                 {preview.trim() ? (
                   <MathMarkdown content={preview} />
                 ) : (
-                  <p className="text-gray-400">L'aperçu de ton énoncé apparaîtra ici.</p>
+                  <p className="text-slate-400">L'aperçu de ton énoncé apparaîtra ici.</p>
                 )}
               </div>
             </div>
           </div>
 
-          <fieldset className="bg-white rounded-lg border border-gray-200 p-4">
-            <legend className="font-medium text-gray-900 px-1">La notion</legend>
-            <p className="text-sm text-gray-500 mb-3">
+          <fieldset className="bg-white rounded-lg border border-slate-200 p-4">
+            <legend className="font-medium text-slate-900 px-1">La notion</legend>
+            <p className="text-sm text-slate-500 mb-3">
               {mustChooseNotion
                 ? 'Choisis la notion de cet exercice.'
                 : "Si tu ne sais pas, laisse « Je ne sais pas » : ton prof IA la trouvera."}
@@ -154,7 +154,7 @@ export function ExerciseNew() {
                     setLevel(e.target.value)
                     setNotionId(AUTO)
                   }}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-base bg-white"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base bg-white"
                 >
                   {levels.map((l) => (
                     <option key={l} value={l}>
@@ -171,7 +171,7 @@ export function ExerciseNew() {
                   onChange={(e) => setNotionId(e.target.value)}
                   aria-invalid={mustChooseNotion && notionId === AUTO}
                   className={`w-full rounded-lg border px-3 py-2 text-base bg-white ${
-                    mustChooseNotion && notionId === AUTO ? 'border-red-500 ring-2 ring-red-200' : 'border-gray-300'
+                    mustChooseNotion && notionId === AUTO ? 'border-red-500 ring-2 ring-red-200' : 'border-slate-300'
                   }`}
                 >
                   <option value={AUTO}>

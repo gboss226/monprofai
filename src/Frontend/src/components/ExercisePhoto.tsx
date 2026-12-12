@@ -1,6 +1,7 @@
 import { ChangeEvent, useEffect, useRef, useState } from 'react'
 import { ExerciseError, transcribeExercise } from '../api/exercises'
 import { ImageError, prepareImage } from '../utils/image'
+import { CameraIcon, ImageIcon } from './icons'
 
 interface Props {
   /** Called with the statement read from the photo. */
@@ -62,20 +63,20 @@ export function ExercisePhoto({ onStatement, onBusyChange, disabled }: Props) {
         <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
         <button type="button" onClick={() => cameraRef.current?.click()} disabled={disabled || busy} className={buttonClass}>
-          <span aria-hidden>📷</span> Prendre une photo
+          <CameraIcon size={16} /> Prendre une photo
         </button>
         <button type="button" onClick={() => fileRef.current?.click()} disabled={disabled || busy} className={buttonClass}>
-          <span aria-hidden>🖼️</span> Importer une image
+          <ImageIcon size={16} /> Importer une image
         </button>
       </div>
 
       {(busy || thumbnail) && (
         <div className="flex items-center gap-3 mt-3" aria-live="polite">
           {thumbnail && (
-            <img src={thumbnail} alt="Photo de l'exercice" className="h-16 w-16 object-cover rounded border border-gray-200" />
+            <img src={thumbnail} alt="Photo de l'exercice" className="h-16 w-16 object-cover rounded border border-slate-200" />
           )}
           {(busy || transcribed) && (
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-slate-600">
               {busy
                 ? 'Lecture de l’énoncé sur la photo…'
                 : 'Énoncé recopié depuis la photo. Vérifie le texte et corrige-le si besoin.'}

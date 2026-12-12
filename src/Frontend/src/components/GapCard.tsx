@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getKnowledgeGaps, KnowledgeGap } from '../api/knowledgeGraph'
+import { buttonClass } from './ui'
 
 /** What Paul is asked: a short reminder on the gap, then back to the notion it blocks. */
 const reminderRequest = (gap: KnowledgeGap) =>
@@ -15,13 +16,13 @@ export function GapCard({ gap }: { gap: KnowledgeGap }) {
   const others = gap.blocks.length - 1
   return (
     <section className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4" aria-label={`Lacune : ${gap.root.title}`}>
-      <p className="text-[15px] text-slate-800">
+      <p className="text-body text-slate-800">
         Ton blocage sur <strong className="font-semibold">« {gap.blocks[0].title} »</strong>
         {others > 0 && ` et ${others} autre${others > 1 ? 's' : ''} notion${others > 1 ? 's' : ''}`} vient{' '}
         {gap.earlierClass ? `d’une notion de ${gap.root.level}` : 'd’une notion vue avant'} :{' '}
         <strong className="font-semibold">« {gap.root.title} »</strong>.
       </p>
-      <ol className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px]" aria-label="Le chemin de la lacune à la notion">
+      <ol className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-note" aria-label="Le chemin de la lacune à la notion">
         {gap.path.map((n, i) => (
           <li key={n.notionId} className="flex items-center gap-2">
             {i > 0 && (
@@ -42,7 +43,7 @@ export function GapCard({ gap }: { gap: KnowledgeGap }) {
       <Link
         to={`/cours/n/${gap.root.notionId}`}
         state={{ start: { message: reminderRequest(gap) } }}
-        className="mt-3 inline-block rounded-lg bg-blue-700 px-4 py-2.5 text-[15px] font-semibold text-white hover:bg-blue-800"
+        className={buttonClass('primary', 'lg', 'mt-3')}
       >
         Faire le rappel ciblé
       </Link>
@@ -70,7 +71,7 @@ export function GapReminder({ notionId, title }: { notionId?: string; title?: st
   if (!gap) return null
   return (
     <div>
-      {title && <h2 className="mb-3 text-[17px] font-semibold text-slate-900">{title}</h2>}
+      {title && <h2 className="mb-3 text-lead font-semibold text-slate-900">{title}</h2>}
       <GapCard gap={gap} />
     </div>
   )

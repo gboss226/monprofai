@@ -1,5 +1,6 @@
 import { ChangeEvent, ReactNode, useEffect, useRef, useState } from 'react'
 import { ImageError, prepareImage } from '../utils/image'
+import { CameraIcon } from './icons'
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -17,7 +18,7 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 export function CopyCapture({
   onPhoto,
   disabled,
-  className = 'h-11 w-11 rounded-full shrink-0 text-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-40',
+  className = 'h-11 w-11 rounded-full shrink-0 text-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40',
   children,
 }: {
   onPhoto: (dataUrl: string) => void
@@ -109,7 +110,7 @@ export function CopyCapture({
         title="Montrer ma copie au prof"
         className={className}
       >
-        {children ?? <span aria-hidden>📷</span>}
+        {children ?? <CameraIcon size={18} />}
         <span className="sr-only">Montrer ma copie au prof</span>
       </button>
       {error && !open && (
