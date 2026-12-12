@@ -181,6 +181,8 @@ public class MonProfAIDbContext : DbContext
             entity.Property(e => e.Title).IsRequired().HasMaxLength(256);
             entity.Property(e => e.ShortDescription).HasMaxLength(500);
             entity.Property(e => e.Order).IsRequired();
+            entity.Property(e => e.Key).HasMaxLength(128);
+            entity.HasIndex(e => e.Key).IsUnique();
             entity.HasIndex(e => new { e.ChapterId, e.Order }).IsUnique();
             entity.ToTable(t => t.HasCheckConstraint("CK_Notions_Order_Positive", "\"Order\" > 0"));
         });
