@@ -39,22 +39,25 @@ export function PastConversations() {
 
   return (
     <section className="mb-8" aria-labelledby="past-conversations">
-      <h2 id="past-conversations" className="text-sm font-semibold uppercase tracking-wide text-gray-500 mb-3">
+      <h2 id="past-conversations" className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-3">
         Reprendre une conversation
       </h2>
       <ul className="space-y-2">
         {shown.map((c) => (
           <li key={c.id}>
             <Link
-              to={`/tutor/c/${c.id}`}
-              className="block bg-white rounded-lg border border-gray-200 shadow-sm px-4 py-3 hover:border-blue-400 focus:border-blue-400"
+              to={c.mode === 'course' ? `/cours/c/${c.id}` : `/tutor/c/${c.id}`}
+              className="block bg-white rounded-lg border border-slate-200 shadow-sm px-4 py-3 hover:border-blue-400 focus:border-blue-400"
             >
               <span className="flex items-baseline justify-between gap-3">
-                <span className="font-medium text-gray-900 truncate">{c.notionTitle ?? 'Discussion libre'}</span>
-                <span className="text-xs text-gray-500 shrink-0">{formatWhen(c.updatedAt)}</span>
+                <span className="font-medium text-slate-900 truncate">
+                  {c.mode === 'course' && <span className="text-blue-700">Cours · </span>}
+                  {c.notionTitle ?? (c.mode === 'course' ? 'Notion à choisir' : 'Discussion libre')}
+                </span>
+                <span className="text-xs text-slate-500 shrink-0">{formatWhen(c.updatedAt)}</span>
               </span>
-              <span className="block text-sm text-gray-600 truncate mt-0.5">« {c.preview} »</span>
-              <span className="block text-xs text-gray-400 mt-0.5">
+              <span className="block text-sm text-slate-600 truncate mt-0.5">« {c.preview} »</span>
+              <span className="block text-xs text-slate-400 mt-0.5">
                 {c.chapterTitle ? `${c.chapterTitle} · ` : ''}
                 {c.messageCount} message{c.messageCount > 1 ? 's' : ''}
               </span>

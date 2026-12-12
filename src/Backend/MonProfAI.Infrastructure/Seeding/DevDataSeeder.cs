@@ -13,10 +13,11 @@ public sealed record SeedResult(
     int PrerequisitesCreated,
     int UsersCreated,
     int ProfilesCreated,
-    int MasteriesCreated)
+    int MasteriesCreated,
+    int ParentsCreated = 0)
 {
     public int Total => SubjectsCreated + ChaptersCreated + NotionsCreated + PrerequisitesCreated
-                        + UsersCreated + ProfilesCreated + MasteriesCreated;
+                        + UsersCreated + ProfilesCreated + MasteriesCreated + ParentsCreated;
 }
 
 /// <summary>
@@ -45,11 +46,12 @@ public sealed class DevDataSeeder
         var (subjects, chapters, notionsByKey, notionsCreated) = await SeedReferentialAsync(cancellationToken);
         var prerequisites = await SeedPrerequisitesAsync(notionsByKey, cancellationToken);
         var (users, profiles, masteries) = await SeedStudentsAsync(notionsByKey, cancellationToken);
+        var parents = await SeedParentsAsync(cancellationToken);
 
         if (transaction is not null)
             await transaction.CommitAsync(cancellationToken);
 
-        return new SeedResult(subjects, chapters, notionsCreated, prerequisites, users, profiles, masteries);
+        return new SeedResult(subjects, chapters, notionsCreated, prerequisites, users, profiles, masteries, parents);
     }
 
     private async Task<(int Subjects, int Chapters, Dictionary<string, Notion> NotionsByKey, int Notions)>
@@ -57,26 +59,39 @@ public sealed class DevDataSeeder
     {
         int subjectsCreated = 0, chaptersCreated = 0, notionsCreated = 0;
 
-        var subject = await _db.Subjects.SingleOrDefaultAsync(s => s.Code == DevSeedData.SubjectCode, cancellationToken);
-        if (subject is null)
+        var codes = DevSeedData.Subjects.Select(s => s.Code).ToList();
+        var subjects = await _db.Subjects.Where(s => codes.Contains(s.Code)).ToDictionaryAsync(s => s.Code, cancellationToken);
+        foreach (var data in DevSeedData.Subjects)
         {
-            subject = new Subject { Code = DevSeedData.SubjectCode };
-            _db.Subjects.Add(subject);
-            subjectsCreated++;
+            if (!subjects.TryGetValue(data.Code, out var subject))
+            {
+                subject = new Subject { Code = data.Code };
+                _db.Subjects.Add(subject);
+                subjects[data.Code] = subject;
+                subjectsCreated++;
+            }
+            subject.Name = data.Name;
         }
-        subject.Name = DevSeedData.SubjectName;
 
+        var subjectIds = subjects.Values.Select(s => s.Id).ToList();
         var existingChapters = await _db.Chapters
-            .Where(c => c.SubjectId == subject.Id)
+            .Where(c => subjectIds.Contains(c.SubjectId))
             .Include(c => c.Notions)
             .ToListAsync(cancellationToken);
 
-        var notionsByKey = new Dictionary<string, Notion>();
+        // A notion is found by its key, wherever it was: the programme can move it to another chapter or place, and
+        // the masteries, diagnostics and prerequisites attached to it follow. The notions stored before keys existed
+        // got theirs from their place, in the AddNotionKey migration.
+        var existingNotions = existingChapters.SelectMany(c => c.Notions).ToList();
+        var byKey = existingNotions.Where(n => n.Key is not null).ToDictionary(n => n.Key!);
+        var placed = new List<(Notion Notion, Chapter Chapter, int Order, DevSeedData.NotionData Data)>();
+        var taken = new HashSet<Notion>();
 
         foreach (var chapterData in DevSeedData.Chapters)
         {
+            var subject = subjects[chapterData.Subject];
             var chapter = existingChapters.SingleOrDefault(c =>
-                c.SchoolLevel == chapterData.Level && c.Order == chapterData.Order);
+                c.SubjectId == subject.Id && c.SchoolLevel == chapterData.Level && c.Order == chapterData.Order);
             if (chapter is null)
             {
                 chapter = new Chapter { Subject = subject, SchoolLevel = chapterData.Level, Order = chapterData.Order };
@@ -87,19 +102,40 @@ public sealed class DevDataSeeder
 
             for (var i = 0; i < chapterData.Notions.Count; i++)
             {
-                var notionData = chapterData.Notions[i];
+                var data = chapterData.Notions[i];
                 var order = i + 1;
-                var notion = chapter.Notions.SingleOrDefault(n => n.Order == order);
-                if (notion is null)
+                if (!byKey.TryGetValue(data.Key, out var notion))
                 {
-                    notion = new Notion { Chapter = chapter, Order = order };
-                    chapter.Notions.Add(notion);
+                    notion = new Notion();
                     notionsCreated++;
                 }
-                notion.Title = notionData.Title;
-                notion.ShortDescription = notionData.Description;
-                notionsByKey.Add(notionData.Key, notion);
+                taken.Add(notion);
+                placed.Add((notion, chapter, order, data));
             }
+        }
+
+        // The unique (chapter, order) index forbids two notions on one place, even for a moment: everything already
+        // stored is moved out of the way first, then put at its new place. A notion no longer in the programme (none
+        // today) stays out of the way, after the others of its chapter.
+        if (existingNotions.Count > 0)
+        {
+            foreach (var notion in existingNotions)
+                notion.Order += 100_000;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        var stored = existingNotions.ToHashSet();
+        var notionsByKey = new Dictionary<string, Notion>();
+        foreach (var (notion, chapter, order, data) in placed)
+        {
+            notion.Chapter = chapter;
+            notion.Order = order;
+            notion.Key = data.Key;
+            notion.Title = data.Title;
+            notion.ShortDescription = data.Description;
+            if (!stored.Contains(notion))
+                _db.Notions.Add(notion);
+            notionsByKey.Add(data.Key, notion);
         }
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -134,6 +170,40 @@ public sealed class DevDataSeeder
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+        return created;
+    }
+
+    /// <returns>Accounts and links created.</returns>
+    private async Task<int> SeedParentsAsync(CancellationToken cancellationToken)
+    {
+        var created = 0;
+        foreach (var (email, fullName, children) in DevSeedData.Parents)
+        {
+            var parent = await _db.Users.SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
+            if (parent is null)
+            {
+                parent = new User
+                {
+                    Email = email, CreatedAt = DateTime.UtcNow, PasswordHash = _authService.HashPassword(DevSeedData.StudentPassword),
+                };
+                _db.Users.Add(parent);
+                created++;
+            }
+            parent.FullName = fullName;
+            parent.Role = UserRole.Parent;
+            parent.IsActive = true;
+            await _db.SaveChangesAsync(cancellationToken);
+
+            foreach (var childEmail in children)
+            {
+                var child = await _db.Users.SingleAsync(u => u.Email == childEmail, cancellationToken);
+                if (await _db.ParentLinks.AnyAsync(l => l.ParentId == parent.Id && l.ChildId == child.Id, cancellationToken))
+                    continue;
+                _db.ParentLinks.Add(new ParentLink { ParentId = parent.Id, ChildId = child.Id, CreatedAt = DateTime.UtcNow });
+                await _db.SaveChangesAsync(cancellationToken);
+                created++;
+            }
+        }
         return created;
     }
 

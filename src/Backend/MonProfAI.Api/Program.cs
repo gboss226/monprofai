@@ -1,4 +1,7 @@
+using MonProfAI.Application.UseCases.Programme;
+using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
 using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -6,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MonProfAI.Api.Ai;
+using MonProfAI.Api.Controllers;
 using MonProfAI.Application.Behaviors;
 using MonProfAI.Application.Interfaces;
 using MonProfAI.Application.UseCases.Auth;
@@ -45,11 +49,30 @@ builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ILearnerProfileRepository, LearnerProfileRepository>();
 builder.Services.AddScoped<INotionRepository, NotionRepository>();
 builder.Services.AddScoped<IConversationRepository, ConversationRepository>();
+builder.Services.AddScoped<MonProfAI.Application.UseCases.Tutor.ITutorSessionFactory,
+    MonProfAI.Application.UseCases.Tutor.TutorSessionFactory>();
 builder.Services.AddScoped<IExerciseRepository, ExerciseRepository>();
+builder.Services.AddScoped<IFlashcardRepository, FlashcardRepository>();
+builder.Services.AddScoped<IStudyPlanRepository, StudyPlanRepository>();
+builder.Services.AddScoped<ILevelCheckRepository, LevelCheckRepository>();
+builder.Services.AddScoped<ICoursePlanRepository, CoursePlanRepository>();
+builder.Services.AddScoped<ICourseDocumentRepository, CourseDocumentRepository>();
+builder.Services.AddScoped<IChapterSheetRepository, ChapterSheetRepository>();
+builder.Services.AddScoped<ISchoolTestRepository, SchoolTestRepository>();
+builder.Services.AddScoped<IScheduleRepository, ScheduleRepository>();
+builder.Services.AddScoped<IStudentChapterRepository, StudentChapterRepository>();
+builder.Services.AddScoped<IParentLinkRepository, ParentLinkRepository>();
+builder.Services.AddSingleton<IDocumentTextExtractor, MonProfAI.Infrastructure.Documents.DocumentTextExtractor>();
+builder.Services.AddSingleton<IPhotoDropStore, MonProfAI.Infrastructure.Services.PhotoDropStore>();
 builder.Services.AddScoped<MonProfAI.Application.UseCases.Exercises.INotionDetector,
     MonProfAI.Application.UseCases.Exercises.AiNotionDetector>();
 builder.Services.AddScoped<DevDataSeeder>();
 builder.Services.AddAiTutor(builder.Configuration, builder.Environment.ContentRootPath);
+// Ten tries per quarter of an hour to type a student's code.
+builder.Services.AddRateLimiter(limiter => limiter.AddPolicy(ParentsController.CodeRateLimitPolicy, context =>
+    RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(15) })));
 
 // MediatR with FluentValidation
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblyContaining(typeof(RegisterUserCommand)));
@@ -123,7 +146,7 @@ if (seedMode)
         $"Seed terminé : {result.Total} ligne(s) créée(s) — matières {result.SubjectsCreated}, " +
         $"chapitres {result.ChaptersCreated}, notions {result.NotionsCreated}, " +
         $"prérequis {result.PrerequisitesCreated}, élèves {result.UsersCreated}, " +
-        $"profils {result.ProfilesCreated}, maîtrises {result.MasteriesCreated}.");
+        $"profils {result.ProfilesCreated}, maîtrises {result.MasteriesCreated}, parents {result.ParentsCreated}.");
     return;
 }
 
@@ -150,6 +173,18 @@ app.UseHttpsRedirection();
 app.UseCors("AllowReact");
 app.UseAuthentication();
 app.UseAuthorization();
+// The subject the student chose after logging in: the app is his space for it (see SubjectFocus).
+app.Use(async (context, next) =>
+{
+    var header = context.Request.Headers[SubjectFocus.Header].ToString();
+    string? subject = null;
+    if (!string.IsNullOrWhiteSpace(header))
+    {
+        try { subject = Uri.UnescapeDataString(header); } catch (UriFormatException) { }
+    }
+    using (SubjectFocus.Use(subject))
+        await next();
+});
 app.UseRateLimiter();
 app.MapControllers();
 

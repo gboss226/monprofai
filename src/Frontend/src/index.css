@@ -17,6 +17,15 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Titles in the round font of the logo (Plus Jakarta Sans); the text stays in the system font. */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+  }
+}
+
 /* Markdown rendered in the tutor chat (Tailwind's preflight removes default element styles). */
 .tutor-markdown {
   line-height: 1.6;
@@ -83,6 +92,64 @@ body {
   padding: 0.25em 0;
 }
 
+/* The tutor's whiteboard (Mafs): a light board with colours that stay readable on white. */
+.board .MafsView {
+  --mafs-bg: #ffffff;
+  --mafs-fg: #111827;
+  --mafs-origin-color: #374151;
+  --mafs-line-color: #e5e7eb;
+  --mafs-red: #dc2626;
+  --mafs-orange: #ea580c;
+  --mafs-yellow: #ca8a04;
+  --mafs-green: #16a34a;
+  --mafs-blue: #2563eb;
+  --mafs-indigo: #4f46e5;
+  --mafs-violet: #7c3aed;
+  --mafs-pink: #db2777;
+}
+
+/* The tutor's avatar: blinking, a gentle breathing, a nod while listening, dots while thinking. */
+@keyframes tutor-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes tutor-breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(1.5px); }
+}
+@keyframes tutor-nod {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-3deg); }
+}
+@keyframes tutor-dots {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+.tutor-avatar .tutor-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tutor-blink 4.5s infinite;
+}
+.tutor-avatar .tutor-head {
+  transform-origin: 100px 140px;
+  animation: tutor-breathe 4s ease-in-out infinite;
+}
+.tutor-avatar.tutor-listening .tutor-head {
+  animation: tutor-nod 1.6s ease-in-out infinite;
+}
+.tutor-avatar .tutor-thought circle {
+  animation: tutor-dots 1.2s infinite;
+}
+.tutor-avatar .tutor-thought circle:nth-child(2) { animation-delay: 0.2s; }
+.tutor-avatar .tutor-thought circle:nth-child(3) { animation-delay: 0.4s; }
+@media (prefers-reduced-motion: reduce) {
+  .tutor-avatar .tutor-eyes,
+  .tutor-avatar .tutor-head,
+  .tutor-avatar .tutor-thought circle {
+    animation: none;
+  }
+}
+
 @keyframes typing-dot {
   0%,
   80%,
@@ -102,5 +169,159 @@ body {
   .typing-dot {
     animation: none;
     opacity: 0.6;
+  }
+}
+
+/* Flashcards: the card turns over on a click. */
+.flip-card {
+  perspective: 1400px;
+}
+.flip-inner {
+  transition: transform 0.55s cubic-bezier(0.3, 0.7, 0.2, 1);
+  transform-style: preserve-3d;
+}
+.flip-inner.flipped {
+  transform: rotateY(180deg);
+}
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-back {
+  transform: rotateY(180deg);
+}
+.flashcard-content .tutor-markdown p {
+  margin: 0.25rem 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flip-inner {
+    transition: none;
+  }
+}
+
+/* « Je n'ai pas compris »: shown on hover with a mouse, always on touch screens. */
+@media (hover: hover) {
+  .not-understood {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .group:hover .not-understood {
+    opacity: 1;
+  }
+}
+
+/* Formulas on the tutor's board: left-aligned and large, like written on a board. */
+.board-formula .katex-display {
+  margin: 0.35em 0 0;
+  text-align: left;
+}
+.board-formula .katex-display > .katex {
+  text-align: left;
+  font-size: 1.45em;
+}
+
+/* The student's sheet: light squares, like a school notebook. */
+.sheet-grid {
+  background-color: #ffffff;
+  background-image: linear-gradient(#e8eaf2 1px, transparent 1px), linear-gradient(90deg, #e8eaf2 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: -1px -1px;
+}
+
+/* Sound bars beside the tutor's status. */
+@keyframes mood-bar {
+  0%, 100% { transform: scaleY(0.45); }
+  50% { transform: scaleY(1); }
+}
+.mood-bar {
+  transform-origin: center;
+  animation: mood-bar 0.7s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mood-bar { animation: none; }
+}
+
+/* The tutor's red pen on the student's sheet: the loop draws itself, then the note appears. */
+.red-loop {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: red-loop-draw 0.6s ease-out forwards;
+}
+@keyframes red-loop-draw {
+  to { stroke-dashoffset: 0; }
+}
+.red-note {
+  color: #dc2626;
+  font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', 'Chalkboard SE', cursive;
+  transform: rotate(-4deg);
+  transform-origin: left center;
+  opacity: 0;
+  animation: red-note-in 0.4s ease-out forwards;
+}
+@keyframes red-note-in {
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .red-loop { animation: none; stroke-dashoffset: 0; }
+  .red-note { animation: none; opacity: 1; }
+}
+
+/* Paul is thinking: three dots bouncing in turn. */
+@keyframes thinking-dot {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+  40% { transform: translateY(-4px); opacity: 1; }
+}
+.thinking-dot {
+  animation: thinking-dot 1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking-dot { animation: none; opacity: 0.8; }
+}
+
+/* The plan of the session: it fades in when created; a step added or skipped glows for a moment. */
+@keyframes plan-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.plan-in {
+  animation: plan-in 0.45s ease-out both;
+}
+@keyframes plan-glow {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.6); }
+  60% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+.plan-glow {
+  animation: plan-glow 1s ease-out 2;
+}
+.math-inline .katex {
+  font-size: 1em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-in,
+  .plan-glow {
+    animation: none;
+  }
+}
+
+/* The course sheet of a chapter: a title per notion. */
+.chapter-sheet h2 {
+  margin-top: 1.4em;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+.chapter-sheet h2:first-child {
+  margin-top: 0;
+}
+.chapter-sheet h3 {
+  margin-top: 1em;
+  font-weight: 600;
+}
+@media print {
+  aside,
+  nav,
+  [role='tablist'] {
+    display: none !important;
   }
 }
