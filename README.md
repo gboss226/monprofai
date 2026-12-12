@@ -543,10 +543,25 @@ Le seed contient :
 | `adam.2nde@monprofai.test` | `Eleve2026!` | 2nde, bloqué sur les fonctions par une lacune de 3ème |
 | `claire.parent@monprofai.test` | `Eleve2026!` | Compte parent, suit Adam et Lina |
 | `marc.parent@monprofai.test` | `Eleve2026!` | Compte parent, suit Inès |
+| `admin@monprofai.test` | `Eleve2026!` | Administrateur : statistiques sur `/admin` |
 
 La commande peut être relancée autant de fois que voulu : elle ne crée pas de doublons. Chaque ligne est retrouvée par sa clé naturelle (code de matière, classe et position du chapitre, position de la notion, email…) et mise à jour. Les comptes de test reprennent donc leur état d'origine, et les autres données de la base ne sont pas modifiées.
 
 > Le seed refuse de tourner hors de l'environnement `Development`, car ces comptes ont un mot de passe public.
+
+## 📊 Statistiques (administrateur)
+
+La page `/admin` montre, sur les 30 derniers jours : les élèves actifs (au moins un message à Paul), les séances par jour (une conversation travaillée ce jour-là), et le coût de l'IA par jour et par modèle.
+
+- **Devenir administrateur** : le rôle ne se choisit jamais à l'inscription. En production, on le donne à un compte existant dans la base :
+  ```sql
+  UPDATE "Users" SET "Role" = 2 WHERE "Email" = 'ton.email@exemple.fr';
+  ```
+- **Coût** : chaque appel à l'IA est enregistré (table `AiUsages`) avec ses tokens et son coût, calculé au moment de l'appel. Les prix de Claude Opus 5.5 et Sonnet 5.5 sont connus du code ; pour un autre modèle (OpenAI, voix ElevenLabs…), ajoute son prix dans la configuration, en dollars par million de tokens (ou de caractères pour une voix) :
+  ```json
+  "Ai": { "Prices": { "gpt-5.5": { "Input": 0, "Output": 0, "CacheRead": 0 }, "eleven_v4_turbo": { "Characters": 0 } } }
+  ```
+  Sans prix, les appels sont comptés mais pas leur coût, et la page le signale. La dictée (transcription) est facturée à la durée d'audio, que l'appli ne mesure pas : elle n'est que comptée.
 
 ## 🚢 Déploiement
 

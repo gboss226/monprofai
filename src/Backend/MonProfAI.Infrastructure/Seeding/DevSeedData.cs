@@ -117,6 +117,9 @@ public static partial class DevSeedData
         new PrerequisiteData("tle.integrales.aire", "tle.integrales.primitives"),
     };
 
+    /// <summary>The administrator of the dev data (same password): he sees the statistics at /admin.</summary>
+    public const string AdminEmail = "admin@monprofai.test";
+
     /// <summary>Fictional parents, same password, already linked to their children: one with two, one with one.</summary>
     public static readonly IReadOnlyList<(string Email, string FullName, string[] Children)> Parents = new[]
     {

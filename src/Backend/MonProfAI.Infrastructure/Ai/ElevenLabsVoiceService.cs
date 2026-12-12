@@ -101,3 +101,26 @@ public sealed class CombinedVoiceService(IVoiceService speech, IVoiceService tra
         Stream audio, string fileName, string contentType, CancellationToken cancellationToken = default) =>
         transcription.TranscribeAsync(audio, fileName, contentType, cancellationToken);
 }
+
+/// <summary>Keeps what each voice call used (characters spoken, recordings written down) for the statistics.</summary>
+public sealed class MeteredVoiceService(IVoiceService inner, IAiUsageRecorder usage, string provider, string model) : IVoiceService
+{
+    public bool CanSpeak => inner.CanSpeak;
+
+    public bool CanTranscribe => inner.CanTranscribe;
+
+    public async Task<Stream> SpeakAsync(string text, CancellationToken cancellationToken = default)
+    {
+        var audio = await inner.SpeakAsync(text, cancellationToken);
+        await usage.RecordAsync(new AiUsageRecord(provider, model, Domain.Entities.AiUsageKind.Speech, Characters: text.Length));
+        return audio;
+    }
+
+    public async Task<string> TranscribeAsync(
+        Stream audio, string fileName, string contentType, CancellationToken cancellationToken = default)
+    {
+        var text = await inner.TranscribeAsync(audio, fileName, contentType, cancellationToken);
+        await usage.RecordAsync(new AiUsageRecord(provider, model, Domain.Entities.AiUsageKind.Transcription));
+        return text;
+    }
+}

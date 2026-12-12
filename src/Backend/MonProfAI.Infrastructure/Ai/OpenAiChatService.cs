@@ -18,14 +18,18 @@ public sealed class OpenAiChatService : IAiChatService
     private readonly HttpClient? _http;
     private readonly AiOptions _options;
     private readonly ILogger<OpenAiChatService> _logger;
+    private readonly IAiUsageRecorder _usage;
 
     /// <param name="apiKey">Value of OPENAI_API_KEY. When empty, every call fails with <see cref="AiErrorKind.NotConfigured"/>.</param>
     /// <param name="httpClient">Optional, for tests: lets them answer in place of the real API.</param>
+    /// <param name="usage">Keeps the tokens of each answer, for the administrator's statistics.</param>
     public OpenAiChatService(
-        string? apiKey, AiOptions options, ILogger<OpenAiChatService> logger, HttpClient? httpClient = null)
+        string? apiKey, AiOptions options, ILogger<OpenAiChatService> logger, HttpClient? httpClient = null,
+        IAiUsageRecorder? usage = null)
     {
         _options = options;
         _logger = logger;
+        _usage = usage ?? NullAiUsageRecorder.Instance;
         if (string.IsNullOrWhiteSpace(apiKey))
             return;
 
@@ -144,7 +148,13 @@ public sealed class OpenAiChatService : IAiChatService
                         }
                         break;
 
+                    case "response.completed" when evt["response"] is JsonObject completed:
+                        await _usage.RecordAsync(ToUsage(completed));
+                        break;
+
                     case "response.incomplete":
+                        if (evt["response"] is JsonObject cut)
+                            await _usage.RecordAsync(ToUsage(cut));
                         incompleteReason = evt["response"]?["incomplete_details"]?["reason"]?.GetValue<string>() ?? "incomplete";
                         break;
 
@@ -180,6 +190,21 @@ public sealed class OpenAiChatService : IAiChatService
             _logger.LogWarning("AI agent produced neither text nor tool call");
             throw new AiServiceException(AiErrorKind.InvalidResponse);
         }
+    }
+
+    /// <summary>The tokens of one response; OpenAI counts cached input inside the input tokens.</summary>
+    private AiUsageRecord ToUsage(JsonObject response)
+    {
+        var usage = response["usage"];
+        static long Read(JsonNode? node) => node is JsonValue value && value.TryGetValue<long>(out var n) ? n : 0;
+        var input = Read(usage?["input_tokens"]);
+        var cached = Read(usage?["input_tokens_details"]?["cached_tokens"]);
+        var model = response["model"] is JsonValue m && m.TryGetValue<string>(out var answered) && answered.Length > 0
+            ? answered
+            : _options.OpenAi.Model;
+        return new AiUsageRecord(
+            "openai", model, Domain.Entities.AiUsageKind.Chat,
+            InputTokens: Math.Max(0, input - cached), CacheReadTokens: cached, OutputTokens: Read(usage?["output_tokens"]));
     }
 
     private static Task<AiToolOutcome> NoTools(string name, JsonElement input, CancellationToken ct) =>
