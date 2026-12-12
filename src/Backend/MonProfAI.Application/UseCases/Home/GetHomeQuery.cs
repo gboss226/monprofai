@@ -23,7 +23,8 @@ public sealed record HomeDto(
     HomeStudyPlanDto? StudyPlan,
     int FlashcardsDue,
     Guid? FlashcardsNotionId,
-    IReadOnlyList<string> MissingSubjects);
+    IReadOnlyList<string> MissingSubjects,
+    int Streak = 0);
 
 /// <summary>The next test: one he noted in his planning, or the date of a revision plan (then its course).</summary>
 public sealed record NextTestDto(DateOnly Date, string Topic, Guid? ConversationId, string? Subject = null);
@@ -213,7 +214,12 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
         // The week, Monday to Sunday.
         var monday = HomeRules.WeekStart(today);
         var mondayUtc = DateTime.SpecifyKind(monday.ToDateTime(TimeOnly.MinValue).AddMinutes(offset), DateTimeKind.Utc);
-        var minutes = HomeRules.MinutesPerDay(await _conversations.ListMessageTimesAsync(request.UserId, mondayUtc, ct), offset, monday);
+        // One read for the week and the series of days in a row, which goes back further than Monday.
+        var sinceUtc = DateTime.SpecifyKind(
+            today.AddDays(-HomeRules.StreakLookbackDays).ToDateTime(TimeOnly.MinValue).AddMinutes(offset), DateTimeKind.Utc);
+        var times = await _conversations.ListMessageTimesAsync(request.UserId, sinceUtc < mondayUtc ? sinceUtc : mondayUtc, ct);
+        var minutes = HomeRules.MinutesPerDay(times, offset, monday);
+        var streak = HomeRules.Streak(times, offset, today);
         var week = new WeekDto(
             Enumerable.Range(0, 7).Select(i => new WeekDayDto(monday.AddDays(i), minutes[i], monday.AddDays(i) == today)).ToList(),
             minutes.Sum(),
@@ -234,7 +240,8 @@ public class GetHomeQueryHandler : IRequestHandler<GetHomeQuery, HomeDto>
             studyPlan,
             dueCards.Count,
             dueNotion ?? cards.Select(c => (Guid?)c.NotionId).FirstOrDefault(),
-            scope.SubjectsWithoutProgramme(referential));
+            scope.SubjectsWithoutProgramme(referential),
+            streak);
     }
 
     /// <summary>« Module et argument d'un nombre complexe » → « module et argument d'un nombre complexe », for a list.</summary>

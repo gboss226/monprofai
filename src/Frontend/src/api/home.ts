@@ -72,6 +72,8 @@ export interface Home {
   studyPlan: HomeStudyPlan | null
   flashcardsDue: number
   flashcardsNotionId: string | null
+  /** Days of work in a row up to today (or yesterday), counted by the server across weeks. */
+  streak: number
 }
 
 /** Everything the home page shows; "today" and the week follow the browser's time zone. */

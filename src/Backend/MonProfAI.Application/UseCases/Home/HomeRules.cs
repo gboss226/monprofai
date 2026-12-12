@@ -37,6 +37,27 @@ public static class HomeRules
         return seconds.Select(s => (int)Math.Round(s / 60)).ToArray();
     }
 
+    /// <summary>How far back the series of days in a row is looked for: a year.</summary>
+    public const int StreakLookbackDays = 366;
+
+    /// <summary>
+    /// Days of work in a row, in the student's local time: the days with at least one message, counted back from today,
+    /// or from yesterday when nothing was done yet today (the series is not lost before the day is over). Weeks do not
+    /// matter: a series started on a Friday goes on past Monday.
+    /// </summary>
+    public static int Streak(IEnumerable<DateTime> utcTimes, int offsetMinutes, DateOnly today)
+    {
+        var days = utcTimes.Select(t => DateOnly.FromDateTime(ToLocal(t, offsetMinutes))).ToHashSet();
+        var day = days.Contains(today) ? today : today.AddDays(-1);
+        var count = 0;
+        while (days.Contains(day))
+        {
+            count++;
+            day = day.AddDays(-1);
+        }
+        return count;
+    }
+
     /// <summary>Minutes spent in one course, from the times of its messages (same rule as <see cref="MinutesPerDay"/>).</summary>
     public static int SessionMinutes(IEnumerable<DateTime> times)
     {

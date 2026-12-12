@@ -46,20 +46,8 @@ export function Dashboard() {
   const todayRaw = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
   const today = todayRaw.charAt(0).toUpperCase() + todayRaw.slice(1)
 
-  // Days in a row with some work, ending today (or yesterday, if nothing yet today).
-  const streak = useMemo(() => {
-    if (!home) return 0
-    const days = home.week.days
-    let i = days.findIndex((d) => d.isToday)
-    if (i < 0) return 0
-    if (days[i].minutes === 0) i--
-    let n = 0
-    while (i >= 0 && days[i].minutes > 0) {
-      n++
-      i--
-    }
-    return n
-  }, [home])
+  // Days in a row with some work, counted by the server (it looks back past Monday).
+  const streak = home?.streak ?? 0
 
   // One sentence on today, from what there is to do.
   const headline = useMemo(() => {

@@ -120,4 +120,44 @@ public class HomeRulesTests
         Assert.Equal(7, e.DayOfWeek);
         Assert.Equal(15, e.ReminderMinutes);
     }
+
+    private static DateTime Day(int month, int day, int hour = 18) => new(2026, month, day, hour, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void Streak_GoesOnPastMonday()
+    {
+        // Friday 27 Nov to Wednesday 2 Dec, every day: the series does not start again on Monday 30.
+        var times = Enumerable.Range(27, 4).Select(d => Day(11, d)).Concat(new[] { Day(12, 1), Day(12, 2) });
+
+        Assert.Equal(6, HomeRules.Streak(times, 0, new DateOnly(2026, 12, 2)));
+    }
+
+    [Fact]
+    public void Streak_IsKeptUntilTheEndOfTheDay()
+    {
+        // Nothing yet today (Thursday 3): the series ending yesterday still counts.
+        var times = new[] { Day(12, 1), Day(12, 2) };
+
+        Assert.Equal(2, HomeRules.Streak(times, 0, new DateOnly(2026, 12, 3)));
+    }
+
+    [Fact]
+    public void Streak_StopsAtADayWithoutWork()
+    {
+        // A hole on Tuesday 1: only Wednesday 2 and today count.
+        var times = new[] { Day(11, 29), Day(11, 30), Day(12, 2), Day(12, 3, 9) };
+
+        Assert.Equal(2, HomeRules.Streak(times, 0, new DateOnly(2026, 12, 3)));
+        Assert.Equal(0, HomeRules.Streak(times, 0, new DateOnly(2026, 12, 5)));
+    }
+
+    [Fact]
+    public void Streak_FollowsTheLocalDay()
+    {
+        // 23:30 UTC on 1 Dec is 0:30 on 2 Dec in Paris (offset -60): with 2 Dec, two days in a row.
+        var times = new[] { Day(12, 1, 23).AddMinutes(30), Day(12, 3, 10) };
+
+        Assert.Equal(2, HomeRules.Streak(times, -60, new DateOnly(2026, 12, 3)));
+        Assert.Equal(1, HomeRules.Streak(times, 0, new DateOnly(2026, 12, 3)));
+    }
 }
