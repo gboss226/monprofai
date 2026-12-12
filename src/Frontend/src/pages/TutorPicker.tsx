@@ -152,10 +152,11 @@ export function TutorPicker() {
                     {open && (
                       <ul className="border-t border-gray-100">
                         {chapter.notions.map((notion) => (
-                          <li key={notion.id}>
+                          <li key={notion.id} className="flex items-stretch border-b border-gray-100 last:border-b-0">
+                            {/* Choosing a notion starts a course on it; a free chat stays one tap away. */}
                             <button
-                              onClick={() => navigate(`/tutor/${notion.id}`)}
-                              className="w-full text-left px-4 py-3 hover:bg-blue-50 focus:bg-blue-50 border-b border-gray-100 last:border-b-0 last:rounded-b-lg"
+                              onClick={() => navigate(`/cours/n/${notion.id}`)}
+                              className="flex-1 min-w-0 text-left px-4 py-3 hover:bg-blue-50 focus:bg-blue-50"
                             >
                               <span className="block text-gray-900">{notion.title}</span>
                               {notion.shortDescription && (
@@ -163,6 +164,14 @@ export function TutorPicker() {
                                   {notion.shortDescription}
                                 </span>
                               )}
+                              <span className="block text-xs font-medium text-blue-700 mt-1">Commencer le cours →</span>
+                            </button>
+                            <button
+                              onClick={() => navigate(`/tutor/${notion.id}`)}
+                              className="shrink-0 px-3 text-xs text-gray-600 hover:text-blue-700 hover:bg-blue-50 border-l border-gray-100"
+                              aria-label={`Poser une question sur ${notion.title}`}
+                            >
+                              Question
                             </button>
                           </li>
                         ))}

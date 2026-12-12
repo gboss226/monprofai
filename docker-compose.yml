@@ -43,6 +43,9 @@ services:
       JwtSettings__Issuer: ${JwtSettings__Issuer:-MonProfAI}
       JwtSettings__Audience: ${JwtSettings__Audience:-MonProfAI}
       AI_API_KEY: ${AI_API_KEY:-}
+      AI_PROVIDER: ${AI_PROVIDER:-anthropic}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
     ports:
       - "5000:5000"
     volumes:

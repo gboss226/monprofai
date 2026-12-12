@@ -3,6 +3,8 @@ export interface NotionDto {
   order: number
   title: string
   shortDescription: string | null
+  /** Notions to master before this one. */
+  prerequisiteIds?: string[]
 }
 
 export interface ChapterDto {
@@ -38,13 +40,15 @@ export interface ConversationSummary {
   messageCount: number
   createdAt: string
   updatedAt: string
+  mode?: 'chat' | 'course'
 }
 
 export interface ConversationDetail {
   id: string
   notionId: string | null
+  mode: 'chat' | 'course'
   createdAt: string
-  messages: { id: string; role: ChatRole; content: string; createdAt: string }[]
+  messages: { id: string; role: ChatRole; content: string; createdAt: string; board?: unknown[] | null }[]
 }
 
 export type ChatRole = 'user' | 'assistant'

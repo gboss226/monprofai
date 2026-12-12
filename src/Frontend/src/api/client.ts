@@ -1,4 +1,5 @@
 import axios, { AxiosInstance } from 'axios'
+import { useSubjectStore } from '../store/subjectStore'
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -15,6 +16,13 @@ const client: AxiosInstance = axios.create({
     'Content-Type': 'application/json',
   },
   withCredentials: true, // Send cookies with requests
+})
+
+// The subject the student is in: the server narrows his programme, sessions, flashcards and plan to it.
+client.interceptors.request.use((config) => {
+  const subject = useSubjectStore.getState().subject
+  if (subject) config.headers.set('X-Subject', encodeURIComponent(subject))
+  return config
 })
 
 client.interceptors.response.use(

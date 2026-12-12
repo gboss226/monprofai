@@ -38,6 +38,25 @@ public class TutorEndpointTests
             LastRequest = request;
             return Reply(request);
         }
+
+        /// <summary>Tool calls the fake model makes before its text, e.g. ("dessiner_point", "{...}").</summary>
+        public List<(string Name, string Input)> ToolCalls { get; } = new();
+
+        public IReadOnlyList<AiTool>? LastTools { get; private set; }
+
+        public async IAsyncEnumerable<AiAgentEvent> RunAgentAsync(
+            AiChatRequest request, IReadOnlyList<AiTool> tools, AiToolExecutor executeTool, int maxSteps = 8,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            LastTools = tools;
+            foreach (var (name, json) in ToolCalls)
+            {
+                var input = System.Text.Json.JsonDocument.Parse(json).RootElement.Clone();
+                yield return new AiToolCalled(name, input, await executeTool(name, input, cancellationToken));
+            }
+            await foreach (var chunk in StreamReplyAsync(request, cancellationToken))
+                yield return new AiTextDelta(chunk);
+        }
     }
 
     private static async IAsyncEnumerable<string> Chunks(params string[] chunks)
@@ -315,6 +334,67 @@ public class TutorEndpointTests
 
         var response = await client.PostAsJsonAsync("/api/tutor/ask",
             new { message = "Bonjour", notionId = Guid.NewGuid() });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(fake.LastRequest);
+    }
+
+    [Fact]
+    public async Task Ask_StreamsBoardActions_SavesThem_AndTheTutorRemembersTheBoard()
+    {
+        var (factory, fake) = CreateApi();
+        using var _ = factory;
+        var client = await AuthenticatedClient(factory);
+        fake.ToolCalls.Add(("dessiner_repere", """{"type":"orthonorme"}"""));
+        fake.ToolCalls.Add(("dessiner_point", """{"nom":"A","x":1,"y":2}"""));
+        fake.ToolCalls.Add(("dessiner_point", """{"nom":"B","x":"oops","y":2}""")); // refused: nothing drawn
+
+        var body = await (await Ask(client, "Place A")).Content.ReadAsStringAsync();
+        var conversationId = ConversationIdFrom(body);
+
+        Assert.Contains("event: board\ndata: {\"type\":\"repere\"", body);
+        Assert.Contains("event: board\ndata: {\"type\":\"point\",\"nom\":\"A\",\"x\":1,\"y\":2}", body);
+        Assert.DoesNotContain("\"nom\":\"B\"", body);
+        Assert.Contains(fake.LastTools!, t => t.Name == "dessiner_vecteur");
+
+        // Saved with the message, so the page can redraw it when the conversation is resumed.
+        var saved = await client.GetStringAsync($"/api/conversations/{conversationId}");
+        Assert.Contains("\"board\":[{\"type\":\"repere\"", saved);
+
+        // Next question: the tutor's previous message comes back with a summary of its board.
+        fake.ToolCalls.Clear();
+        await client.PostAsJsonAsync("/api/tutor/ask", new { message = "Et B ?", conversationId });
+        Assert.Contains("[Au tableau : repère orthonorme ; point A(1 ; 2)]", fake.LastRequest!.Messages[1].Content);
+    }
+
+    [Fact]
+    public async Task Ask_WithAnImage_SendsItToTheModel_ButStoresOnlyAMention()
+    {
+        var (factory, fake) = CreateApi();
+        using var _ = factory;
+        var client = await AuthenticatedClient(factory);
+        var png = Convert.ToBase64String(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2 });
+
+        var body = await (await client.PostAsJsonAsync("/api/tutor/ask",
+            new { message = "Regarde ma feuille", images = new[] { new { data = "data:image/png;base64," + png } } }))
+            .Content.ReadAsStringAsync();
+
+        var image = Assert.Single(fake.LastRequest!.Messages[^1].Images!);
+        Assert.Equal("image/png", image.MediaType);
+        var saved = await client.GetStringAsync($"/api/conversations/{ConversationIdFrom(body)}");
+        Assert.Contains("[1 image(s) envoyée(s) au prof]", saved);
+        Assert.DoesNotContain(png, saved);
+    }
+
+    [Fact]
+    public async Task Ask_WithSomethingThatIsNotAnImage_Returns400()
+    {
+        var (factory, fake) = CreateApi();
+        using var _ = factory;
+        var client = await AuthenticatedClient(factory);
+
+        var response = await client.PostAsJsonAsync("/api/tutor/ask",
+            new { message = "Regarde", images = new[] { new { data = Convert.ToBase64String("%PDF-1.7"u8.ToArray()) } } });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Null(fake.LastRequest);

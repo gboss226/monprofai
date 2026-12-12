@@ -63,12 +63,16 @@ public static class TutorPromptBuilder
         if (profile.PreferredLearningStyle is { } style)
             lines.Add($"- Façon d'apprendre préférée : {StyleInstruction(style)}");
 
-        if (profile.Goal is { } goal)
+        // A goal kept from another class (the brevet, then he moved to 2nde) is left out.
+        if (profile.Goal is { } goal && LearningGoals.Fits(goal, profile.SchoolLevel))
             lines.Add($"- Objectif : {GoalLabel(goal)}.");
 
         if (profile.StrugglingSubjects.Count > 0)
-            lines.Add($"- Matières où il se sent en difficulté : {string.Join(", ", profile.StrugglingSubjects)}. " +
-                      "Sois particulièrement rassurant dans ces matières.");
+            lines.Add($"- Ses matières (choisies dans son questionnaire) : {string.Join(", ", profile.StrugglingSubjects)}. " +
+                      $"Tu travailles ces matières avec lui, au niveau et selon le programme de {LevelLabel(profile.SchoolLevel)} : " +
+                      "ni notions d'une classe supérieure, ni vocabulaire qu'il n'a pas encore vu.");
+        else
+            lines.Add($"- Tu suis le programme de {LevelLabel(profile.SchoolLevel)}, dans la matière qu'il te demande.");
 
         return string.Join("\n", lines);
     }
@@ -112,7 +116,7 @@ public static class TutorPromptBuilder
     public static string MasteryLabel(NotionMastery? mastery)
     {
         if (mastery is null || mastery.AttemptCount == 0)
-            return "jamais travaillée sur MonProfAI. Pars des bases et vérifie ce qu'il sait déjà.";
+            return "jamais travaillée sur MonProfIA. Pars des bases et vérifie ce qu'il sait déjà.";
 
         var percent = (int)Math.Round(mastery.MasteryScore * 100);
         var attempts = mastery.AttemptCount.ToString(CultureInfo.InvariantCulture);

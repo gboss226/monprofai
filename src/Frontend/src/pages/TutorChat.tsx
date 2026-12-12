@@ -1,10 +1,12 @@
-import { FormEvent, KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { FormEvent, KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { getConversation } from '../api/conversations'
 import { findNotion, getReferential } from '../api/notions'
 import { streamTutorAnswer, TutorError } from '../api/tutor'
-import { MathMarkdown } from '../components/MathMarkdown'
+import { BoardPanel } from '../components/BoardPanel'
+import { ExplainableBlocks, notUnderstoodMessage } from '../components/ExplainableBlocks'
+import { BoardAction, isBoardAction, isBoardEmpty, replayBoard } from '../types/board'
 import { SCHOOL_LEVELS } from '../types/learnerProfile'
 import { ChatMessage, NotionContext } from '../types/tutor'
 
@@ -39,6 +41,8 @@ export function TutorChat() {
   const [contextError, setContextError] = useState<string | null>(null)
 
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [boardActions, setBoardActions] = useState<BoardAction[]>([])
+  const board = useMemo(() => replayBoard(boardActions), [boardActions])
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
 
@@ -58,8 +62,12 @@ export function TutorChat() {
         setConversationId(conversation.id)
         setNotionId(conversation.notionId)
         setMessages(
-          conversation.messages.map((m) => ({ id: nextId++, role: m.role, content: m.content, status: 'done' }))
+          conversation.messages
+            .filter((m) => m.content.trim() || m.role === 'user')
+            .map((m) => ({ id: nextId++, role: m.role, content: m.content, status: 'done' }))
         )
+        // Redraw the board exactly as the tutor left it.
+        setBoardActions(conversation.messages.flatMap((m) => (m.board ?? []).filter(isBoardAction)))
       })
       .catch((error) =>
         setContextError(
@@ -131,6 +139,7 @@ export function TutorChat() {
         {
           onConversation: adoptConversation,
           onChunk: (chunk) => updateMessage(answer.id, (m) => ({ ...m, content: m.content + chunk })),
+          onBoard: (action) => setBoardActions((all) => [...all, action]),
         },
         controller.signal
       )
@@ -215,8 +224,12 @@ export function TutorChat() {
         </div>
       </header>
 
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
+      {!isBoardEmpty(board) && (
+        <BoardPanel board={board} />
+      )}
       {/* relative: KaTeX's hidden MathML is absolutely positioned and would otherwise stretch the page. */}
-      <div ref={scrollRef} onScroll={onScroll} className="relative flex-1 overflow-y-auto" aria-live="polite">
+      <div ref={scrollRef} onScroll={onScroll} className="relative flex-1 min-h-0 overflow-y-auto" aria-live="polite">
         <div className="max-w-3xl mx-auto px-3 sm:px-4 py-4 space-y-4">
           {contextError && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
@@ -250,9 +263,14 @@ export function TutorChat() {
           )}
 
           {messages.map((m) => (
-            <MessageBubble key={m.id} message={m} />
+            <MessageBubble
+              key={m.id}
+              message={m}
+              onNotUnderstood={!streaming && ready ? (block) => send(notUnderstoodMessage(block)) : undefined}
+            />
           ))}
         </div>
+      </div>
       </div>
 
       <form
@@ -300,7 +318,7 @@ export function TutorChat() {
   )
 }
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+function MessageBubble({ message, onNotUnderstood }: { message: ChatMessage; onNotUnderstood?: (block: string) => void }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -322,7 +340,9 @@ function MessageBubble({ message }: { message: ChatMessage }) {
             <span className="typing-dot w-2 h-2 rounded-full bg-gray-500" style={{ animationDelay: '0.3s' }} />
           </span>
         ) : (
-          message.content && <MathMarkdown content={message.content} />
+          message.content && (
+            <ExplainableBlocks content={message.content} onNotUnderstood={message.status === 'done' ? onNotUnderstood : undefined} />
+          )
         )}
         {message.error && (
           <p className={`text-sm text-red-700 ${message.content ? 'mt-2 pt-2 border-t border-gray-100' : ''}`}>

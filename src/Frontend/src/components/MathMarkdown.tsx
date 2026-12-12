@@ -14,19 +14,22 @@ export function normalizeMathDelimiters(markdown: string): string {
     .replace(/\\\(([\s\S]*?)\\\)/g, (_, math) => `$${math.trim()}$`)
 }
 
-export function MathMarkdown({ content }: { content: string }) {
+/** Inline: no paragraphs, for a short label with formulas (a step of the plan, a suggestion). */
+export function MathMarkdown({ content, inline = false }: { content: string; inline?: boolean }) {
+  const Wrapper = inline ? 'span' : 'div'
   return (
-    <div className="tutor-markdown">
+    <Wrapper className={inline ? 'math-inline' : 'tutor-markdown'}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         // throwOnError: false shows a formula that is still incomplete mid-stream in red instead of crashing.
         rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: false }]]}
         components={{
           a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+          ...(inline ? { p: ({ children }) => <>{children}</> } : {}),
         }}
       >
         {normalizeMathDelimiters(content)}
       </ReactMarkdown>
-    </div>
+    </Wrapper>
   )
 }

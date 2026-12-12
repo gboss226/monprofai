@@ -73,7 +73,7 @@ public class TutorPromptBuilderTests
         Assert.Contains("- Classe : 4ème.", prompt);
         Assert.Contains("les exemples concrets", prompt);
         Assert.Contains("remonter ses notes", prompt);
-        Assert.Contains("Matières où il se sent en difficulté : Mathématiques", prompt);
+        Assert.Contains("Ses matières (choisies dans son questionnaire) : Mathématiques", prompt);
     }
 
     [Fact]

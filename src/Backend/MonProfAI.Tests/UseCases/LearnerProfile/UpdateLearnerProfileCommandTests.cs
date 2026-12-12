@@ -97,4 +97,41 @@ public class UpdateLearnerProfileCommandTests
         };
         Assert.False(new UpdateLearnerProfileCommandValidator().Validate(command).IsValid);
     }
+
+    [Theory]
+    [InlineData("Terminale", "Brevet")]
+    [InlineData("Seconde", "Brevet")]
+    [InlineData("Sixieme", "Brevet")]
+    [InlineData("Troisieme", "Bac")]
+    [InlineData("Sixieme", "Bac")]
+    public void Validator_RejectsAGoalOfAnotherClass(string schoolLevel, string goal)
+    {
+        var command = ValidCommand(Guid.NewGuid()) with { SchoolLevel = schoolLevel, Goal = goal };
+        var result = new UpdateLearnerProfileCommandValidator().Validate(command);
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.ErrorMessage.Contains(goal == "Bac" ? "lycée" : "3ème"));
+    }
+
+    [Theory]
+    [InlineData("Quatrieme", "Brevet")]
+    [InlineData("Seconde", "Bac")]
+    [InlineData("Terminale", "Bac")]
+    [InlineData("Terminale", "ImproveGrades")]
+    [InlineData("Sixieme", "Other")]
+    public void Validator_AcceptsAGoalOfTheClass(string schoolLevel, string goal)
+    {
+        var command = ValidCommand(Guid.NewGuid()) with { SchoolLevel = schoolLevel, Goal = goal };
+        Assert.True(new UpdateLearnerProfileCommandValidator().Validate(command).IsValid);
+    }
+
+    [Fact]
+    public void Validator_RejectsTechnologieInLycee()
+    {
+        var lycee = ValidCommand(Guid.NewGuid()) with
+        {
+            SchoolLevel = "Premiere", Goal = "Bac", StrugglingSubjects = new List<string> { "Mathématiques", "Technologie" },
+        };
+        Assert.False(new UpdateLearnerProfileCommandValidator().Validate(lycee).IsValid);
+        Assert.True(new UpdateLearnerProfileCommandValidator().Validate(lycee with { SchoolLevel = "Quatrieme", Goal = "Brevet" }).IsValid);
+    }
 }

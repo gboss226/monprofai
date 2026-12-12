@@ -15,6 +15,8 @@
         <EmbeddedResource Include="UseCases\Tutor\TutorSystemPrompt.md" />
         <!-- Exercise hints and answer checking, same principle. -->
         <EmbeddedResource Include="UseCases\Exercises\Prompts\*.md" />
+        <!-- The guided course, added to the tutor's prompt. -->
+        <EmbeddedResource Include="UseCases\Course\CoursePrompt.md" />
     </ItemGroup>
 
     <ItemGroup>

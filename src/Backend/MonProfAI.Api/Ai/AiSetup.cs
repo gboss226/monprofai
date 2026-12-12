@@ -10,6 +10,7 @@ namespace MonProfAI.Api.Ai;
 public static class AiSetup
 {
     public const string RateLimitPolicy = "ai-per-user";
+    public const string VoiceRateLimitPolicy = "voice-per-user";
 
     public static IServiceCollection AddAiTutor(
         this IServiceCollection services, IConfiguration configuration, string contentRootPath)
@@ -17,15 +18,46 @@ public static class AiSetup
         var options = configuration.GetSection(AiOptions.SectionName).Get<AiOptions>() ?? new AiOptions();
         services.AddSingleton(options);
 
-        // The key stays on the server: environment variable first, then the git-ignored .env file.
-        var apiKey = configuration[AiOptions.ApiKeyVariable]
-                     ?? DotEnvFile.ReadValue(contentRootPath, AiOptions.ApiKeyVariable);
+        // Keys stay on the server: environment variable first, then the git-ignored .env file.
+        string? Read(string variable) => configuration[variable] ?? DotEnvFile.ReadValue(contentRootPath, variable);
 
-        services.AddSingleton<IAiChatService>(sp => options.Provider switch
+        options.Provider = Read(AiOptions.ProviderVariable) ?? options.Provider;
+        var provider = options.Provider.Trim().ToLowerInvariant();
+
+        switch (provider)
         {
-            "Anthropic" => new AnthropicChatService(
-                apiKey, options, sp.GetRequiredService<ILogger<AnthropicChatService>>()),
-            _ => throw new InvalidOperationException($"Unknown AI provider '{options.Provider}'"),
+            case "anthropic":
+            {
+                var apiKey = Read(AiOptions.ApiKeyVariable);
+                services.AddSingleton<IAiChatService>(sp => new AnthropicChatService(
+                    apiKey, options, sp.GetRequiredService<ILogger<AnthropicChatService>>()));
+                break;
+            }
+            case "openai":
+            {
+                var apiKey = Read(AiOptions.OpenAiKeyVariable);
+                services.AddSingleton<IAiChatService>(sp => new OpenAiChatService(
+                    apiKey, options, sp.GetRequiredService<ILogger<OpenAiChatService>>()));
+                break;
+            }
+            default:
+                throw new InvalidOperationException(
+                    $"Unknown AI provider '{options.Provider}': set {AiOptions.ProviderVariable} to anthropic or openai");
+        }
+
+        // The voice does not depend on the tutor's model: ElevenLabs speaks when its key is set (OpenAI otherwise),
+        // OpenAI writes down what the student says. Without keys, the page uses the browser's voice.
+        var openAiKey = Read(AiOptions.OpenAiKeyVariable);
+        var elevenLabsKey = Read(AiOptions.ElevenLabsKeyVariable);
+        services.AddSingleton<IVoiceService>(sp =>
+        {
+            IVoiceService openAi = string.IsNullOrWhiteSpace(openAiKey)
+                ? new UnavailableVoiceService()
+                : new OpenAiVoiceService(openAiKey, options, sp.GetRequiredService<ILogger<OpenAiVoiceService>>());
+            IVoiceService speech = string.IsNullOrWhiteSpace(elevenLabsKey)
+                ? openAi
+                : new ElevenLabsVoiceService(elevenLabsKey, options, sp.GetRequiredService<ILogger<ElevenLabsVoiceService>>());
+            return new CombinedVoiceService(speech, openAi);
         });
 
         services.AddRateLimiter(limiter =>
@@ -39,6 +71,20 @@ public static class AiSetup
                 return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = options.RateLimit.PermitLimit,
+                    Window = TimeSpan.FromMinutes(options.RateLimit.WindowMinutes),
+                    QueueLimit = 0,
+                });
+            });
+
+            // The voice is called once per sentence: a separate, larger budget.
+            limiter.AddPolicy(VoiceRateLimitPolicy, httpContext =>
+            {
+                var partitionKey = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                                   ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                                   ?? "anonymous";
+                return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = options.RateLimit.VoicePermitLimit,
                     Window = TimeSpan.FromMinutes(options.RateLimit.WindowMinutes),
                     QueueLimit = 0,
                 });

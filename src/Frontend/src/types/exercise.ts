@@ -20,6 +20,10 @@ export interface ExerciseAttempt {
   isCorrect: boolean
   feedback: string
   createdAt: string
+  /** In a course, for a wrong answer: a calculation mistake or a method (notion) mistake. */
+  errorKind?: 'calcul' | 'methode' | null
+  /** The notion the mistake points to, when the tutor named one. */
+  difficultyNotion?: string | null
 }
 
 export interface Exercise {
@@ -41,6 +45,18 @@ export interface Exercise {
   nextHintLevel: number | null
   /** Why the solution is still locked, null when it can be (or is) unlocked. */
   solutionLockedReason: string | null
+  /** Set once the exercise is over (right answer, or solution read before succeeding). */
+  result: ExerciseResult | null
+}
+
+export interface ExerciseResult {
+  succeeded: boolean
+  hintsUsed: number
+  attempts: number
+  /** Mastery of the notion before and after this exercise, from 0 to 1. */
+  masteryBefore: number
+  masteryAfter: number
+  completedAt: string
 }
 
 export const SOLUTION_LEVEL = 4
