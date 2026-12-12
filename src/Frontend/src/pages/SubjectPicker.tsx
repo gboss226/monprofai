@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import client from '../api/client'
 import { getMyProfile } from '../api/learnerProfile'
 import { ChevronRightIcon, LogoutIcon, PlusIcon } from '../components/icons'
+import { Reveal } from '../components/motion'
 import { useAuthStore } from '../store/authStore'
 import { subjectLook, useSubjectStore } from '../store/subjectStore'
 import { SCHOOL_LEVELS } from '../types/learnerProfile'
@@ -79,12 +80,14 @@ export function SubjectPicker() {
       </header>
 
       <main className="mx-auto max-w-3xl px-5 pb-16 pt-8 sm:pt-16">
-        <p className="text-body font-medium text-slate-500">
-          {greeting}
-          {firstName ? ` ${firstName}` : ''}
-          {level && <span className="ml-2 rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">{level}</span>}
-        </p>
-        <h1 className="mt-2 text-display font-bold tracking-tight text-slate-900 sm:text-3xl">Tu travailles quoi aujourd’hui ?</h1>
+        <Reveal>
+          <p className="text-body font-medium text-slate-500">
+            {greeting}
+            {firstName ? ` ${firstName}` : ''}
+            {level && <span className="ml-2 rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">{level}</span>}
+          </p>
+          <h1 className="mt-2 text-display font-bold tracking-tight text-slate-900 sm:text-3xl">Tu travailles quoi aujourd’hui ?</h1>
+        </Reveal>
 
         {error && !profile && (
           <p className="mt-8 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700" role="alert">
@@ -103,18 +106,18 @@ export function SubjectPicker() {
         {profile && subjects.length > 0 && (
           <>
             <ul className="mt-8 grid gap-3 sm:grid-cols-2">
-              {subjects.map((name) => {
+              {subjects.map((name, index) => {
                 const look = subjectLook(name)
                 const last = name === current
                 return (
-                  <li key={name}>
+                  <Reveal as="li" key={name} delay={index * 80}>
                     <button
                       onClick={() => choose(name)}
-                      className={`group flex w-full items-center gap-4 rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:shadow-md focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-600/20 ${look.ring} ${
+                      className={`group flex w-full items-center gap-4 rounded-2xl border bg-white p-4 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-600/20 ${look.ring} ${
                         last ? 'border-blue-300 ring-1 ring-blue-300' : 'border-slate-200'
                       }`}
                     >
-                      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl shadow-sm ${look.tile}`} aria-hidden>
+                      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl shadow-sm transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110 ${look.tile}`} aria-hidden>
                         <look.Icon size={24} />
                       </span>
                       <span className="min-w-0 flex-1">
@@ -123,7 +126,7 @@ export function SubjectPicker() {
                       </span>
                       <ChevronRightIcon size={20} className="shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
                     </button>
-                  </li>
+                  </Reveal>
                 )
               })}
             </ul>

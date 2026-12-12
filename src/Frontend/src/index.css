@@ -325,3 +325,110 @@ body {
     display: none !important;
   }
 }
+
+/* ───────────── Motion: scroll reveals, marquee, floating shapes (landing page and student home) ───────────── */
+
+.reveal {
+  opacity: 0;
+  transition:
+    opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  will-change: opacity, transform;
+}
+.reveal-up { transform: translateY(28px); }
+.reveal-left { transform: translateX(-36px); }
+.reveal-right { transform: translateX(36px); }
+.reveal-zoom { transform: scale(0.94); }
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Two copies of the row side by side: sliding by half loops without a jump. */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.marquee {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 45s linear infinite;
+}
+.marquee-reverse { animation-direction: reverse; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.float-y { animation: float-y 5s ease-in-out infinite; }
+.float-y-slow { animation: float-y 7s ease-in-out infinite; }
+
+@keyframes blob-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(30px, -20px) scale(1.08); }
+  66% { transform: translate(-20px, 25px) scale(0.95); }
+}
+.blob { animation: blob-drift 16s ease-in-out infinite; }
+
+/* A message of the tutor demo popping into the conversation. */
+@keyframes bubble-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.bubble-in {
+  animation: bubble-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: bottom left;
+}
+
+/* The word that changes in the landing page title. */
+@keyframes word-in {
+  from { opacity: 0; transform: translateY(55%); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.word-in { animation: word-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Cards lit under the mouse: the page sets --x / --y on mousemove. */
+.spotlight {
+  background-image: radial-gradient(420px circle at var(--x, 50%) var(--y, -20%), rgba(37, 99, 235, 0.09), transparent 60%);
+}
+
+/* Bars that grow once visible (parent preview). Width comes from --w. */
+.grow-bar {
+  width: 0;
+  transition: width 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.is-visible .grow-bar { width: var(--w); }
+.grow-col {
+  height: 0;
+  transition: height 1s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.is-visible .grow-col { height: var(--h); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .marquee-track,
+  .float-y,
+  .float-y-slow,
+  .blob,
+  .bubble-in,
+  .word-in {
+    animation: none;
+  }
+  .grow-bar { width: var(--w); transition: none; }
+  .grow-col { height: var(--h); transition: none; }
+}
+
+/* Links to the sections of the landing page glide instead of jumping. */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
