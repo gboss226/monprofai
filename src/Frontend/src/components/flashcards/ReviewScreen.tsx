@@ -1,22 +1,16 @@
-import { useEffect } from 'react'
-import { Flashcard, FlashcardCheck, KIND_LABELS } from '../../api/flashcards'
+import { useEffect, useState } from 'react'
+import { Flashcard, KIND_LABELS } from '../../api/flashcards'
 import { KIND_COLORS } from '../FlashcardFace'
 import { MathMarkdown } from '../MathMarkdown'
-import { FlashcardAnswer } from './FlashcardAnswer'
-
-const VERDICTS: Record<FlashcardCheck['verdict'], { label: string; box: string }> = {
-  juste: { label: 'Juste !', box: 'border-emerald-200 bg-emerald-50 text-emerald-900' },
-  presque: { label: 'Presque', box: 'border-amber-200 bg-amber-50 text-amber-900' },
-  faux: { label: 'Pas encore', box: 'border-rose-200 bg-rose-50 text-rose-900' },
-}
 
 /** Typing in a field or on a button: Space belongs to it. */
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName))
 
 /**
- * The review, full screen: the progress at the top, the card, « Voir la réponse » (Space), and below it his answer if he
- * wants Paul to check it. Once turned over: Paul's verdict, then « À revoir » or « Je savais ».
+ * The review, full screen: the progress at the top, the card and « Voir la réponse » (Space). With a timer, the card
+ * turns over by itself when the time is up. Once turned over: « À revoir » or « Je savais ».
+ * Mounted again for each card, so the timer starts over.
  */
 export function ReviewScreen({
   label,
@@ -24,9 +18,8 @@ export function ReviewScreen({
   position,
   total,
   flipped,
-  check,
+  timer,
   onFlip,
-  onChecked,
   onAnswer,
   onClose,
 }: {
@@ -35,9 +28,9 @@ export function ReviewScreen({
   position: number
   total: number
   flipped: boolean
-  check: FlashcardCheck | null
+  /** Seconds to answer before the card turns over, or null for no timer. */
+  timer: number | null
   onFlip: () => void
-  onChecked: (check: FlashcardCheck) => void
   onAnswer: (known: boolean) => void
   onClose: () => void
 }) {
@@ -52,6 +45,17 @@ export function ReviewScreen({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [flipped, onFlip, onClose])
+
+  const [left, setLeft] = useState(timer ?? 0)
+  useEffect(() => {
+    if (!timer || flipped) return
+    if (left <= 0) {
+      onFlip()
+      return
+    }
+    const id = window.setTimeout(() => setLeft((s) => s - 1), 1000)
+    return () => window.clearTimeout(id)
+  }, [timer, flipped, left, onFlip])
 
   const color = KIND_COLORS[card.kind]
   return (
@@ -92,8 +96,22 @@ export function ReviewScreen({
             <span className="font-bold uppercase tracking-wider" style={{ color: color.band }}>
               {KIND_LABELS[card.kind]}
             </span>
-            <span className="text-slate-500">{flipped ? 'Réponse' : 'Question'}</span>
+            {timer && !flipped ? (
+              <span className={`tabular-nums font-semibold ${left <= 3 ? 'text-rose-600' : 'text-slate-500'}`} aria-live="polite" aria-label={`${left} secondes`}>
+                {left} s
+              </span>
+            ) : (
+              <span className="text-slate-500">{flipped ? (timer && left <= 0 ? 'Temps écoulé' : 'Réponse') : 'Question'}</span>
+            )}
           </div>
+          {timer && !flipped && (
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+              <div
+                className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${left <= 3 ? 'bg-rose-500' : 'bg-blue-600'}`}
+                style={{ width: `${(left / timer) * 100}%` }}
+              />
+            </div>
+          )}
           <div className={`flashcard-content flex flex-1 flex-col items-center justify-center text-center ${flipped ? 'py-4' : 'py-8'}`}>
             <div className={flipped ? 'text-lead text-slate-600' : 'text-2xl text-slate-900'}>
               <MathMarkdown content={card.front} />
@@ -107,51 +125,24 @@ export function ReviewScreen({
         </div>
 
         {flipped ? (
-          <div className="space-y-4">
-            {check && (
-              <div className={`rounded-xl border px-4 py-3 ${VERDICTS[check.verdict].box}`} role="status">
-                <p className="font-semibold">{VERDICTS[check.verdict].label}</p>
-                <div className="text-body">
-                  <MathMarkdown content={check.feedback} />
-                </div>
-              </div>
-            )}
-            {check ? (
-              // Paul has checked: his verdict says whether the card is known, so one button moves on.
-              <div className="flex flex-col items-center gap-1.5">
-                <button
-                  onClick={() => onAnswer(check.verdict === 'juste')}
-                  autoFocus
-                  className="h-11 w-full max-w-xs rounded-lg bg-blue-600 font-semibold text-white shadow-sm hover:bg-blue-700"
-                >
-                  Suivant
-                </button>
-                {check.verdict !== 'juste' && <p className="text-note text-slate-500">Cette carte reviendra pour que tu la revoies.</p>}
-              </div>
-            ) : (
-              <div className="flex justify-center gap-3">
-                <button
-                  onClick={() => onAnswer(false)}
-                  className="rounded-lg border border-rose-300 bg-rose-50 px-6 py-2.5 font-medium text-rose-800 hover:bg-rose-100"
-                >
-                  À revoir
-                </button>
-                <button onClick={() => onAnswer(true)} className="rounded-lg bg-emerald-600 px-6 py-2.5 font-semibold text-white hover:bg-emerald-700">
-                  Je savais ✓
-                </button>
-              </div>
-            )}
+          <div className="flex justify-center gap-3">
+            <button
+              onClick={() => onAnswer(false)}
+              className="rounded-lg border border-rose-300 bg-rose-50 px-6 py-2.5 font-medium text-rose-800 hover:bg-rose-100"
+            >
+              À revoir
+            </button>
+            <button onClick={() => onAnswer(true)} autoFocus className="rounded-lg bg-emerald-600 px-6 py-2.5 font-semibold text-white hover:bg-emerald-700">
+              Je savais ✓
+            </button>
           </div>
         ) : (
-          <>
-            <div className="text-center">
-              <button onClick={onFlip} className="inline-flex h-11 w-full max-w-xs items-center justify-center gap-3 rounded-lg bg-blue-600 font-semibold text-white shadow-sm hover:bg-blue-700">
-                Voir la réponse
-                <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-sans text-2xs font-normal text-blue-100">Espace</kbd>
-              </button>
-            </div>
-            <FlashcardAnswer key={card.id} cardId={card.id} onChecked={onChecked} />
-          </>
+          <div className="text-center">
+            <button onClick={onFlip} className="inline-flex h-11 w-full max-w-xs items-center justify-center gap-3 rounded-lg bg-blue-600 font-semibold text-white shadow-sm hover:bg-blue-700">
+              Voir la réponse
+              <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-sans text-2xs font-normal text-blue-100">Espace</kbd>
+            </button>
+          </div>
         )}
       </main>
     </div>

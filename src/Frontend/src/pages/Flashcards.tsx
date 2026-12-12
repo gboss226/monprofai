@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
-import { Flashcard, FlashcardCheck, generateFlashcards, KIND_LABELS, listFlashcards, reviewFlashcard } from '../api/flashcards'
+import { Flashcard, generateFlashcards, KIND_LABELS, listFlashcards, reviewFlashcard } from '../api/flashcards'
 import { findNotion, getReferential } from '../api/notions'
 import { FlashcardFace } from '../components/FlashcardFace'
 import { ReviewScreen } from '../components/flashcards/ReviewScreen'
@@ -9,6 +9,14 @@ import { exportPdf } from '../flashcards/exportDeck'
 import { AppShell } from '../components/AppShell'
 import { CardsIcon, DownloadIcon, RefreshIcon } from '../components/icons'
 import { BackLink, Button, ButtonLink, Card, Skeleton } from '../components/ui'
+
+/** The timer chosen for the review, kept from one visit to the next. */
+const TIMERS = [null, 10, 20, 30] as const
+const TIMER_KEY = 'flashcards.timer'
+const savedTimer = (): number | null => {
+  const value = Number(localStorage.getItem(TIMER_KEY))
+  return TIMERS.includes(value as 10 | 20 | 30) ? value : null
+}
 
 const errorMessage = (error: unknown) =>
   isAxiosError(error) && typeof error.response?.data?.message === 'string'
@@ -33,8 +41,14 @@ export function Flashcards() {
   const [knownCount, setKnownCount] = useState(0)
   const [reviewTotal, setReviewTotal] = useState(0)
   const [reviewLabel, setReviewLabel] = useState('Révision du jour')
-  // Paul's verdict on the answer he gave for the card shown, if he gave one.
-  const [check, setCheck] = useState<FlashcardCheck | null>(null)
+  // Seconds per card before it turns over by itself, or none; and a count of cards shown, so each starts afresh.
+  const [timer, setTimer] = useState<number | null>(savedTimer)
+  const [turn, setTurn] = useState(0)
+  const chooseTimer = (value: number | null) => {
+    setTimer(value)
+    if (value) localStorage.setItem(TIMER_KEY, String(value))
+    else localStorage.removeItem(TIMER_KEY)
+  }
 
   const faceRefs = useRef<Map<string, { front: HTMLDivElement | null; back: HTMLDivElement | null }>>(new Map())
 
@@ -73,7 +87,7 @@ export function Flashcards() {
     setReviewTotal(deck.length)
     setReviewLabel(all ? 'Tout le paquet' : 'Révision du jour')
     setFlipped(false)
-    setCheck(null)
+    setTurn((t) => t + 1)
     setKnownCount(0)
   }
 
@@ -81,7 +95,7 @@ export function Flashcards() {
     if (!queue?.length) return
     const [card, ...rest] = queue
     setFlipped(false)
-    setCheck(null)
+    setTurn((t) => t + 1)
     // A card he did not know comes back at the end of this session.
     setQueue(known ? rest : [...rest, card])
     if (known) setKnownCount((n) => n + 1)
@@ -112,10 +126,6 @@ export function Flashcards() {
   const current = queue?.[0]
   const flip = useCallback(() => setFlipped(true), [])
   const stop = useCallback(() => setQueue(null), [])
-  const checked = useCallback((result: FlashcardCheck) => {
-    setCheck(result)
-    setFlipped(true)
-  }, [])
 
   return (
     <AppShell
@@ -129,14 +139,14 @@ export function Flashcards() {
     >
       {current && (
         <ReviewScreen
+          key={turn}
           label={reviewLabel}
           card={current}
           position={Math.min(knownCount + 1, reviewTotal)}
           total={reviewTotal}
           flipped={flipped}
-          check={check}
+          timer={timer}
           onFlip={flip}
-          onChecked={checked}
           onAnswer={answer}
           onClose={stop}
         />
@@ -198,6 +208,22 @@ export function Flashcards() {
                   <Button variant="secondary" onClick={() => startReview(true)}>
                     Tout le paquet
                   </Button>
+                  <div className="flex w-full items-center gap-2 border-t border-slate-100 pt-3 text-sm text-slate-600">
+                    <span id="timer-label">Chrono</span>
+                    <div role="radiogroup" aria-labelledby="timer-label" className="inline-flex rounded-lg bg-slate-100 p-0.5">
+                      {TIMERS.map((value) => (
+                        <button
+                          key={value ?? 0}
+                          role="radio"
+                          aria-checked={timer === value}
+                          onClick={() => chooseTimer(value)}
+                          className={`rounded-md px-3 py-1 font-medium ${timer === value ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+                        >
+                          {value ? `${value} s` : 'Sans'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               )}
             </Card>
