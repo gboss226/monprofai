@@ -14,7 +14,7 @@ const KIND = {
 export function TodayList({ items }: { items: TodayItem[] }) {
   if (items.length === 0)
     return (
-      <p className="rounded-2xl border border-dashed border-slate-300 px-4 py-5 text-center text-[14px] text-slate-500">
+      <p className="rounded-2xl border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-500">
         Rien de prévu : lance un cours avec Paul ou révise tes flashcards.
       </p>
     )
@@ -25,7 +25,7 @@ export function TodayList({ items }: { items: TodayItem[] }) {
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden>
           <span className="block h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${(done / items.length) * 100}%` }} />
         </span>
-        <span className="text-[12px] font-medium tabular-nums text-slate-500">
+        <span className="text-xs font-medium tabular-nums text-slate-500">
           {done}/{items.length} fait{done > 1 ? 's' : ''}
         </span>
       </div>
@@ -42,10 +42,10 @@ export function TodayList({ items }: { items: TodayItem[] }) {
                 {item.done ? <CheckIcon size={17} strokeWidth={3} /> : <Icon size={17} />}
               </span>
               <span className="min-w-0 flex-1">
-                <span className={`block text-[15px] font-medium ${item.done ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
+                <span className={`block text-body font-medium ${item.done ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
                   <MathMarkdown content={item.title} inline />
                 </span>
-                <span className="block truncate text-[13px] text-slate-500">{item.detail}</span>
+                <span className="block truncate text-note text-slate-500">{item.detail}</span>
               </span>
               <span className="sr-only">{item.done ? '(fait)' : '(à faire)'}</span>
               {item.link && !item.done && (

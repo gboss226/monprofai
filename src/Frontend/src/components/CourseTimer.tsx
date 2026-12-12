@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PauseIcon, PlayIcon } from './icons'
 
 export type TimerMode = 'indicatif' | 'defi' | 'examen'
 
@@ -99,7 +100,7 @@ export function CourseTimer({ timer, onPause, onResume, onDisable, onEnd, classN
       aria-label={`${style.name} : ${over ? 'temps écoulé' : `${clock(left)} restantes`}`}
     >
       <div className="flex items-center gap-2">
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${style.badge}`}>{style.name}</span>
+        <span className={`rounded-full px-2 py-0.5 text-2xs font-semibold ${style.badge}`}>{style.name}</span>
         <span className="min-w-0 flex-1 truncate text-xs text-slate-600">
           {timer.parts.length > 1 ? `${timer.parts[part.index].label} (${part.index + 1}/${timer.parts.length})` : timer.label}
         </span>
@@ -135,7 +136,8 @@ export function CourseTimer({ timer, onPause, onResume, onDisable, onEnd, classN
             onClick={paused ? onResume : onPause}
             className="rounded-full border border-slate-300 px-2.5 py-0.5 font-medium text-slate-700 hover:bg-slate-50"
           >
-            {paused ? '▶ Reprendre' : '⏸ Pause'}
+            {paused ? <PlayIcon size={12} className="mr-1 inline align-[-1px]" /> : <PauseIcon size={12} className="mr-1 inline align-[-1px]" />}
+            {paused ? 'Reprendre' : 'Pause'}
           </button>
         )}
         <button

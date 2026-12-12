@@ -46,28 +46,28 @@ export function StepPopover({
           <MathMarkdown content={step.titre} inline />
         </p>
         <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+          className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-medium ${
             step.statut === 'faite'
               ? 'bg-emerald-50 text-emerald-800'
               : step.statut === 'en_cours'
-                ? 'bg-indigo-50 text-indigo-800'
+                ? 'bg-blue-50 text-blue-800'
                 : 'bg-slate-100 text-slate-600'
           }`}
         >
           {STATUS_LABELS[step.statut]}
         </span>
       </div>
-      <p className="mt-2 text-[13px] leading-snug text-slate-600">
+      <p className="mt-2 text-note leading-snug text-slate-600">
         <span className="font-medium text-slate-700">Pourquoi : </span>
         <MathMarkdown content={skippedReason ?? step.raison} inline />
       </p>
       {outcome && (
-        <p className="mt-1 text-[13px] leading-snug text-slate-600">
+        <p className="mt-1 text-note leading-snug text-slate-600">
           <span className="font-medium text-slate-700">Bilan : </span>
           <MathMarkdown content={outcome} inline />
         </p>
       )}
-      {step.ajoutee && <p className="mt-1 text-[12px] text-amber-700">Ajoutée par Paul pendant la séance</p>}
+      {step.ajoutee && <p className="mt-1 text-xs text-amber-700">Ajoutée par Paul pendant la séance</p>}
       {(canSkip || canGoBack) && (
         <div className="mt-3 flex gap-2">
           {canSkip && (
@@ -85,7 +85,7 @@ export function StepPopover({
               type="button"
               onClick={onGoTo}
               disabled={busy}
-              className="h-9 rounded-lg border border-indigo-200 px-3 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-40"
+              className="h-9 rounded-lg border border-blue-200 px-3 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-40"
             >
               Revenir à cette étape
             </button>

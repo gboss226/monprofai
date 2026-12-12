@@ -98,12 +98,12 @@ export function Dashboard() {
     <AppShell>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[13px] font-medium uppercase tracking-wide text-slate-400">{today}</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-[30px]">
+          <p className="text-note font-medium uppercase tracking-wide text-slate-400">{today}</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             {greeting}
             {firstName ? <span className="text-blue-600"> {firstName}</span> : null}
           </h1>
-          {headline && <p className="mt-1.5 text-[15px] text-slate-600">{headline}</p>}
+          {headline && <p className="mt-1.5 text-body text-slate-600">{headline}</p>}
         </div>
         {home && (
           <div className="flex gap-2">
@@ -112,8 +112,8 @@ export function Dashboard() {
                 <FlameIcon size={17} />
               </span>
               <span className="leading-tight">
-                <span className="block text-[15px] font-bold tabular-nums text-slate-900">{streak}</span>
-                <span className="block text-[11px] text-slate-500">jour{streak > 1 ? 's' : ''} d’affilée</span>
+                <span className="block text-body font-bold tabular-nums text-slate-900">{streak}</span>
+                <span className="block text-2xs text-slate-500">jour{streak > 1 ? 's' : ''} d’affilée</span>
               </span>
             </div>
             <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm" title="Temps de travail cette semaine">
@@ -121,8 +121,8 @@ export function Dashboard() {
                 <TimerIcon size={17} />
               </span>
               <span className="leading-tight">
-                <span className="block text-[15px] font-bold tabular-nums text-slate-900">{home.week.totalMinutes > 0 ? home.week.total : '0 min'}</span>
-                <span className="block text-[11px] text-slate-500">cette semaine</span>
+                <span className="block text-body font-bold tabular-nums text-slate-900">{home.week.totalMinutes > 0 ? home.week.total : '0 min'}</span>
+                <span className="block text-2xs text-slate-500">cette semaine</span>
               </span>
             </div>
           </div>
@@ -130,9 +130,9 @@ export function Dashboard() {
       </header>
 
       {profile && !profile.onboardingCompleted && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-[15px] text-blue-900">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-body text-blue-900">
           <span>Complète ton profil pour que Paul s’adapte à toi.</span>
-          <Link to="/onboarding" className="whitespace-nowrap rounded-lg bg-blue-600 px-3 py-1.5 text-[14px] font-semibold text-white hover:bg-blue-700">
+          <Link to="/onboarding" className="whitespace-nowrap rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700">
             Compléter mon profil
           </Link>
         </div>
@@ -166,7 +166,7 @@ export function Dashboard() {
             <GapReminder title="Ce qui te bloque" />
             {home.resume && (
               <section aria-labelledby="resume-title">
-                <h2 id="resume-title" className="mb-3 text-[17px] font-semibold text-slate-900">
+                <h2 id="resume-title" className="mb-3 text-lead font-semibold text-slate-900">
                   Reprendre là où tu t’es arrêté
                 </h2>
                 <ResumeCard resume={home.resume} />
@@ -184,46 +184,46 @@ export function Dashboard() {
                 className="group flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 transition hover:border-red-300"
               >
                 <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-red-600 text-white">
-                  <span className="text-[16px] font-bold leading-none tabular-nums">{testDays}</span>
-                  <span className="text-[9px] uppercase">{testDays > 1 ? 'jours' : 'jour'}</span>
+                  <span className="text-base font-bold leading-none tabular-nums">{testDays}</span>
+                  <span className="text-3xs uppercase">{testDays > 1 ? 'jours' : 'jour'}</span>
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1 text-[12px] font-semibold uppercase tracking-wide text-red-700">
+                  <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-red-700">
                     <TimerIcon size={12} />
                     {testDays === 0 ? 'Contrôle aujourd’hui' : testDays === 1 ? 'Contrôle demain' : 'Prochain contrôle'}
                   </span>
-                  <span className="block truncate text-[15px] font-semibold text-slate-900">
+                  <span className="block truncate text-body font-semibold text-slate-900">
                     {home.nextTest.subject ? `${home.nextTest.subject} · ` : ''}
                     {home.nextTest.topic}
                   </span>
-                  <span className="block text-[13px] capitalize text-slate-500">{longDay(home.nextTest.date)}</span>
+                  <span className="block text-note capitalize text-slate-500">{longDay(home.nextTest.date)}</span>
                 </span>
                 <ChevronRightIcon size={18} className="shrink-0 text-red-400 transition group-hover:translate-x-0.5" />
               </Link>
             )}
 
             <section aria-labelledby="today-title">
-              <h2 id="today-title" className="mb-3 text-[17px] font-semibold text-slate-900">
+              <h2 id="today-title" className="mb-3 text-lead font-semibold text-slate-900">
                 À faire aujourd’hui
               </h2>
               <TodayList items={home.today} />
             </section>
 
             <section aria-labelledby="week-title">
-              <h2 id="week-title" className="mb-3 text-[17px] font-semibold text-slate-900">
+              <h2 id="week-title" className="mb-3 text-lead font-semibold text-slate-900">
                 Ta semaine
               </h2>
               <WeekStrip week={home.week} />
             </section>
 
             <section aria-labelledby="plan-title">
-              <h2 id="plan-title" className="mb-3 text-[17px] font-semibold text-slate-900">
+              <h2 id="plan-title" className="mb-3 text-lead font-semibold text-slate-900">
                 Plan d’étude
               </h2>
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 {home.studyPlan?.nextTitle ? (
                   <>
-                    <div className="flex items-center gap-3 text-[13px] text-slate-500">
+                    <div className="flex items-center gap-3 text-note text-slate-500">
                       <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden>
                         <span
                           className="block h-full rounded-full bg-teal-500"
@@ -234,24 +234,24 @@ export function Dashboard() {
                         {home.studyPlan.done}/{home.studyPlan.total} séances
                       </span>
                     </div>
-                    <p className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-teal-700">
+                    <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-teal-700">
                       Prochaine séance{home.studyPlan.nextWeek ? ` · semaine ${home.studyPlan.nextWeek}` : ''}
                     </p>
-                    <p className="mt-0.5 text-[15px] font-semibold text-slate-900">
+                    <p className="mt-0.5 text-body font-semibold text-slate-900">
                       {home.studyPlan.nextTitle}
                       {home.studyPlan.nextMinutes ? <span className="font-normal text-slate-500"> · {home.studyPlan.nextMinutes} min</span> : null}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Link
                         to={`/cours/n/${home.studyPlan.nextNotionId}`}
-                        className="flex items-center gap-1 rounded-lg bg-teal-600 px-3.5 py-2 text-[14px] font-semibold text-white shadow-sm hover:bg-teal-700"
+                        className="flex items-center gap-1 rounded-lg bg-teal-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-teal-700"
                       >
                         Commencer
                         <ChevronRightIcon size={16} />
                       </Link>
                       <Link
                         to="/planning"
-                        className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-3.5 py-2 text-[14px] font-medium text-slate-700 hover:bg-slate-50"
+                        className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <CalendarIcon size={15} className="text-slate-500" />
                         Mon planning
@@ -259,7 +259,7 @@ export function Dashboard() {
                     </div>
                   </>
                 ) : home.studyPlan ? (
-                  <p className="text-[15px] text-slate-700">
+                  <p className="text-body text-slate-700">
                     <span className="font-semibold text-emerald-700">Plan terminé, bravo !</span>{' '}
                     <Link to="/plan" className="font-semibold text-blue-600 hover:underline">
                       Refaire un diagnostic
@@ -267,13 +267,13 @@ export function Dashboard() {
                   </p>
                 ) : (
                   <>
-                    <p className="text-[14px] leading-relaxed text-slate-600">
+                    <p className="text-sm leading-relaxed text-slate-600">
                       Réponds à quelques questions (2 min) et Paul te prépare un programme{' '}
                       {home.level?.includes('Terminale') ? 'jusqu’au bac' : 'semaine par semaine'}.
                     </p>
                     <Link
                       to="/plan"
-                      className="mt-3 inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3.5 py-2 text-[14px] font-semibold text-white shadow-sm hover:bg-teal-700"
+                      className="mt-3 inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-teal-700"
                     >
                       Faire le diagnostic
                       <ChevronRightIcon size={16} />

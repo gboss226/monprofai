@@ -9,6 +9,9 @@ import {
   SCHOOL_LEVELS,
   subjectsFor,
 } from '../types/learnerProfile'
+import { AuthLayout, ErrorBox, Spinner } from '../components/AuthLayout'
+import { CheckIcon } from '../components/icons'
+import { Button } from '../components/ui'
 
 const TOTAL_STEPS = 4
 
@@ -99,170 +102,134 @@ export function Onboarding() {
     return <Navigate to="/dashboard" replace />
   }
 
+  const question = QUESTIONS[step]
+  const choiceClass = (selected: boolean, left = false) =>
+    `rounded-lg border px-4 py-3 text-body font-medium transition ${left ? 'text-left' : ''} ${
+      selected ? 'border-blue-600 bg-blue-50 text-blue-700 ring-1 ring-blue-600' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50'
+    }`
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center px-4">
-      <div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-lg">
-        <p className="text-sm text-gray-500 mb-2">
-          Question {step + 1} sur {TOTAL_STEPS}
-        </p>
-        <div
-          className="w-full bg-gray-200 rounded-full h-2 mb-8"
-          role="progressbar"
-          aria-valuemin={1}
-          aria-valuemax={TOTAL_STEPS}
-          aria-valuenow={step + 1}
-          aria-label="Progression du questionnaire"
-        >
-          <div
-            className="bg-blue-600 h-2 rounded-full transition-all"
-            style={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }}
-          />
-        </div>
-
-        {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-            {error}
-          </div>
-        )}
-
-        {step === 0 && (
-          <div>
-            <h2 className="text-xl font-bold text-gray-900 mb-6">
-              Dans quelle classe es-tu ?
-            </h2>
-            <div className="grid grid-cols-2 gap-3">
-              {SCHOOL_LEVELS.map((level) => (
-                <button
-                  key={level.value}
-                  type="button"
-                  onClick={() => chooseLevel(level.value)}
-                  className={`px-4 py-3 rounded-lg border-2 font-medium transition ${
-                    schoolLevel === level.value
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
-                      : 'border-gray-300 text-gray-700 hover:border-gray-400'
-                  }`}
-                >
-                  {level.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {step === 1 && (
-          <div>
-            <h2 className="text-xl font-bold text-gray-900 mb-2">
-              Quelles matières veux-tu travailler avec Paul ?
-            </h2>
-            <p className="text-gray-500 mb-6">
-              Ton accueil, ton programme et tes cours suivront ces matières. Tu peux en choisir plusieurs (aucune = toutes).
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              {subjectsFor(schoolLevel).map((subject) => (
-                <button
-                  key={subject}
-                  type="button"
-                  onClick={() => toggleSubject(subject)}
-                  className={`px-4 py-3 rounded-lg border-2 font-medium transition ${
-                    strugglingSubjects.includes(subject)
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
-                      : 'border-gray-300 text-gray-700 hover:border-gray-400'
-                  }`}
-                >
-                  {subject}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div>
-            <h2 className="text-xl font-bold text-gray-900 mb-6">
-              Quel est ton objectif ?
-            </h2>
-            <div className="flex flex-col gap-3">
-              {goalsFor(schoolLevel).map((g) => (
-                <button
-                  key={g.value}
-                  type="button"
-                  onClick={() => setGoal(g.value)}
-                  className={`px-4 py-3 rounded-lg border-2 font-medium text-left transition ${
-                    goal === g.value
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
-                      : 'border-gray-300 text-gray-700 hover:border-gray-400'
-                  }`}
-                >
-                  {g.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div>
-            <h2 className="text-xl font-bold text-gray-900 mb-6">
-              Comment préfères-tu apprendre ?
-            </h2>
-            <div className="flex flex-col gap-3">
-              {LEARNING_STYLES.map((style) => (
-                <button
-                  key={style.value}
-                  type="button"
-                  onClick={() => setPreferredLearningStyle(style.value)}
-                  className={`px-4 py-3 rounded-lg border-2 font-medium text-left transition ${
-                    preferredLearningStyle === style.value
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
-                      : 'border-gray-300 text-gray-700 hover:border-gray-400'
-                  }`}
-                >
-                  {style.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="flex items-center justify-between mt-8">
-          <div className="flex gap-3">
-            {step > 0 && (
-              <button
-                type="button"
-                onClick={handleBack}
-                className="px-4 py-2 text-gray-600 font-medium hover:text-gray-900"
-              >
-                Retour
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleSkip}
-              className="px-4 py-2 text-gray-400 font-medium hover:text-gray-600"
-            >
-              Passer pour l'instant
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleNext}
-            disabled={!canGoNext || loading}
-            className="bg-blue-600 text-white font-medium px-6 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 transition"
-          >
-            {loading
-              ? 'Enregistrement...'
-              : step === TOTAL_STEPS - 1
-                ? 'Terminer'
-                : 'Suivant'}
-          </button>
-        </div>
-
-        <p className="text-xs text-gray-400 mt-6">
-          Ces réponses servent uniquement à adapter tes cours. Tu pourras passer
-          ce questionnaire et y revenir plus tard depuis ton tableau de bord.
-        </p>
+    <AuthLayout title={question.title} subtitle={question.subtitle} width="max-w-lg" panel={<Steps current={step} />}>
+      <p className="mb-2 text-sm font-medium text-slate-500">
+        Question {step + 1} sur {TOTAL_STEPS}
+      </p>
+      <div
+        className="mb-6 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
+        role="progressbar"
+        aria-valuemin={1}
+        aria-valuemax={TOTAL_STEPS}
+        aria-valuenow={step + 1}
+        aria-label="Progression du questionnaire"
+      >
+        <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }} />
       </div>
+
+      {error && <ErrorBox>{error}</ErrorBox>}
+
+      {step === 0 && (
+        <div className="grid grid-cols-2 gap-3">
+          {SCHOOL_LEVELS.map((level) => (
+            <button key={level.value} type="button" onClick={() => chooseLevel(level.value)} aria-pressed={schoolLevel === level.value} className={choiceClass(schoolLevel === level.value)}>
+              {level.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {step === 1 && (
+        <div className="grid grid-cols-2 gap-3">
+          {subjectsFor(schoolLevel).map((subject) => (
+            <button
+              key={subject}
+              type="button"
+              onClick={() => toggleSubject(subject)}
+              aria-pressed={strugglingSubjects.includes(subject)}
+              className={choiceClass(strugglingSubjects.includes(subject))}
+            >
+              {subject}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="flex flex-col gap-3">
+          {goalsFor(schoolLevel).map((g) => (
+            <button key={g.value} type="button" onClick={() => setGoal(g.value)} aria-pressed={goal === g.value} className={choiceClass(goal === g.value, true)}>
+              {g.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {step === 3 && (
+        <div className="flex flex-col gap-3">
+          {LEARNING_STYLES.map((style) => (
+            <button
+              key={style.value}
+              type="button"
+              onClick={() => setPreferredLearningStyle(style.value)}
+              aria-pressed={preferredLearningStyle === style.value}
+              className={choiceClass(preferredLearningStyle === style.value, true)}
+            >
+              {style.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-8 flex items-center justify-between gap-3">
+        <div className="flex gap-1">
+          {step > 0 && (
+            <Button variant="ghost" onClick={handleBack}>
+              Retour
+            </Button>
+          )}
+          <Button variant="ghost" onClick={handleSkip} className="font-medium text-slate-500">
+            Plus tard
+          </Button>
+        </div>
+        <Button onClick={handleNext} disabled={!canGoNext || loading} size="lg">
+          {loading && <Spinner />}
+          {loading ? 'Enregistrement…' : step === TOTAL_STEPS - 1 ? 'Terminer' : 'Suivant'}
+        </Button>
+      </div>
+
+      <p className="mt-6 text-note text-slate-500">Tes réponses servent seulement à adapter tes cours.</p>
+    </AuthLayout>
+  )
+}
+
+const QUESTIONS = [
+  { step: 'Ta classe', title: 'Dans quelle classe es-tu ?', subtitle: undefined },
+  { step: 'Tes matières', title: 'Quelles matières travailler avec Paul ?', subtitle: 'Choisis-en une ou plusieurs. Aucune = toutes.' },
+  { step: 'Ton objectif', title: 'Quel est ton objectif ?', subtitle: undefined },
+  { step: 'Ta façon d’apprendre', title: 'Comment préfères-tu apprendre ?', subtitle: undefined },
+]
+
+/** The brand panel: the four questions, the ones answered ticked. */
+function Steps({ current }: { current: number }) {
+  return (
+    <div className="relative max-w-md">
+      <h2 className="text-4xl font-bold leading-tight">
+        Faisons connaissance.
+        <br />
+        <span className="text-teal-300">Quatre questions, une minute.</span>
+      </h2>
+      <ol className="mt-8 space-y-4 text-body">
+        {QUESTIONS.map((q, i) => (
+          <li key={q.step} className={`flex items-center gap-3 ${i === current ? 'font-semibold text-white' : i < current ? 'text-blue-100' : 'text-blue-200/60'}`}>
+            <span
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm ${
+                i < current ? 'bg-teal-400/20 text-teal-300' : i === current ? 'bg-white text-brand' : 'border border-blue-200/30'
+              }`}
+            >
+              {i < current ? <CheckIcon size={14} /> : i + 1}
+            </span>
+            {q.step}
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }

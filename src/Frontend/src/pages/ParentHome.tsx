@@ -4,6 +4,7 @@ import { addChild, Child, listChildren } from '../api/parents'
 import { when } from '../components/home/format'
 import { ChevronRightIcon, PlusIcon } from '../components/icons'
 import { firstName, ParentFrame } from '../components/parent/ParentFrame'
+import { SkeletonList } from '../components/ui'
 
 /**
  * Where a parent arrives: straight to the child when there is one, « Qui veux-tu suivre ? » with a card per child when
@@ -28,11 +29,11 @@ export function ParentHome() {
           Impossible de charger la page. Recharge-la.
         </p>
       )}
-      {!children && !error && <p className="text-slate-500">Chargement…</p>}
+      {!children && !error && <SkeletonList count={2} className="h-24 rounded-2xl" />}
       {children?.length === 0 && <AddChildForm />}
       {children && children.length > 1 && (
         <>
-          <h1 className="text-[28px] font-bold tracking-tight text-slate-900">Qui veux-tu suivre ?</h1>
+          <h1 className="text-display font-bold tracking-tight text-slate-900">Qui veux-tu suivre ?</h1>
           <ul className="mt-6 grid gap-3 sm:grid-cols-2">
             {children.map((c) => (
               <li key={c.id}>
@@ -44,11 +45,11 @@ export function ParentHome() {
                     {firstName(c.name).charAt(0).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[17px] font-semibold text-slate-900">
+                    <span className="block truncate text-lead font-semibold text-slate-900">
                       {firstName(c.name)}
-                      {c.level && <span className="ml-2 text-[14px] font-medium text-slate-500">{c.level}</span>}
+                      {c.level && <span className="ml-2 text-sm font-medium text-slate-500">{c.level}</span>}
                     </span>
-                    <span className="block text-[13px] text-slate-500">
+                    <span className="block text-note text-slate-500">
                       {c.lastActivity ? `Dernière activité : ${when(c.lastActivity)}` : 'Pas encore d’activité'}
                     </span>
                   </span>
@@ -59,7 +60,7 @@ export function ParentHome() {
           </ul>
           <Link
             to="/parent/ajouter"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-slate-600 hover:bg-white hover:text-blue-700"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-600 hover:bg-white hover:text-blue-700"
           >
             <PlusIcon size={16} />
             Ajouter un enfant
@@ -75,7 +76,7 @@ export function ParentAddChild() {
     <ParentFrame>
       <AddChildForm />
       <p className="mt-6 text-center">
-        <Link to="/parent" className="text-[14px] font-medium text-slate-600 hover:text-blue-700">
+        <Link to="/parent" className="text-sm font-medium text-slate-600 hover:text-blue-700">
           Retour
         </Link>
       </p>
@@ -103,8 +104,8 @@ function AddChildForm() {
 
   return (
     <form onSubmit={submit} className="mx-auto mt-6 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h1 className="text-[22px] font-bold text-slate-900">Ajouter un enfant</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-slate-600">
+      <h1 className="text-title font-bold text-slate-900">Ajouter un enfant</h1>
+      <p className="mt-2 text-body leading-relaxed text-slate-600">
         Demande à ton enfant de cliquer sur « Inviter un parent » dans ses Paramètres, puis saisis le code qu’il obtient.
       </p>
       <label htmlFor="code" className="mb-1.5 mt-5 block text-sm font-medium text-slate-700">
@@ -120,10 +121,10 @@ function AddChildForm() {
         spellCheck={false}
         autoFocus
         required
-        className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-center font-mono text-[22px] tracking-[0.15em] text-slate-900 placeholder:text-slate-300 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
+        className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-center font-mono text-title tracking-[0.15em] text-slate-900 placeholder:text-slate-300 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
       />
       {error && (
-        <p className="mt-3 text-[14px] text-red-700" role="alert">
+        <p className="mt-3 text-sm text-red-700" role="alert">
           {error}
         </p>
       )}

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { getMyProfile } from '../api/learnerProfile'
 import { getReferential } from '../api/notions'
 import { getProgress } from '../api/progress'
+import { AppShell } from '../components/AppShell'
 import { GapReminder } from '../components/GapCard'
+import { CardsIcon } from '../components/icons'
+import { ButtonLink, Card, Skeleton, SkeletonList } from '../components/ui'
 import { useAuthStore } from '../store/authStore'
 import { SCHOOL_LEVELS } from '../types/learnerProfile'
 import { masteryColor, masteryLevel, percent, Progress } from '../types/progress'
@@ -73,33 +75,34 @@ export function NotionMap() {
   )
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="bg-gradient-to-r from-blue-800 to-indigo-700 text-white shadow">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Link to="/dashboard" className="text-blue-100 hover:text-white p-2 -ml-2 rounded" aria-label="Retour au tableau de bord">
-            ←
-          </Link>
-          <div className="flex-1">
-            <p className="text-[11px] uppercase tracking-wider text-blue-200">Ma progression</p>
-            <h1 className="text-lg font-semibold">Carte des notions</h1>
-          </div>
-          <Link to="/progress" className="text-sm text-blue-100 hover:text-white">
-            Vue en liste
-          </Link>
-        </div>
-      </header>
-
-      <main className="max-w-5xl mx-auto px-4 py-6 space-y-5">
+    <AppShell
+      title="Carte des notions"
+      subtitle="Ta maîtrise, notion par notion."
+      actions={
+        <ButtonLink to="/programme" variant="secondary">
+          Vue en liste
+        </ButtonLink>
+      }
+    >
+      <div className="space-y-5">
         {failed && (
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-body text-red-700">
             Impossible de charger ta carte. Recharge la page.
-          </div>
+          </p>
         )}
-        {!subjects && !failed && <p className="text-gray-500">Chargement…</p>}
+        {!subjects && !failed && (
+          <>
+            <Skeleton className="h-24 rounded-2xl" />
+            <div className="grid items-start gap-5 lg:grid-cols-[1fr_320px]">
+              <SkeletonList count={3} className="h-40 rounded-2xl" gap="space-y-4" />
+              <Skeleton className="h-24" />
+            </div>
+          </>
+        )}
 
         {subjects && (
           <>
-            <section className="flex flex-wrap items-center gap-4 bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-sm">
+            <Card className="flex flex-wrap items-center gap-4 px-4 py-3">
               <div className="relative h-16 w-16 shrink-0" aria-label={`Maîtrise moyenne : ${percent(average)}`} role="img">
                 <svg viewBox="0 0 36 36" className="h-16 w-16 -rotate-90">
                   <circle cx="18" cy="18" r="15.9" fill="none" stroke="#e2e8f0" strokeWidth="3.5" />
@@ -133,7 +136,7 @@ export function NotionMap() {
                   </li>
                 ))}
               </ul>
-            </section>
+            </Card>
 
             <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Classe">
               {levels.map((l) => (
@@ -146,7 +149,7 @@ export function NotionMap() {
                     setSelectedId(null)
                   }}
                   className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap border ${
-                    l === activeLevel ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-300'
+                    l === activeLevel ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   {levelLabel(l)}
@@ -157,9 +160,9 @@ export function NotionMap() {
             <div className="grid gap-5 lg:grid-cols-[1fr_320px] items-start">
               <div className="space-y-4">
                 {shown.map((chapter) => (
-                  <section key={chapter.id} className="bg-white rounded-xl border border-slate-200 shadow-sm px-4 pt-3 pb-4">
+                  <Card key={chapter.id} className="px-4 pb-4 pt-3">
                     <h2 className="font-semibold text-slate-900">
-                      <span className="block text-[11px] uppercase tracking-wide text-slate-500">
+                      <span className="block text-2xs uppercase tracking-wide text-slate-500">
                         {(subjects?.length ?? 0) > 1 ? `${subjectOf.get(chapter.id)} · ` : ''}Chapitre {chapter.order}
                       </span>
                       {chapter.title}
@@ -196,7 +199,7 @@ export function NotionMap() {
                         )
                       })}
                     </ol>
-                  </section>
+                  </Card>
                 ))}
               </div>
 
@@ -211,7 +214,7 @@ export function NotionMap() {
                     onSelect={setSelectedId}
                   />
                 ) : (
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-white/60 px-4 py-6 text-center text-sm text-slate-500">
+                  <div className="rounded-2xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
                     Choisis une notion sur la carte.
                   </div>
                 )}
@@ -219,8 +222,8 @@ export function NotionMap() {
             </div>
           </>
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   )
 }
 
@@ -241,9 +244,9 @@ function NotionPanel({
 }) {
   const lvl = masteryLevel(score)
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden" aria-label={notion.title}>
+    <Card className="overflow-hidden" aria-label={notion.title}>
       <div className="px-4 py-3 text-white" style={{ background: masteryColor(score) }}>
-        <p className={`text-[11px] uppercase tracking-wide ${score === undefined ? 'text-slate-600' : 'text-white/80'}`}>{chapter.title}</p>
+        <p className={`text-2xs uppercase tracking-wide ${score === undefined ? 'text-slate-600' : 'text-white/80'}`}>{chapter.title}</p>
         <h2 className={`font-semibold leading-snug ${score === undefined ? 'text-slate-800' : ''}`}>{notion.title}</h2>
       </div>
       <div className="px-4 py-3 space-y-3">
@@ -286,20 +289,15 @@ function NotionPanel({
         {(score === undefined || score < 0.75) && <GapReminder notionId={notion.id} />}
 
         <div className="grid gap-2">
-          <Link
-            to={`/cours/n/${notion.id}`}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-blue-700"
-          >
+          <ButtonLink to={`/cours/n/${notion.id}`} size="sm" className="py-2">
             {score === undefined ? 'Découvrir cette notion' : 'Revenir sur ce point'}
-          </Link>
-          <Link
-            to={`/flashcards/${notion.id}`}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-center text-sm font-medium text-slate-800 hover:bg-slate-50"
-          >
-            🃏 Mes flashcards
-          </Link>
+          </ButtonLink>
+          <ButtonLink to={`/flashcards/${notion.id}`} variant="secondary" size="sm" className="py-2">
+            <CardsIcon size={16} />
+            Mes flashcards
+          </ButtonLink>
         </div>
       </div>
-    </section>
+    </Card>
   )
 }

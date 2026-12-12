@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import client from '../../api/client'
 import { useAuthStore } from '../../store/authStore'
 import { LogoutIcon } from '../icons'
+import { Pill } from '../ui'
 
 /** The frame of the parent's pages: the logo, what the page adds next to it (the choice of the child), and logout. */
 export function ParentFrame({ bar, children }: { bar?: ReactNode; children: ReactNode }) {
@@ -25,8 +26,8 @@ export function ParentFrame({ bar, children }: { bar?: ReactNode; children: Reac
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
           <Link to="/parent" className="flex items-center gap-2.5">
             <img src="/logo-mark.png" alt="" width={36} height={36} className="h-9 w-9" />
-            <span className="text-lg font-bold tracking-tight text-[#14285a]">MonProfIA</span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-semibold text-slate-600">Parent</span>
+            <span className="text-lg font-display font-bold tracking-tight text-brand">MonProfIA</span>
+            <Pill tone="slate">Parent</Pill>
           </Link>
           <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">{bar}</div>
           <button

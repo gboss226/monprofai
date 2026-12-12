@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
 import { Timetable } from '../components/planning/Timetable'
 import { StudyPlanPage } from './StudyPlanPage'
+import { buttonClass } from '../components/ui'
 
 /**
  * « Comment je m'organise ? » : everything in one timetable. His classes, his sessions with Paul and his activities
@@ -21,7 +22,7 @@ export function StudyPlanRoute() {
     <AppShell
       title="Plan d’étude"
       actions={
-        <Link to="/planning" className="rounded-lg border border-slate-300 px-4 py-2 text-[15px] text-slate-700 hover:bg-slate-50">
+        <Link to="/planning" className={buttonClass('secondary', 'md')}>
           ← Mon planning
         </Link>
       }

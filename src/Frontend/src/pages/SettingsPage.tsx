@@ -6,9 +6,10 @@ import { AppShell } from '../components/AppShell'
 import { MyParents } from '../components/MyParents'
 import { useAuthStore } from '../store/authStore'
 import { fitToLevel, goalsFor, LEARNING_STYLES, SCHOOL_LEVELS, subjectsFor } from '../types/learnerProfile'
+import { buttonClass } from '../components/ui'
 
 const chip = (on: boolean) =>
-  `rounded-lg border-2 px-3 py-2 text-[15px] font-medium transition ${on ? 'border-blue-700 bg-blue-50 text-blue-800' : 'border-slate-300 text-slate-700 hover:border-slate-400'}`
+  `rounded-lg border-2 px-3 py-2 text-body font-medium transition ${on ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-slate-300 text-slate-700 hover:border-slate-400'}`
 
 /**
  * Paramètres : the answers of the questionnaire (class, subjects, goal, way of learning), which set the programme
@@ -85,11 +86,11 @@ export function SettingsPage() {
   }
 
   return (
-    <AppShell title="Paramètres" subtitle="Ta classe et tes matières décident de ton programme et de la façon dont Paul t’explique.">
+    <AppShell title="Paramètres" subtitle="Ta classe, tes matières et ton compte.">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <form onSubmit={save} className="space-y-6" aria-label="Mon profil">
           <fieldset>
-            <legend className="mb-2 text-[17px] font-semibold text-slate-900">Ma classe</legend>
+            <legend className="mb-2 text-lead font-semibold text-slate-900">Ma classe</legend>
             <div className="flex flex-wrap gap-2">
               {SCHOOL_LEVELS.map((l) => (
                 <button type="button" key={l.value} aria-pressed={level === l.value} onClick={() => chooseLevel(l.value)} className={chip(level === l.value)}>
@@ -100,8 +101,8 @@ export function SettingsPage() {
           </fieldset>
 
           <fieldset>
-            <legend className="mb-1 text-[17px] font-semibold text-slate-900">Mes matières</legend>
-            <p className="mb-2 text-[14px] text-slate-600">Celles que tu travailles avec Paul (aucune = toutes).</p>
+            <legend className="mb-1 text-lead font-semibold text-slate-900">Mes matières</legend>
+            <p className="mb-2 text-sm text-slate-600">Celles que tu travailles avec Paul (aucune = toutes).</p>
             <div className="flex flex-wrap gap-2">
               {subjectsFor(level).map((s) => (
                 <button type="button" key={s} aria-pressed={subjects.includes(s)} onClick={() => toggle(s)} className={chip(subjects.includes(s))}>
@@ -112,7 +113,7 @@ export function SettingsPage() {
           </fieldset>
 
           <fieldset>
-            <legend className="mb-2 text-[17px] font-semibold text-slate-900">Mon objectif</legend>
+            <legend className="mb-2 text-lead font-semibold text-slate-900">Mon objectif</legend>
             <div className="flex flex-wrap gap-2">
               {goalsFor(level).map((g) => (
                 <button type="button" key={g.value} aria-pressed={goal === g.value} onClick={() => { setGoal(g.value); setState('idle') }} className={chip(goal === g.value)}>
@@ -123,7 +124,7 @@ export function SettingsPage() {
           </fieldset>
 
           <fieldset>
-            <legend className="mb-2 text-[17px] font-semibold text-slate-900">Comment Paul m’explique</legend>
+            <legend className="mb-2 text-lead font-semibold text-slate-900">Comment Paul m’explique</legend>
             <div className="flex flex-wrap gap-2">
               {LEARNING_STYLES.map((s) => (
                 <button type="button" key={s.value} aria-pressed={style === s.value} onClick={() => { setStyle(s.value); setState('idle') }} className={chip(style === s.value)}>
@@ -134,16 +135,16 @@ export function SettingsPage() {
           </fieldset>
 
           <div className="flex items-center gap-4">
-            <button type="submit" disabled={state === 'saving'} className="rounded-lg bg-blue-700 px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-blue-800 disabled:opacity-60">
+            <button type="submit" disabled={state === 'saving'} className={buttonClass('primary', 'lg')}>
               {state === 'saving' ? 'Enregistrement…' : 'Enregistrer'}
             </button>
             {state === 'saved' && (
-              <p className="text-[15px] text-emerald-700" role="status">
+              <p className="text-body text-emerald-700" role="status">
                 Enregistré : ton programme suit ta classe et tes matières.
               </p>
             )}
             {error && (
-              <p className="text-[15px] text-red-700" role="alert">
+              <p className="text-body text-red-700" role="alert">
                 {error}
               </p>
             )}
@@ -153,10 +154,10 @@ export function SettingsPage() {
         <div className="space-y-6">
         <MyParents />
         <section aria-labelledby="account-title" className="h-fit rounded-xl border border-slate-200 px-5 py-4">
-          <h2 id="account-title" className="text-[17px] font-semibold text-slate-900">
+          <h2 id="account-title" className="text-lead font-semibold text-slate-900">
             Mon compte
           </h2>
-          <dl className="mt-2 space-y-1 text-[15px]">
+          <dl className="mt-2 space-y-1 text-body">
             <div>
               <dt className="inline text-slate-500">Nom : </dt>
               <dd className="inline text-slate-900">{user?.fullName}</dd>
@@ -166,10 +167,10 @@ export function SettingsPage() {
               <dd className="inline break-all text-slate-900">{user?.email}</dd>
             </div>
           </dl>
-          <p className="mt-3 text-[13px] leading-relaxed text-slate-500">
-            Les cours de tes professeurs que tu joins à une séance ne sont gardés qu’en texte, et sont supprimés avec la séance.
+          <p className="mt-3 text-note leading-relaxed text-slate-500">
+            Les cours de tes profs sont gardés en texte et supprimés avec la séance.
           </p>
-          <button onClick={handleLogout} className="mt-4 rounded-lg border border-slate-300 px-4 py-2 text-[15px] text-slate-800 hover:bg-slate-50">
+          <button onClick={handleLogout} className={buttonClass('secondary', 'md', 'mt-4')}>
             Se déconnecter
           </button>
         </section>

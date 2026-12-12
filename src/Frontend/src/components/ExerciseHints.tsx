@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ExerciseError, unlockHint } from '../api/exercises'
 import { Exercise, ExerciseHint, HINT_TITLES, SOLUTION_LEVEL } from '../types/exercise'
 import { MathMarkdown } from './MathMarkdown'
+import { LockIcon } from './icons'
 
 interface Props {
   exercise: Exercise
@@ -38,12 +39,12 @@ export function ExerciseHints({ exercise, onUnlocked }: Props) {
   const busy = loadingLevel !== null
 
   return (
-    <section className="bg-white rounded-lg border border-gray-200 shadow-sm p-4" aria-labelledby="hints-title">
-      <h2 id="hints-title" className="text-sm font-semibold uppercase tracking-wide text-gray-500 mb-1">
+    <section className="bg-white rounded-lg border border-slate-200 shadow-sm p-4" aria-labelledby="hints-title">
+      <h2 id="hints-title" className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-1">
         Indices
       </h2>
-      <p className="text-sm text-gray-600 mb-3">
-        Bloqué ? Débloque les indices un par un : chacun t'en dit un peu plus que le précédent.
+      <p className="text-sm text-slate-600 mb-3">
+        Bloqué ? Ouvre les indices un par un.
       </p>
 
       {exercise.hints.length > 0 && (
@@ -55,10 +56,10 @@ export function ExerciseHints({ exercise, onUnlocked }: Props) {
                 hint.level === SOLUTION_LEVEL ? 'border-green-200 bg-green-50' : 'border-blue-100 bg-blue-50'
               }`}
             >
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-600 mb-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
                 {hint.level === SOLUTION_LEVEL ? hint.title : `Indice ${hint.level} · ${hint.title}`}
               </p>
-              <div className="relative text-gray-900">
+              <div className="relative text-slate-900">
                 <MathMarkdown content={hint.content} />
               </div>
             </li>
@@ -67,7 +68,7 @@ export function ExerciseHints({ exercise, onUnlocked }: Props) {
       )}
 
       {loadingLevel !== null && (
-        <p className="text-sm text-gray-600 mb-3" role="status">
+        <p className="text-sm text-slate-600 mb-3" role="status">
           {loadingLevel === SOLUTION_LEVEL ? 'Rédaction de la solution…' : `Préparation de l'indice ${loadingLevel}…`}
         </p>
       )}
@@ -87,22 +88,21 @@ export function ExerciseHints({ exercise, onUnlocked }: Props) {
           <button
             onClick={() => setConfirmSolution(true)}
             disabled={busy || exercise.solutionLockedReason !== null}
-            className="h-10 px-4 rounded-full border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-10 px-4 rounded-full border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <span aria-hidden>{exercise.solutionLockedReason ? '🔒 ' : ''}</span>Voir la solution complète
+            {exercise.solutionLockedReason && <LockIcon size={14} className="mr-1.5 inline align-[-2px]" />}Voir la solution complète
           </button>
         )}
       </div>
 
       {!solutionUnlocked && exercise.solutionLockedReason && (
-        <p className="text-xs text-gray-500 mt-2">{exercise.solutionLockedReason}</p>
+        <p className="text-xs text-slate-500 mt-2">{exercise.solutionLockedReason}</p>
       )}
 
       {confirmSolution && (
         <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
           <p className="text-sm text-amber-900 mb-2">
-            Tu es sûr ? Tu apprendras davantage en trouvant toi-même. Tu peux aussi proposer une réponse pour savoir
-            où tu en es.
+            Tu es sûr ? Tu apprendras plus en cherchant encore un peu.
           </p>
           <div className="flex flex-wrap gap-2">
             <button

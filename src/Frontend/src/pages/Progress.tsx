@@ -8,6 +8,8 @@ import { useAuthStore } from '../store/authStore'
 import { SCHOOL_LEVELS } from '../types/learnerProfile'
 import { masteryLevel, percent, Progress as ProgressData } from '../types/progress'
 import { SubjectDto } from '../types/tutor'
+import { BookOpenIcon, CheckCircleIcon } from '../components/icons'
+import { SkeletonList } from '../components/ui'
 
 const levelLabel = (value: string) => SCHOOL_LEVELS.find((l) => l.value === value)?.label ?? value
 const levelRank = (value: string) => SCHOOL_LEVELS.findIndex((l) => l.value === value)
@@ -45,15 +47,15 @@ export function Progress() {
   const finished = progress?.masteries.reduce((sum, m) => sum + m.exercisesCount, 0) ?? 0
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-slate-50">
       <header className="bg-white shadow-sm">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Link to="/dashboard" className="text-gray-500 hover:text-gray-800 p-2 -ml-2 rounded" aria-label="Retour au tableau de bord">
+          <Link to="/dashboard" className="text-slate-500 hover:text-slate-800 p-2 -ml-2 rounded" aria-label="Retour au tableau de bord">
             ←
           </Link>
-          <h1 className="text-lg font-semibold text-gray-900 flex-1">Ma progression</h1>
+          <h1 className="text-lg font-semibold text-slate-900 flex-1">Ma progression</h1>
           <Link to="/carte" className="text-sm font-medium text-blue-700 hover:underline">
-            🗺️ Carte des notions
+            Carte des notions
           </Link>
         </div>
       </header>
@@ -64,7 +66,7 @@ export function Progress() {
             Impossible de charger ta progression. Recharge la page.
           </div>
         )}
-        {!progress && !failed && <p className="text-gray-500">Chargement…</p>}
+        {!progress && !failed && <SkeletonList count={4} className="h-16" />}
 
         {progress && (
           <>
@@ -74,16 +76,16 @@ export function Progress() {
                 { value: worked, label: worked > 1 ? 'notions travaillées' : 'notion travaillée' },
                 { value: mastered, label: mastered > 1 ? 'notions maîtrisées' : 'notion maîtrisée' },
               ].map((stat) => (
-                <div key={stat.label} className="bg-white rounded-lg border border-gray-200 px-3 py-3 text-center">
-                  <p className="text-2xl font-semibold text-gray-900">{stat.value}</p>
-                  <p className="text-xs text-gray-500">{stat.label}</p>
+                <div key={stat.label} className="bg-white rounded-lg border border-slate-200 px-3 py-3 text-center">
+                  <p className="text-2xl font-semibold text-slate-900">{stat.value}</p>
+                  <p className="text-xs text-slate-500">{stat.label}</p>
                 </div>
               ))}
             </section>
 
             {progress.recentResults.length > 0 && (
               <section aria-labelledby="recent-title">
-                <h2 id="recent-title" className="text-sm font-semibold uppercase tracking-wide text-gray-500 mb-2">
+                <h2 id="recent-title" className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-2">
                   Derniers exercices
                 </h2>
                 <ul className="space-y-2">
@@ -93,12 +95,12 @@ export function Progress() {
                       <li key={r.exerciseId}>
                         <Link
                           to={`/exercises/${r.exerciseId}`}
-                          className="flex items-center gap-3 bg-white rounded-lg border border-gray-200 px-4 py-3 hover:border-blue-400"
+                          className="flex items-center gap-3 bg-white rounded-lg border border-slate-200 px-4 py-3 hover:border-blue-400"
                         >
-                          <span aria-hidden className="text-lg">{r.succeeded ? '✅' : '📖'}</span>
+                          {r.succeeded ? <CheckCircleIcon size={20} className="shrink-0 text-emerald-600" /> : <BookOpenIcon size={20} className="shrink-0 text-slate-500" />}
                           <span className="min-w-0 flex-1">
-                            <span className="block font-medium text-gray-900 truncate">{r.notionTitle}</span>
-                            <span className="block text-xs text-gray-500">
+                            <span className="block font-medium text-slate-900 truncate">{r.notionTitle}</span>
+                            <span className="block text-xs text-slate-500">
                               {r.succeeded ? 'Réussi' : 'Solution consultée'} · {r.hintsUsed} indice{r.hintsUsed > 1 ? 's' : ''} ·{' '}
                               {r.attempts} essai{r.attempts > 1 ? 's' : ''} · {formatWhen(r.completedAt)}
                             </span>
@@ -119,10 +121,10 @@ export function Progress() {
             )}
 
             <section aria-labelledby="mastery-title">
-              <h2 id="mastery-title" className="text-sm font-semibold uppercase tracking-wide text-gray-500 mb-2">
+              <h2 id="mastery-title" className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-2">
                 Maîtrise par notion
               </h2>
-              <p className="text-sm text-gray-600 mb-3">
+              <p className="text-sm text-slate-600 mb-3">
                 Ta maîtrise monte quand tu réussis un exercice, d'autant plus que tu as utilisé peu d'indices, et
                 baisse quand tu dois regarder la solution.
               </p>
@@ -135,7 +137,7 @@ export function Progress() {
                     aria-selected={l === activeLevel}
                     onClick={() => setLevel(l)}
                     className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap border ${
-                      l === activeLevel ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-300'
+                      l === activeLevel ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-300'
                     }`}
                   >
                     {levelLabel(l)}
@@ -147,23 +149,23 @@ export function Progress() {
                 {chapters
                   .filter((c) => c.schoolLevel === activeLevel)
                   .map((chapter) => (
-                    <div key={chapter.id} className="bg-white rounded-lg border border-gray-200 shadow-sm">
-                      <h3 className="px-4 pt-3 pb-2 font-medium text-gray-900">
-                        <span className="text-xs uppercase tracking-wide text-gray-500 block">Chapitre {chapter.order}</span>
+                    <div key={chapter.id} className="bg-white rounded-lg border border-slate-200 shadow-sm">
+                      <h3 className="px-4 pt-3 pb-2 font-medium text-slate-900">
+                        <span className="text-xs uppercase tracking-wide text-slate-500 block">Chapitre {chapter.order}</span>
                         {chapter.title}
                       </h3>
-                      <ul className="divide-y divide-gray-100">
+                      <ul className="divide-y divide-slate-100">
                         {chapter.notions.map((notion) => {
                           const mastery = scores.get(notion.id)
                           const lvl = masteryLevel(mastery?.score)
                           return (
                             <li key={notion.id} className="px-4 py-3">
                               <div className="flex items-start justify-between gap-3 mb-1.5">
-                                <span className="text-sm text-gray-900">{notion.title}</span>
+                                <span className="text-sm text-slate-900">{notion.title}</span>
                                 <span className={`text-xs rounded-full px-2 py-0.5 shrink-0 ${lvl.badge}`}>{lvl.label}</span>
                               </div>
                               <div
-                                className="h-2 rounded-full bg-gray-100 overflow-hidden"
+                                className="h-2 rounded-full bg-slate-100 overflow-hidden"
                                 role="meter"
                                 aria-label={`Maîtrise de ${notion.title}`}
                                 aria-valuemin={0}
@@ -172,7 +174,7 @@ export function Progress() {
                               >
                                 <div className={`h-full ${lvl.bar}`} style={{ width: mastery ? percent(mastery.score).replace(' ', '') : '0%' }} />
                               </div>
-                              <p className="flex items-center justify-between gap-2 text-xs text-gray-500 mt-1">
+                              <p className="flex items-center justify-between gap-2 text-xs text-slate-500 mt-1">
                                 <span>
                                   {mastery
                                     ? `${percent(mastery.score)} · ${mastery.exercisesCount} exercice${mastery.exercisesCount > 1 ? 's' : ''}`

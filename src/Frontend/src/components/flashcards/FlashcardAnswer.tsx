@@ -3,7 +3,7 @@ import { checkFlashcardAnswer, FlashcardCheck } from '../../api/flashcards'
 import { MAX_DOCUMENT_BYTES } from '../../api/courseDocuments'
 import { ImageError, prepareImage } from '../../utils/image'
 import { createSpeechServices } from '../../voice/speechServices'
-import { CameraIcon, EraserIcon, MicIcon, PenIcon, UndoIcon } from '../icons'
+import { CameraIcon, EraserIcon, FileIcon, MicIcon, PenIcon, UndoIcon } from '../icons'
 import { HandwritingPad, HandwritingPadHandle } from './HandwritingPad'
 import { PhoneQr } from './PhoneQr'
 
@@ -37,7 +37,7 @@ const SendButton = ({ onClick, disabled, busy }: { onClick: () => void; disabled
     disabled={disabled || busy}
     aria-label={busy ? 'Paul vérifie ta réponse' : 'Envoyer à Paul'}
     title="Envoyer à Paul"
-    className="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-700 text-white shadow-sm hover:bg-blue-800 disabled:opacity-40"
+    className="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-600 text-white shadow-sm hover:bg-blue-700 disabled:opacity-40"
   >
     {busy ? (
       <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />
@@ -82,7 +82,7 @@ export function FlashcardAnswer({ cardId, onChecked }: { cardId: string; onCheck
         setMode(value)
         setError(null)
       }}
-      className={`flex items-center justify-center gap-2 rounded-lg py-2 text-[14px] ${
+      className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm ${
         mode === value ? 'bg-white font-medium text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
       }`}
     >
@@ -106,7 +106,7 @@ export function FlashcardAnswer({ cardId, onChecked }: { cardId: string; onCheck
       </div>
 
       {error && (
-        <p className="mt-2 px-1 text-[13px] text-red-700" role="alert">
+        <p className="mt-2 px-1 text-note text-red-700" role="alert">
           {error}
         </p>
       )}
@@ -178,7 +178,7 @@ function TypedAnswer({
         rows={2}
         placeholder="Explique avec tes mots…"
         aria-label="Ta réponse"
-        className="block w-full resize-none rounded-t-xl border-0 px-3 pt-2.5 text-[15px] placeholder:text-slate-400 focus:outline-none focus:ring-0"
+        className="block w-full resize-none rounded-t-xl border-0 px-3 pt-2.5 text-body placeholder:text-slate-400 focus:outline-none focus:ring-0"
       />
       <div className="flex flex-wrap gap-1.5 px-3 pb-2.5">
         {MATH_KEYS.map((k) => (
@@ -188,7 +188,7 @@ function TypedAnswer({
             title={k.title}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => insert(k.text)}
-            className="min-w-[2.25rem] rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-serif text-[14px] text-slate-700 hover:bg-slate-100"
+            className="min-w-[2.25rem] rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-serif text-sm text-slate-700 hover:bg-slate-100"
           >
             {k.label}
           </button>
@@ -207,7 +207,7 @@ function TypedAnswer({
             <MicIcon size={16} />
           </button>
         )}
-        <span className="hidden text-[12px] text-slate-400 sm:inline">
+        <span className="hidden text-xs text-slate-400 sm:inline">
           {listening ? 'Je t’écoute…' : 'Entrée pour envoyer · Maj + Entrée pour aller à la ligne'}
         </span>
         <SendButton onClick={onSend} disabled={!text.trim()} busy={busy} />
@@ -233,7 +233,7 @@ function HandwrittenAnswer({ busy, onSend }: { busy: boolean; onSend: (blob: Blo
         style={{ backgroundImage: 'radial-gradient(circle, #cbd5e1 1px, transparent 1.2px)', backgroundSize: '18px 18px' }}
       >
         <HandwritingPad ref={pad} tool={tool} onChange={setState} />
-        <span className="pointer-events-none absolute bottom-1.5 right-2 text-[11px] text-slate-400">au stylet, au doigt ou à la souris</span>
+        <span className="pointer-events-none absolute bottom-1.5 right-2 text-2xs text-slate-400">au stylet, au doigt ou à la souris</span>
       </div>
       <div className="flex items-center gap-1 border-t border-slate-100 px-2 py-2">
         <button type="button" onClick={() => setTool('pen')} aria-pressed={tool === 'pen'} aria-label="Stylo" title="Stylo" className={toolButton(tool === 'pen')}>
@@ -245,7 +245,7 @@ function HandwrittenAnswer({ busy, onSend }: { busy: boolean; onSend: (blob: Blo
         <button type="button" onClick={() => pad.current?.undo()} disabled={!state.canUndo} aria-label="Annuler le dernier trait" title="Annuler" className={toolButton(false)}>
           <UndoIcon size={16} />
         </button>
-        <span className="ml-2 text-[12px] text-slate-400">Paul lit ton écriture</span>
+        <span className="ml-2 text-xs text-slate-400">Paul lit ton écriture</span>
         <SendButton onClick={send} disabled={state.empty} busy={busy} />
       </div>
     </div>
@@ -298,12 +298,12 @@ function PhotoAnswer({
             {preview ? (
               <img src={preview} alt="Ta photo" className="max-h-44 rounded-lg object-contain" />
             ) : (
-              <p className="text-[14px] text-slate-700">📄 {file.name}</p>
+              <p className="flex items-center gap-1.5 text-sm text-slate-700"><FileIcon size={15} className="shrink-0" /> {file.name}</p>
             )}
           </div>
           <div className="flex items-center gap-3 border-t border-slate-100 px-3 py-2">
-            <span className="text-[12px] text-slate-500">{file.fromPhone ? 'Reçue de ton téléphone' : 'Prête à envoyer'}</span>
-            <button type="button" onClick={() => setFile(null)} className="text-[12px] text-slate-600 underline">
+            <span className="text-xs text-slate-500">{file.fromPhone ? 'Reçue de ton téléphone' : 'Prête à envoyer'}</span>
+            <button type="button" onClick={() => setFile(null)} className="text-xs text-slate-600 underline">
               Changer
             </button>
             <SendButton onClick={() => onSend(file)} disabled={false} busy={busy} />
@@ -324,8 +324,8 @@ function PhotoAnswer({
           <span className="grid h-10 w-10 place-items-center rounded-full bg-white text-blue-700 shadow-sm">
             <CameraIcon size={18} />
           </span>
-          <p className="mt-3 text-[14px] font-semibold text-slate-900">Glisse la photo de ta copie ici</p>
-          <p className="mt-1 text-[12px] text-slate-600">
+          <p className="mt-3 text-sm font-semibold text-slate-900">Glisse la photo de ta copie ici</p>
+          <p className="mt-1 text-xs text-slate-600">
             ou{' '}
             <button type="button" onClick={() => input.current?.click()} className="text-blue-700 underline">
               choisis un fichier

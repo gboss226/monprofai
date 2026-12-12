@@ -64,7 +64,7 @@ export function ReviewScreen({
             </svg>
           </button>
           <div className="min-w-0 flex-1">
-            <div className="flex items-baseline justify-between gap-3 text-[13px] text-slate-600">
+            <div className="flex items-baseline justify-between gap-3 text-note text-slate-600">
               <span className="truncate">
                 {label} · {card.notionTitle}
               </span>
@@ -73,7 +73,7 @@ export function ReviewScreen({
               </span>
             </div>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={position}>
-              <div className="h-full rounded-full bg-blue-700 transition-[width]" style={{ width: `${(position / total) * 100}%` }} />
+              <div className="h-full rounded-full bg-blue-600 transition-[width]" style={{ width: `${(position / total) * 100}%` }} />
             </div>
           </div>
         </div>
@@ -88,18 +88,18 @@ export function ReviewScreen({
           aria-label={flipped ? 'Carte retournée' : 'Retourner la carte'}
           className={`flex min-h-[18rem] flex-col rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-sm ${flipped ? '' : 'cursor-pointer'}`}
         >
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex items-center justify-between text-xs">
             <span className="font-bold uppercase tracking-wider" style={{ color: color.band }}>
               {KIND_LABELS[card.kind]}
             </span>
             <span className="text-slate-500">{flipped ? 'Réponse' : 'Question'}</span>
           </div>
           <div className={`flashcard-content flex flex-1 flex-col items-center justify-center text-center ${flipped ? 'py-4' : 'py-8'}`}>
-            <div className={flipped ? 'text-[17px] text-slate-600' : 'text-[24px] text-slate-900'}>
+            <div className={flipped ? 'text-lead text-slate-600' : 'text-2xl text-slate-900'}>
               <MathMarkdown content={card.front} />
             </div>
             {flipped && (
-              <div className="mt-4 w-full rounded-xl px-5 py-4 text-[18px]" style={{ background: color.soft, color: color.text }}>
+              <div className="mt-4 w-full rounded-xl px-5 py-4 text-lg" style={{ background: color.soft, color: color.text }}>
                 <MathMarkdown content={card.back} />
               </div>
             )}
@@ -111,7 +111,7 @@ export function ReviewScreen({
             {check && (
               <div className={`rounded-xl border px-4 py-3 ${VERDICTS[check.verdict].box}`} role="status">
                 <p className="font-semibold">{VERDICTS[check.verdict].label}</p>
-                <div className="text-[15px]">
+                <div className="text-body">
                   <MathMarkdown content={check.feedback} />
                 </div>
               </div>
@@ -122,11 +122,11 @@ export function ReviewScreen({
                 <button
                   onClick={() => onAnswer(check.verdict === 'juste')}
                   autoFocus
-                  className="h-11 w-full max-w-xs rounded-lg bg-blue-700 font-semibold text-white shadow-sm hover:bg-blue-800"
+                  className="h-11 w-full max-w-xs rounded-lg bg-blue-600 font-semibold text-white shadow-sm hover:bg-blue-700"
                 >
                   Suivant
                 </button>
-                {check.verdict !== 'juste' && <p className="text-[13px] text-slate-500">Cette carte reviendra pour que tu la revoies.</p>}
+                {check.verdict !== 'juste' && <p className="text-note text-slate-500">Cette carte reviendra pour que tu la revoies.</p>}
               </div>
             ) : (
               <div className="flex justify-center gap-3">
@@ -145,9 +145,9 @@ export function ReviewScreen({
         ) : (
           <>
             <div className="text-center">
-              <button onClick={onFlip} className="inline-flex h-11 w-full max-w-xs items-center justify-center gap-3 rounded-lg bg-blue-700 font-semibold text-white shadow-sm hover:bg-blue-800">
+              <button onClick={onFlip} className="inline-flex h-11 w-full max-w-xs items-center justify-center gap-3 rounded-lg bg-blue-600 font-semibold text-white shadow-sm hover:bg-blue-700">
                 Voir la réponse
-                <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-sans text-[11px] font-normal text-blue-100">Espace</kbd>
+                <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-sans text-2xs font-normal text-blue-100">Espace</kbd>
               </button>
             </div>
             <FlashcardAnswer key={card.id} cardId={card.id} onChecked={onChecked} />

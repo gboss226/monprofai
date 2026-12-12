@@ -17,6 +17,15 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Titles in the round font of the logo (Plus Jakarta Sans); the text stays in the system font. */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+  }
+}
+
 /* Markdown rendered in the tutor chat (Tailwind's preflight removes default element styles). */
 .tutor-markdown {
   line-height: 1.6;

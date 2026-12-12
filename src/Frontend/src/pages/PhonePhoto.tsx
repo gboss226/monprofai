@@ -43,29 +43,29 @@ export function PhonePhoto() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col px-5 py-8">
-      <p className="text-[13px] font-semibold uppercase tracking-wide text-blue-700">MonProfIA</p>
+      <p className="text-note font-semibold uppercase tracking-wide text-blue-700">MonProfIA</p>
       {sent ? (
         <>
-          <h1 className="mt-2 text-[22px] font-semibold text-slate-900">C’est envoyé ✓</h1>
-          <p className="mt-2 text-[15px] text-slate-600">Regarde ton ordinateur : ta photo y est. Envoie-la à Paul pour qu’il corrige.</p>
+          <h1 className="mt-2 text-title font-semibold text-slate-900">C’est envoyé ✓</h1>
+          <p className="mt-2 text-body text-slate-600">Regarde ton ordinateur : ta photo y est. Envoie-la à Paul pour qu’il corrige.</p>
         </>
       ) : (
         <>
-          <h1 className="mt-2 text-[22px] font-semibold text-slate-900">Photo de ta réponse</h1>
-          <p className="mt-1 text-[15px] text-slate-600">Prends ta copie en photo, bien à plat et bien éclairée.</p>
+          <h1 className="mt-2 text-title font-semibold text-slate-900">Photo de ta réponse</h1>
+          <p className="mt-1 text-body text-slate-600">Prends ta copie en photo, bien à plat et bien éclairée.</p>
           {preview && <img src={preview} alt="Ta photo" className="mt-5 max-h-[50vh] w-full rounded-xl border border-slate-200 object-contain" />}
-          <label className={`mt-5 flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl text-[16px] font-semibold ${photo ? 'border border-slate-300 text-slate-800' : 'bg-blue-700 text-white'}`}>
+          <label className={`mt-5 flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl text-base font-semibold ${photo ? 'border border-slate-300 text-slate-800' : 'bg-blue-600 text-white'}`}>
             <CameraIcon size={18} />
             {photo ? 'Reprendre la photo' : 'Prendre la photo'}
             <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => take(e.target.files?.[0])} />
           </label>
           {photo && (
-            <button onClick={send} disabled={sending} className="mt-3 h-12 rounded-xl bg-blue-700 text-[16px] font-semibold text-white disabled:opacity-60">
+            <button onClick={send} disabled={sending} className="mt-3 h-12 rounded-xl bg-blue-600 text-base font-semibold text-white disabled:opacity-60">
               {sending ? 'Envoi…' : 'Envoyer à mon ordinateur'}
             </button>
           )}
           {error && (
-            <p className="mt-3 text-[14px] text-red-700" role="alert">
+            <p className="mt-3 text-sm text-red-700" role="alert">
               {error}
             </p>
           )}

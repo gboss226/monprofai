@@ -93,15 +93,15 @@ export function Reminders() {
     <div className="fixed bottom-4 right-4 z-40 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2" aria-live="polite">
       {shown.map((r) => (
         <div key={r.key} role="status" className="rounded-xl border border-amber-300 bg-white px-4 py-3 shadow-lg">
-          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-amber-700">
+          <p className="flex items-center gap-1.5 text-note font-semibold text-amber-700">
             <BellIcon on className="h-4 w-4" /> Rappel · {inWords(r, new Date())}
           </p>
-          <p className="mt-0.5 text-[15px] font-semibold text-slate-900">{r.event.title}</p>
-          <p className="text-[13px] text-slate-600">
+          <p className="mt-0.5 text-body font-semibold text-slate-900">{r.event.title}</p>
+          <p className="text-note text-slate-600">
             {kindOf(r.event.kind).label} · {hourLabel(r.event.start)}–{hourLabel(r.event.end)}
             {r.event.location ? ` · ${r.event.location}` : ''}
           </p>
-          <div className="mt-2 flex gap-3 text-[14px]">
+          <div className="mt-2 flex gap-3 text-sm">
             {r.event.kind === 'paul' && (
               <button
                 onClick={() => {
@@ -109,7 +109,7 @@ export function Reminders() {
                   const state: { start: CourseStart } = { start: { message: paulSessionMessage(r.event) } }
                   navigate('/cours', { state })
                 }}
-                className="rounded-lg bg-teal-700 px-3 py-1.5 font-semibold text-white"
+                className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700"
               >
                 Commencer avec Paul
               </button>

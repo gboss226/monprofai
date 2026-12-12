@@ -191,7 +191,7 @@ export function StudentSheet({ annotations, onShow, canSend, onActivity, tutorNa
   }
 
   const toolButton = (active: boolean) =>
-    `grid h-9 w-10 place-items-center rounded-lg transition ${active ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-white'} disabled:opacity-40`
+    `grid h-9 w-10 place-items-center rounded-lg transition ${active ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-white'} disabled:opacity-40`
 
   return (
     <section id={id} aria-label="Ma feuille" className="scroll-mt-4 rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -244,7 +244,7 @@ export function StudentSheet({ annotations, onShow, canSend, onActivity, tutorNa
           type="button"
           onClick={() => setWatching((w) => !w)}
           aria-pressed={watching}
-          className="ml-auto inline-flex items-center gap-1.5 text-[13px] text-slate-500 hover:text-slate-800"
+          className="ml-auto inline-flex items-center gap-1.5 text-note text-slate-500 hover:text-slate-800"
           title={watching ? 'Cliquer pour que le prof ne regarde plus automatiquement' : 'Cliquer pour que le prof regarde à chaque pause'}
         >
           {watching ? <EyeIcon size={16} /> : <EyeOffIcon size={16} />}
@@ -258,7 +258,7 @@ export function StudentSheet({ annotations, onShow, canSend, onActivity, tutorNa
           type="button"
           onClick={capture}
           disabled={empty || !canSend}
-          className={`${watchable ? '' : 'ml-auto '}h-10 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-40`}
+          className={`${watchable ? '' : 'ml-auto '}h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-40`}
         >
           {showLabel ?? `Montrer à ${tutorName}`}
         </button>
@@ -276,7 +276,7 @@ export function StudentSheet({ annotations, onShow, canSend, onActivity, tutorNa
           className={`absolute inset-0 h-full w-full touch-none ${tool === 'eraser' ? 'cursor-cell' : 'cursor-crosshair'}`}
           aria-label="Zone où écrire ta réponse"
         />
-        <p className="pointer-events-none absolute bottom-3 left-4 text-[13px] text-slate-500">
+        <p className="pointer-events-none absolute bottom-3 left-4 text-note text-slate-500">
           Écris ton calcul ici, au stylet, à la souris ou au doigt.
         </p>
         <SheetCorrections annotations={annotations.slice(shownFrom)} />

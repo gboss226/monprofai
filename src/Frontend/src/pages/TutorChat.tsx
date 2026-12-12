@@ -9,6 +9,7 @@ import { ExplainableBlocks, notUnderstoodMessage } from '../components/Explainab
 import { BoardAction, isBoardAction, isBoardEmpty, replayBoard } from '../types/board'
 import { SCHOOL_LEVELS } from '../types/learnerProfile'
 import { ChatMessage, NotionContext } from '../types/tutor'
+import { SkeletonList } from '../components/ui'
 
 /** Matches the backend limit (AskTutorQueryValidator). */
 const MAX_MESSAGE_LENGTH = 2000
@@ -202,23 +203,23 @@ export function TutorChat() {
   const level = context ? SCHOOL_LEVELS.find((l) => l.value === context.chapter.schoolLevel)?.label : null
 
   return (
-    <div className="h-[100dvh] flex flex-col bg-gray-50">
+    <div className="h-[100dvh] flex flex-col bg-slate-50">
       <header className="bg-white shadow-sm shrink-0">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
           <Link
             to="/tutor"
-            className="text-gray-500 hover:text-gray-800 p-2 -ml-2 rounded shrink-0"
+            className="text-slate-500 hover:text-slate-800 p-2 -ml-2 rounded shrink-0"
             aria-label="Mes conversations et notions"
           >
             ←
           </Link>
           <div className="min-w-0">
-            <p className="text-xs text-gray-500 truncate">
+            <p className="text-xs text-slate-500 truncate">
               {context ? `${context.subject.name} · ${level} · ${context.chapter.title}` : 'Prof IA'}
             </p>
-            <h1 className="font-semibold text-gray-900 leading-snug line-clamp-2">
+            <h1 className="font-semibold text-slate-900 leading-snug line-clamp-2">
               {context?.notion.title ??
-                (contextError ? 'Introuvable' : loading || notionId ? 'Chargement…' : 'Discussion libre')}
+                (contextError ? 'Introuvable' : loading || notionId ? '…' : 'Discussion libre')}
             </h1>
           </div>
         </div>
@@ -240,12 +241,12 @@ export function TutorChat() {
             </div>
           )}
 
-          {loading && <p className="text-center text-gray-500 py-6">Chargement de la conversation…</p>}
+          {loading && <SkeletonList count={3} className="h-20" />}
 
           {ready && messages.length === 0 && (
             <div className="text-center py-6">
-              <p className="text-gray-700 mb-1">Pose ta question sur cette notion.</p>
-              <p className="text-sm text-gray-500 mb-5">
+              <p className="text-slate-700 mb-1">Pose ta question sur cette notion.</p>
+              <p className="text-sm text-slate-500 mb-5">
                 Ton prof IA t'aide à comprendre et à trouver la réponse par toi-même.
               </p>
               <div className="flex flex-wrap justify-center gap-2">
@@ -253,7 +254,7 @@ export function TutorChat() {
                   <button
                     key={starter}
                     onClick={() => send(starter)}
-                    className="px-4 py-2 rounded-full bg-white border border-gray-300 text-sm text-gray-700 hover:border-blue-400 hover:text-blue-700"
+                    className="px-4 py-2 rounded-full bg-white border border-slate-300 text-sm text-slate-700 hover:border-blue-400 hover:text-blue-700"
                   >
                     {starter}
                   </button>
@@ -275,7 +276,7 @@ export function TutorChat() {
 
       <form
         onSubmit={onSubmit}
-        className="bg-white border-t border-gray-200 shrink-0"
+        className="bg-white border-t border-slate-200 shrink-0"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div className="max-w-3xl mx-auto px-3 sm:px-4 py-3 flex items-end gap-2">
@@ -293,13 +294,13 @@ export function TutorChat() {
             disabled={!ready}
             placeholder="Écris ta question…"
             // text-base (16px) stops iOS from zooming into the field.
-            className="flex-1 resize-none rounded-2xl border border-gray-300 px-4 py-2.5 text-base leading-6 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
+            className="flex-1 resize-none rounded-2xl border border-slate-300 px-4 py-2.5 text-base leading-6 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
           />
           {streaming ? (
             <button
               type="button"
               onClick={() => abortRef.current?.abort()}
-              className="h-11 px-4 rounded-full bg-gray-200 text-gray-800 font-medium hover:bg-gray-300 shrink-0"
+              className="h-11 px-4 rounded-full bg-slate-200 text-slate-800 font-medium hover:bg-slate-300 shrink-0"
             >
               Arrêter
             </button>
@@ -332,12 +333,12 @@ function MessageBubble({ message, onNotUnderstood }: { message: ChatMessage; onN
   const waiting = message.status === 'streaming' && !message.content
   return (
     <div className="flex justify-start">
-      <div className="max-w-[92%] sm:max-w-[85%] min-w-0 bg-white border border-gray-200 text-gray-900 rounded-2xl rounded-bl-md px-4 py-3 shadow-sm">
+      <div className="max-w-[92%] sm:max-w-[85%] min-w-0 bg-white border border-slate-200 text-slate-900 rounded-2xl rounded-bl-md px-4 py-3 shadow-sm">
         {waiting ? (
           <span className="flex items-center gap-1.5 py-1" role="status" aria-label="Le prof IA écrit">
-            <span className="typing-dot w-2 h-2 rounded-full bg-gray-500" />
-            <span className="typing-dot w-2 h-2 rounded-full bg-gray-500" style={{ animationDelay: '0.15s' }} />
-            <span className="typing-dot w-2 h-2 rounded-full bg-gray-500" style={{ animationDelay: '0.3s' }} />
+            <span className="typing-dot w-2 h-2 rounded-full bg-slate-500" />
+            <span className="typing-dot w-2 h-2 rounded-full bg-slate-500" style={{ animationDelay: '0.15s' }} />
+            <span className="typing-dot w-2 h-2 rounded-full bg-slate-500" style={{ animationDelay: '0.3s' }} />
           </span>
         ) : (
           message.content && (
@@ -345,7 +346,7 @@ function MessageBubble({ message, onNotUnderstood }: { message: ChatMessage; onN
           )
         )}
         {message.error && (
-          <p className={`text-sm text-red-700 ${message.content ? 'mt-2 pt-2 border-t border-gray-100' : ''}`}>
+          <p className={`text-sm text-red-700 ${message.content ? 'mt-2 pt-2 border-t border-slate-100' : ''}`}>
             {message.error}
           </p>
         )}

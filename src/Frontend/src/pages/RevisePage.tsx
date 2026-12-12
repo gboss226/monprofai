@@ -6,6 +6,7 @@ import { AppShell } from '../components/AppShell'
 import { CardsIcon, CheckIcon, ChevronRightIcon, TimerIcon } from '../components/icons'
 import { CourseStart } from '../components/home/StartCourseBox'
 import { askForNotifications } from '../components/planning/schedule'
+import { Pill, buttonClass, masteryTone } from '../components/ui'
 
 const TEST_MINUTES = [20, 30, 45, 60]
 const SERIES_SHOWN = 6
@@ -137,7 +138,7 @@ export function RevisePage() {
   }
 
   return (
-    <AppShell title="Réviser" subtitle="Tes flashcards du jour, des séries d’exercices, et un contrôle chronométré pour te tester.">
+    <AppShell title="Réviser" subtitle="Flashcards, exercices et contrôles blancs.">
       {error && (
         <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700" role="alert">
           Une partie de la page n’a pas pu être chargée.
@@ -152,11 +153,11 @@ export function RevisePage() {
               <CardsIcon size={20} />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 id="cards-title" className="flex items-center gap-2 text-[17px] font-semibold text-slate-900">
+              <h2 id="cards-title" className="flex items-center gap-2 text-lead font-semibold text-slate-900">
                 Flashcards du jour
-                {due.length > 0 && <span className="rounded-full bg-orange-500 px-2 py-px text-[12px] font-semibold tabular-nums text-white">{due.length}</span>}
+                {due.length > 0 && <span className="rounded-full bg-orange-500 px-2 py-px text-xs font-semibold tabular-nums text-white">{due.length}</span>}
               </h2>
-              <p className="text-[14px] text-slate-500">
+              <p className="text-sm text-slate-500">
                 {due.length > 0
                   ? `Environ ${cardMinutes} min${overdue > 0 ? ` · ${overdue} en retard` : ''}`
                   : 'Quelques minutes par jour pour ne rien oublier.'}
@@ -172,7 +173,7 @@ export function RevisePage() {
             </div>
           )}
           {cards && due.length === 0 && (
-            <div className="mt-4 flex flex-1 items-center gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-[14px] text-emerald-800">
+            <div className="mt-4 flex flex-1 items-center gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
                 <CheckIcon size={15} strokeWidth={3} />
               </span>
@@ -193,10 +194,10 @@ export function RevisePage() {
                     className="group flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 transition hover:border-orange-300 hover:bg-orange-50/50 focus:outline-none focus-visible:ring-4 focus-visible:ring-orange-500/20"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium text-slate-800">{g.title}</span>
-                      {g.weakest <= 2 && <span className="block text-[12px] text-orange-700">Des cartes encore fragiles</span>}
+                      <span className="block truncate text-body font-medium text-slate-800">{g.title}</span>
+                      {g.weakest <= 2 && <span className="block text-xs text-orange-700">Des cartes encore fragiles</span>}
                     </span>
-                    <span className="whitespace-nowrap rounded-full bg-orange-100 px-2.5 py-0.5 text-[13px] font-semibold tabular-nums text-orange-700">
+                    <span className="whitespace-nowrap rounded-full bg-orange-100 px-2.5 py-0.5 text-note font-semibold tabular-nums text-orange-700">
                       {g.count} carte{g.count > 1 ? 's' : ''}
                     </span>
                     <ChevronRightIcon size={18} className="text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-orange-600" />
@@ -214,11 +215,11 @@ export function RevisePage() {
               <TimerIcon size={20} />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 id="test-title" className="text-[17px] font-semibold text-slate-900">Mode contrôle</h2>
-              <p className="text-[14px] text-slate-500">Un sujet comme en classe, chronométré.</p>
+              <h2 id="test-title" className="text-lead font-semibold text-slate-900">Mode contrôle</h2>
+              <p className="text-sm text-slate-500">Un sujet comme en classe, chronométré.</p>
             </div>
           </div>
-          <ul className="mt-4 space-y-1.5 text-[14px] text-slate-600">
+          <ul className="mt-4 space-y-1.5 text-sm text-slate-600">
             {['Le chrono part quand le sujet est prêt', 'Pas d’indice pendant le temps', 'Paul te prévient à la fin et corrige'].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <CheckIcon size={14} className="shrink-0 text-slate-400" />
@@ -234,19 +235,19 @@ export function RevisePage() {
                 if (chosen?.notions.length) startTest(chosen, minutes)
               }}
             >
-              <label className="block text-[13px] font-medium text-slate-700">
+              <label className="block text-note font-medium text-slate-700">
                 <span className="flex items-center justify-between gap-2">
                   Chapitre
                   {chosen && chosen.id === suggestedChapter?.id && (
-                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                    <Pill tone="blue">
                       {nextTest?.chapter?.id === chosen.id ? 'Celui de ton contrôle' : 'Conseillé'}
-                    </span>
+                    </Pill>
                   )}
                 </span>
                 <select
                   value={chosen?.id ?? ''}
                   onChange={(e) => setChapterId(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[15px] font-normal focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-body font-normal focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
                 >
                   {chapters.map((c) => (
                     <option key={c.id} value={c.id} disabled={c.notions.length === 0}>
@@ -257,7 +258,7 @@ export function RevisePage() {
                 </select>
               </label>
               <fieldset className="mt-3">
-                <legend className="text-[13px] font-medium text-slate-700">Durée</legend>
+                <legend className="text-note font-medium text-slate-700">Durée</legend>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <div className="flex rounded-lg bg-slate-100 p-1" role="radiogroup" aria-label="Durée">
                     {TEST_MINUTES.map((m) => (
@@ -267,7 +268,7 @@ export function RevisePage() {
                         role="radio"
                         aria-checked={minutes === m}
                         onClick={() => setMinutes(m)}
-                        className={`rounded-md px-3 py-1.5 text-[14px] tabular-nums transition ${
+                        className={`rounded-md px-3 py-1.5 text-sm tabular-nums transition ${
                           minutes === m ? 'bg-white font-semibold text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
@@ -278,7 +279,7 @@ export function RevisePage() {
                   <button
                     type="submit"
                     disabled={!chosen?.notions.length}
-                    className="ml-auto flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-[15px] font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50"
+                    className="ml-auto flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-body font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50"
                   >
                     Commencer
                     <ChevronRightIcon size={17} />
@@ -287,7 +288,7 @@ export function RevisePage() {
               </fieldset>
             </form>
           ) : (
-            programme && <p className="mt-4 text-[15px] text-slate-600">Pas encore de programme pour ta classe.</p>
+            programme && <p className="mt-4 text-body text-slate-600">Pas encore de programme pour ta classe.</p>
           )}
         </section>
       </div>
@@ -296,8 +297,8 @@ export function RevisePage() {
       <section aria-labelledby="series-title" className="mt-10">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="series-title" className="text-[19px] font-semibold text-slate-900">Séries d’exercices</h2>
-            <p className="mt-0.5 text-[14px] text-slate-500">Les notions à consolider d’abord. Paul te donne une série, du plus simple au plus complet.</p>
+            <h2 id="series-title" className="text-lg font-semibold text-slate-900">Séries d’exercices</h2>
+            <p className="mt-0.5 text-sm text-slate-500">Les notions fragiles d’abord, du plus simple au plus dur.</p>
           </div>
           {subjects.length > 1 && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Matière">
@@ -309,7 +310,7 @@ export function RevisePage() {
                     setShowAll(false)
                   }}
                   aria-pressed={subjectFilter === s}
-                  className={`rounded-full px-3 py-1 text-[13px] transition ${
+                  className={`rounded-full px-3 py-1 text-note transition ${
                     subjectFilter === s ? 'bg-slate-900 font-semibold text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
@@ -327,7 +328,7 @@ export function RevisePage() {
           </div>
         )}
         {programme && filtered.length === 0 && (
-          <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-[15px] text-emerald-800">Tout est maîtrisé : bravo ! Lance un contrôle pour vérifier.</p>
+          <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-body text-emerald-800">Tout est maîtrisé : bravo ! Lance un contrôle pour vérifier.</p>
         )}
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
           {series.map((n) => {
@@ -344,23 +345,23 @@ export function RevisePage() {
                 >
                   <div className="flex w-full items-start justify-between gap-3">
                     <span className="min-w-0">
-                      <span className="block text-[15px] font-semibold text-slate-900">{n.title}</span>
-                      <span className="mt-0.5 block truncate text-[13px] text-slate-500">
+                      <span className="block text-body font-semibold text-slate-900">{n.title}</span>
+                      <span className="mt-0.5 block truncate text-note text-slate-500">
                         {subjects.length > 1 ? `${n.subject} · ` : ''}
                         {n.chapter}
                       </span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-1">
-                      {forTest && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[12px] font-medium text-red-700">Pour ton contrôle</span>}
-                      <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${level.pill}`}>{level.label}</span>
+                      {forTest && <Pill tone="red">Pour ton contrôle</Pill>}
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${level.pill}`}>{level.label}</span>
                     </span>
                   </div>
                   <div className="mt-auto flex w-full items-center gap-3 pt-4">
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden>
                       <span className={`block h-full rounded-full ${level.bar}`} style={{ width: `${pct}%` }} />
                     </span>
-                    <span className="w-10 text-right text-[13px] tabular-nums text-slate-600">{n.mastery === null ? '—' : `${pct} %`}</span>
-                    <span className="flex items-center gap-0.5 whitespace-nowrap text-[14px] font-semibold text-blue-600 group-hover:text-blue-700">
+                    <span className="w-10 text-right text-note tabular-nums text-slate-600">{n.mastery === null ? '—' : `${pct} %`}</span>
+                    <span className="flex items-center gap-0.5 whitespace-nowrap text-sm font-semibold text-blue-600 group-hover:text-blue-700">
                       Lancer une série
                       <ChevronRightIcon size={16} className="transition group-hover:translate-x-0.5" />
                     </span>
@@ -374,7 +375,7 @@ export function RevisePage() {
           <div className="mt-4 text-center">
             <button
               onClick={() => setShowAll((v) => !v)}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-[14px] font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+              className={buttonClass('secondary', 'sm')}
             >
               {showAll ? 'Afficher moins' : `Voir les ${filtered.length - SERIES_SHOWN} autres notions`}
             </button>
@@ -392,8 +393,4 @@ function rank(mastery: number | null) {
 }
 
 /** Label and colours of a notion's mastery, same thresholds as the mastery bar. */
-function levelOf(mastery: number | null) {
-  if (mastery === null) return { label: 'Nouveau', pill: 'bg-slate-100 text-slate-600', bar: 'bg-slate-300' }
-  if (mastery < 0.4) return { label: 'Fragile', pill: 'bg-amber-50 text-amber-700', bar: 'bg-amber-500' }
-  return { label: 'En cours', pill: 'bg-blue-50 text-blue-700', bar: 'bg-blue-600' }
-}
+const levelOf = (mastery: number | null) => masteryTone(mastery, 'Nouveau')

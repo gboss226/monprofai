@@ -9,28 +9,27 @@ import { subjectChoices } from '../components/planning/EventEditor'
 import { ChapterSupports } from '../components/programme/ChapterSupports'
 import { useAuthStore } from '../store/authStore'
 import { useSubjectStore } from '../store/subjectStore'
+import { Pill, buttonClass, masteryTone } from '../components/ui'
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
 
 /** Colours of a mastery, same thresholds as the rest of the app. */
 function levelOf(mastery: number | null) {
-  if (mastery === null) return { label: 'Pas commencé', text: 'text-slate-400', bar: 'bg-slate-200', badge: 'bg-slate-100 text-slate-500' }
-  if (mastery >= 0.75) return { label: 'Maîtrisé', text: 'text-emerald-700', bar: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-700' }
-  if (mastery >= 0.4) return { label: 'En cours', text: 'text-blue-700', bar: 'bg-blue-600', badge: 'bg-blue-100 text-blue-700' }
-  return { label: 'Fragile', text: 'text-amber-700', bar: 'bg-amber-500', badge: 'bg-amber-100 text-amber-800' }
+  const tone = masteryTone(mastery)
+  return { ...tone, badge: tone.pill }
 }
 
 /** Bar + percentage, or « Pas commencé ». */
 function Mastery({ value, wide = false }: { value: number | null; wide?: boolean }) {
   const level = levelOf(value)
-  if (value === null) return <span className="text-[13px] text-slate-400">Pas commencé</span>
+  if (value === null) return <span className="text-note text-slate-400">Pas commencé</span>
   const pct = Math.round(value * 100)
   return (
     <span className="flex items-center gap-2" title={level.label}>
       <span className={`h-1.5 overflow-hidden rounded-full bg-slate-100 ${wide ? 'w-28' : 'w-20'}`} aria-hidden>
         <span className={`block h-full rounded-full ${level.bar}`} style={{ width: `${Math.max(pct, 3)}%` }} />
       </span>
-      <span className={`w-10 text-right text-[13px] font-medium tabular-nums ${level.text}`}>{pct} %</span>
+      <span className={`w-10 text-right text-note font-medium tabular-nums ${level.text}`}>{pct} %</span>
     </span>
   )
 }
@@ -39,7 +38,7 @@ function Mastery({ value, wide = false }: { value: number | null; wide?: boolean
 function Facts({ items }: { items: (string | false)[] }) {
   const shown = items.filter(Boolean) as string[]
   if (shown.length === 0) return null
-  return <span className="text-[13px] text-slate-500">{shown.join(' · ')}</span>
+  return <span className="text-note text-slate-500">{shown.join(' · ')}</span>
 }
 
 /**
@@ -122,7 +121,7 @@ export function ProgrammePage() {
                 setSubject(name)
                 setOpen(null)
               }}
-              className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-[15px] transition ${
+              className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-body transition ${
                 name === active ? 'border-blue-600 font-semibold text-blue-700' : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900'
               }`}
             >
@@ -167,8 +166,8 @@ export function ProgrammePage() {
                 <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-600">
                   <BookIcon size={20} />
                 </span>
-                <p className="mt-3 text-[15px] font-semibold text-slate-900">Pas encore de chapitre en {active}</p>
-                <p className="mt-1 text-[14px] text-slate-600">Ajoute celui que fait ton professeur : Paul s’appuiera sur son cours.</p>
+                <p className="mt-3 text-body font-semibold text-slate-900">Pas encore de chapitre en {active}</p>
+                <p className="mt-1 text-sm text-slate-600">Ajoute celui que fait ton professeur : Paul s’appuiera sur son cours.</p>
               </li>
             )}
           </ul>
@@ -212,13 +211,13 @@ function ChapterRow({
       aria-expanded={open}
       className="flex w-full items-center gap-3 px-3 py-3 text-left sm:gap-4 sm:px-4"
     >
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[14px] font-bold tabular-nums ${level.badge}`}>
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold tabular-nums ${level.badge}`}>
         {number}
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className="truncate text-[15px] font-semibold text-slate-900">{title}</span>
-          {mine && <span className="shrink-0 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700">Ajouté par toi</span>}
+          <span className="truncate text-body font-semibold text-slate-900">{title}</span>
+          {mine && <Pill tone="violet">Ajouté par toi</Pill>}
         </span>
         <span className="block sm:hidden">
           <Facts items={facts} />
@@ -228,7 +227,7 @@ function ChapterRow({
         <Facts items={facts} />
       </span>
       {!!due && (
-        <span className="hidden shrink-0 items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-[12px] font-semibold text-orange-700 sm:flex" title={`${plural(due, 'carte')} à revoir`}>
+        <span className="hidden shrink-0 items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700 sm:flex" title={`${plural(due, 'carte')} à revoir`}>
           <CardsIcon size={12} />
           {due}
         </span>
@@ -277,37 +276,37 @@ function ChapterItem({
             <Mastery value={c.mastery} wide />
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link to={`/programme/${c.id}`} className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-[14px] font-semibold text-white shadow-sm hover:bg-blue-700">
+            <Link to={`/programme/${c.id}`} className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">
               <BookIcon size={16} />
               Ouvrir le chapitre
             </Link>
             <Link
               to={`/diagnostic?chapitre=${c.id}`}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-[14px] font-medium text-slate-700 hover:bg-slate-50"
+              className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               <SparkIcon size={16} className="text-slate-500" />
               Diagnostic du chapitre
             </Link>
           </div>
-          <p className="mt-1.5 text-[13px] text-slate-500">Fiche de cours, exercices et flashcards du chapitre.</p>
+          <p className="mt-1.5 text-note text-slate-500">Fiche de cours, exercices et flashcards du chapitre.</p>
 
-          <h3 className="mb-2 mt-5 text-[12px] font-semibold uppercase tracking-wide text-slate-500">Notions</h3>
+          <h3 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-slate-500">Notions</h3>
           <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
             {c.notions.map((n) => (
               <li key={n.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5">
-                <span className="min-w-0 flex-1 text-[15px] text-slate-800">{n.title}</span>
+                <span className="min-w-0 flex-1 text-body text-slate-800">{n.title}</span>
                 <Mastery value={n.mastery} />
                 <span className="flex items-center gap-1.5">
                   <Link
                     to={`/flashcards/${n.id}`}
-                    className={`flex items-center gap-1 rounded-md px-2 py-1 text-[13px] font-medium ${
+                    className={`flex items-center gap-1 rounded-md px-2 py-1 text-note font-medium ${
                       n.flashcardsDue ? 'bg-orange-50 text-orange-700 hover:bg-orange-100' : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
                     <CardsIcon size={14} />
                     Cartes{n.flashcardsDue ? ` · ${n.flashcardsDue}` : ''}
                   </Link>
-                  <Link to={`/cours/n/${n.id}`} className="rounded-md bg-blue-50 px-2.5 py-1 text-[13px] font-semibold text-blue-700 hover:bg-blue-100">
+                  <Link to={`/cours/n/${n.id}`} className="rounded-md bg-blue-50 px-2.5 py-1 text-note font-semibold text-blue-700 hover:bg-blue-100">
                     Travailler
                   </Link>
                 </span>
@@ -359,12 +358,12 @@ function OwnChapterItem({
             target={{ studentChapterId: c.id }}
             onChange={onDocuments}
             before={
-              <Link to={`/cours?chapitre=${c.id}`} className="rounded-lg bg-blue-600 px-3.5 py-2 text-[14px] font-semibold text-white shadow-sm hover:bg-blue-700">
+              <Link to={`/cours?chapitre=${c.id}`} className={buttonClass('primary', 'sm')}>
                 Démarrer le cours
               </Link>
             }
             after={
-              <button type="button" onClick={onRemove} className="rounded-lg px-2 py-1 text-[14px] text-red-600 hover:bg-red-50">
+              <button type="button" onClick={onRemove} className="rounded-lg px-2 py-1 text-sm text-red-600 hover:bg-red-50">
                 Supprimer le chapitre
               </button>
             }
@@ -402,11 +401,11 @@ function SubjectSummary({ chapters, subject, diagnostic }: { chapters: Programme
             strokeDasharray={`${(C * pct) / 100} ${C}`}
           />
         </svg>
-        <span className="absolute inset-0 flex items-center justify-center text-[15px] font-bold tabular-nums text-slate-900">{pct}%</span>
+        <span className="absolute inset-0 flex items-center justify-center text-body font-bold tabular-nums text-slate-900">{pct}%</span>
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[17px] font-semibold text-slate-900">Ta progression en {subject}</p>
-        <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-slate-600">
+        <p className="text-lead font-semibold text-slate-900">Ta progression en {subject}</p>
+        <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
           <span>
             <strong className="font-semibold text-slate-900">{started.length}</strong>/{chapters.length} chapitres commencés
           </span>
@@ -422,7 +421,7 @@ function SubjectSummary({ chapters, subject, diagnostic }: { chapters: Programme
       </div>
       <Link
         to={diagnostic}
-        className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-[14px] font-medium text-slate-800 shadow-sm hover:bg-slate-50"
+        className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 shadow-sm hover:bg-slate-50"
       >
         <SparkIcon size={16} className="text-blue-600" />
         Faire le diagnostic
@@ -458,7 +457,7 @@ function AddChapter({ subject, onAdded }: { subject: string; onAdded: (chapter: 
       <button
         type="button"
         onClick={() => setEditing(true)}
-        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 py-3 text-[15px] font-medium text-slate-600 transition hover:border-blue-400 hover:bg-blue-50/50 hover:text-blue-700"
+        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 py-3 text-body font-medium text-slate-600 transition hover:border-blue-400 hover:bg-blue-50/50 hover:text-blue-700"
       >
         <PlusIcon size={17} />
         Ajouter un chapitre
@@ -476,21 +475,21 @@ function AddChapter({ subject, onAdded }: { subject: string; onAdded: (chapter: 
           onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
           placeholder="Titre du chapitre"
           aria-label="Titre du chapitre"
-          className="min-w-[14rem] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-[15px] placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
+          className="min-w-[14rem] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-body placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15"
         />
         <button
           type="submit"
           disabled={busy || !title.trim()}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-[15px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass('primary', 'md')}
         >
           Ajouter
         </button>
-        <button type="button" onClick={() => setEditing(false)} className="rounded-lg px-3 py-2 text-[15px] text-slate-600 hover:bg-slate-100">
+        <button type="button" onClick={() => setEditing(false)} className="rounded-lg px-3 py-2 text-body text-slate-600 hover:bg-slate-100">
           Annuler
         </button>
       </div>
       {error && (
-        <p className="mt-2 text-[14px] text-red-700" role="alert">
+        <p className="mt-2 text-sm text-red-700" role="alert">
           {error}
         </p>
       )}
