@@ -51,6 +51,8 @@ public class AuthService : IAuthService
             issuer: _jwtIssuer,
             audience: _jwtAudience,
             claims: claims,
+            // The issue time: sessions closed by the admin after it are refused (see SessionsRevokedAt).
+            notBefore: DateTime.UtcNow,
             expires: DateTime.UtcNow.Add(expiresIn),
             signingCredentials: credentials);
 

@@ -10,6 +10,12 @@ public class User
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
+
+    /// <summary>
+    /// Sessions opened before this time no longer work (password changed by the admin, account deactivated, « déconnecter
+    /// partout »). Null: none was ever revoked.
+    /// </summary>
+    public DateTime? SessionsRevokedAt { get; set; }
 }
 
 public enum UserRole

@@ -549,7 +549,26 @@ La commande peut être relancée autant de fois que voulu : elle ne crée pas de
 
 > Le seed refuse de tourner hors de l'environnement `Development`, car ces comptes ont un mot de passe public.
 
-## 📊 Statistiques (administrateur)
+## 📊 Espace administrateur
+
+Réservé aux comptes actifs ayant le rôle Admin. Trois pages : **Statistiques** (`/admin`), **Comptes** (`/admin/comptes`) et **Journal** (`/admin/journal`).
+
+### Comptes
+
+- **Liste** de tous les comptes, avec recherche par nom ou email, filtre par rôle et par statut, et pour chacun sa dernière activité, ses messages et le coût de l'IA sur 30 jours.
+- **Fiche d'un compte** : activité (séances, messages, exercices, flashcards, coût de l'IA), matières, parents ou enfants liés, titres des dernières séances (jamais leur contenu), et l'historique des actions des admins sur ce compte.
+- **Actions** :
+  - modifier le nom et l'email (l'email doit rester unique) ;
+  - définir un nouveau mot de passe, ou en générer un provisoire, affiché une seule fois ;
+  - désactiver (plus de connexion possible, rien n'est effacé) puis réactiver ;
+  - déconnecter partout ;
+  - supprimer définitivement le compte et toutes ses données, en retapant son email pour confirmer ;
+  - créer un compte élève ou parent (l'élève remplira le questionnaire à sa première connexion).
+- **Les sessions suivent immédiatement** : un nouveau mot de passe, une désactivation, « déconnecter partout » ou une suppression coupent les sessions ouvertes du compte dès la requête suivante (le serveur vérifie le compte à chaque requête).
+- **Garde-fou** : un admin ne peut ni désactiver ni supprimer son propre compte, il reste donc toujours au moins un admin.
+- **Journal** : chaque action est enregistrée (table `AdminAuditEntries`) avec l'admin, la date et le détail ; jamais de mot de passe. Une entrée reste même après la suppression du compte.
+
+### Statistiques
 
 La page `/admin` montre, sur les 30 derniers jours : les élèves actifs (au moins un message à Paul), les séances par jour (une conversation travaillée ce jour-là), et le coût de l'IA par jour et par modèle.
 

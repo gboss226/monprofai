@@ -29,6 +29,9 @@ const TITLES: [RegExp, string][] = [
   [/^\/parent\/[^/]+\/seances/, 'Séances · Suivi'],
   [/^\/parent\/[^/]+/, 'Suivi'],
   [/^\/parent/, 'Espace parent'],
+  [/^\/admin\/comptes\/[^/]+/, 'Compte · Admin'],
+  [/^\/admin\/comptes/, 'Comptes · Admin'],
+  [/^\/admin\/journal/, 'Journal · Admin'],
   [/^\/admin/, 'Statistiques'],
 ]
 

@@ -29,6 +29,9 @@ const DiagnosticPage = lazy(() => import('./pages/DiagnosticPage').then((m) => (
 const ParentHome = lazy(() => import('./pages/ParentHome').then((m) => ({ default: m.ParentHome })))
 const ParentAddChild = lazy(() => import('./pages/ParentHome').then((m) => ({ default: m.ParentAddChild })))
 const AdminStats = lazy(() => import('./pages/AdminStats').then((m) => ({ default: m.AdminStats })))
+const AdminUsers = lazy(() => import('./pages/AdminUsers').then((m) => ({ default: m.AdminUsers })))
+const AdminUser = lazy(() => import('./pages/AdminUser').then((m) => ({ default: m.AdminUser })))
+const AdminJournal = lazy(() => import('./pages/AdminJournal').then((m) => ({ default: m.AdminJournal })))
 const ParentChild = lazy(() => import('./pages/ParentChild').then((m) => ({ default: m.ParentChild })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 
@@ -159,17 +162,25 @@ function App() {
             </ProtectedRoute>
           }
         />
-        {/* The administrator: is the app used, and what the AI costs. */}
-        <Route
-          path="/admin"
-          element={
-            <ProtectedRoute admin>
-              <Suspense fallback={loading}>
-                <AdminStats />
-              </Suspense>
-            </ProtectedRoute>
-          }
-        />
+        {/* The administrator: is the app used, what the AI costs, and the accounts. */}
+        {(
+          [
+            ['/admin', <AdminStats />],
+            ['/admin/comptes', <AdminUsers />],
+            ['/admin/comptes/:id', <AdminUser />],
+            ['/admin/journal', <AdminJournal />],
+          ] as const
+        ).map(([path, page]) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <ProtectedRoute admin>
+                <Suspense fallback={loading}>{page}</Suspense>
+              </ProtectedRoute>
+            }
+          />
+        ))}
         {/* The parents' space: the children they follow, read only. */}
         {(
           [
