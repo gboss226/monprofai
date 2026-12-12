@@ -6,6 +6,7 @@ import { Dashboard } from './pages/Dashboard'
 import { Onboarding } from './pages/Onboarding'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { SubjectPicker } from './pages/SubjectPicker'
+import { Landing } from './pages/Landing'
 import { PageTitle } from './utils/PageTitle'
 import { TutorPicker } from './pages/TutorPicker'
 import { Reminders } from './components/planning/Reminders'
@@ -201,7 +202,8 @@ function App() {
             }
           />
         ))}
-        <Route path="/" element={<Navigate to="/matiere" replace />} />
+        {/* Public home page; a logged-in visitor is sent on to their own space. */}
+        <Route path="/" element={<Landing />} />
       </Routes>
     </Router>
   )

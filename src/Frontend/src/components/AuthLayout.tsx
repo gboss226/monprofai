@@ -1,4 +1,5 @@
 import { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { CheckIcon } from './icons'
 
 const BENEFITS = [
@@ -59,13 +60,15 @@ export function AuthLayout({
       <main className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8">
         <div className={`w-full ${width}`}>
           <div className={`mb-8 ${panel ? 'text-left' : 'text-center'}`}>
-            <img
-              src="/logo.webp"
-              alt="MonProfIA"
-              width={512}
-              height={502}
-              className={panel ? 'mb-6 h-auto w-24 lg:hidden' : 'mx-auto mb-6 h-auto w-36 sm:w-40'}
-            />
+            <Link to="/" aria-label="MonProfIA, retour à l’accueil" className={panel ? 'lg:hidden' : ''}>
+              <img
+                src="/logo.webp"
+                alt="MonProfIA"
+                width={512}
+                height={502}
+                className={`transition hover:scale-105 ${panel ? 'mb-6 h-auto w-24' : 'mx-auto mb-6 h-auto w-36 sm:w-40'}`}
+              />
+            </Link>
             <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
             {subtitle && <p className="mt-2 text-body text-slate-500">{subtitle}</p>}
           </div>

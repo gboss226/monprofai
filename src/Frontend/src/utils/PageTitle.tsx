@@ -5,6 +5,7 @@ const APP = 'MonProfIA'
 
 /** The name of each page in the browser tab, by path (first match wins). */
 const TITLES: [RegExp, string][] = [
+  [/^\/$/, 'Ton prof particulier IA'],
   [/^\/login/, 'Connexion'],
   [/^\/register/, 'Inscription'],
   [/^\/onboarding/, 'Bienvenue'],

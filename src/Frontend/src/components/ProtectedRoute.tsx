@@ -13,6 +13,11 @@ interface Props {
 type Space = 'student' | 'parent' | 'admin'
 const HOME: Record<Space, string> = { student: '/matiere', parent: '/parent', admin: '/admin' }
 
+/** The first page of an account's own space, from its role. */
+export function homePath(role?: string) {
+  return HOME[role === 'Parent' ? 'parent' : role === 'Admin' ? 'admin' : 'student']
+}
+
 export function ProtectedRoute({ children, parent = false, admin = false }: Props) {
   const role = useAuthStore((state) => state.user?.role)
   const status = useAuthStore((state) => state.status)
