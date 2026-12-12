@@ -6,6 +6,7 @@ import { Dashboard } from './pages/Dashboard'
 import { Onboarding } from './pages/Onboarding'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { SubjectPicker } from './pages/SubjectPicker'
+import { PageTitle } from './utils/PageTitle'
 import { TutorPicker } from './pages/TutorPicker'
 import { Reminders } from './components/planning/Reminders'
 import { PageSkeleton } from './components/ui'
@@ -35,6 +36,7 @@ const loading = <PageSkeleton />
 function App() {
   return (
     <Router>
+      <PageTitle />
       {/* The bells of the timetable ring on every page. */}
       <Reminders />
       <Routes>
