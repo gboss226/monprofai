@@ -46,7 +46,7 @@ public sealed class DevDataSeeder
         var (subjects, chapters, notionsByKey, notionsCreated) = await SeedReferentialAsync(cancellationToken);
         var prerequisites = await SeedPrerequisitesAsync(notionsByKey, cancellationToken);
         var (users, profiles, masteries) = await SeedStudentsAsync(notionsByKey, cancellationToken);
-        var parents = await SeedParentsAsync(cancellationToken);
+        var parents = await SeedParentsAsync(cancellationToken) + await SeedAdminAsync(cancellationToken);
 
         if (transaction is not null)
             await transaction.CommitAsync(cancellationToken);
@@ -171,6 +171,22 @@ public sealed class DevDataSeeder
 
         await _db.SaveChangesAsync(cancellationToken);
         return created;
+    }
+
+    /// <returns>1 when the admin account was created.</returns>
+    private async Task<int> SeedAdminAsync(CancellationToken cancellationToken)
+    {
+        var admin = await _db.Users.SingleOrDefaultAsync(u => u.Email == DevSeedData.AdminEmail, cancellationToken);
+        var created = admin is null;
+        admin ??= _db.Users.Add(new User
+        {
+            Email = DevSeedData.AdminEmail, CreatedAt = DateTime.UtcNow, PasswordHash = _authService.HashPassword(DevSeedData.StudentPassword),
+        }).Entity;
+        admin.FullName = "Admin MonProfIA";
+        admin.Role = UserRole.Admin;
+        admin.IsActive = true;
+        await _db.SaveChangesAsync(cancellationToken);
+        return created ? 1 : 0;
     }
 
     /// <returns>Accounts and links created.</returns>

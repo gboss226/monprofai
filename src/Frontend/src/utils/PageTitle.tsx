@@ -29,6 +29,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/parent\/[^/]+\/seances/, 'Séances · Suivi'],
   [/^\/parent\/[^/]+/, 'Suivi'],
   [/^\/parent/, 'Espace parent'],
+  [/^\/admin/, 'Statistiques'],
 ]
 
 /** « Réviser · MonProfIA » in the browser tab, following the page. */

@@ -18,14 +18,18 @@ public sealed class AnthropicChatService : IAiChatService
     private readonly AnthropicClient? _client;
     private readonly AiOptions _options;
     private readonly ILogger<AnthropicChatService> _logger;
+    private readonly IAiUsageRecorder _usage;
 
     /// <param name="apiKey">Value of AI_API_KEY. When empty, every call fails with <see cref="AiErrorKind.NotConfigured"/>.</param>
     /// <param name="httpClient">Optional, for tests: lets them answer in place of the real API.</param>
+    /// <param name="usage">Keeps the tokens of each answer, for the administrator's statistics.</param>
     public AnthropicChatService(
-        string? apiKey, AiOptions options, ILogger<AnthropicChatService> logger, HttpClient? httpClient = null)
+        string? apiKey, AiOptions options, ILogger<AnthropicChatService> logger, HttpClient? httpClient = null,
+        IAiUsageRecorder? usage = null)
     {
         _options = options;
         _logger = logger;
+        _usage = usage ?? NullAiUsageRecorder.Instance;
         if (string.IsNullOrWhiteSpace(apiKey))
             return;
 
@@ -73,6 +77,7 @@ public sealed class AnthropicChatService : IAiChatService
 
         var producedText = false;
         string? stopReason = null;
+        var tokens = new UsageCounter(_options.Model);
         while (true)
         {
             BetaRawMessageStreamEvent streamEvent;
@@ -87,6 +92,7 @@ public sealed class AnthropicChatService : IAiChatService
                 throw Translate(ex);
             }
 
+            tokens.Read(streamEvent);
             if (streamEvent.TryPickContentBlockDelta(out var blockDelta) &&
                 blockDelta.Delta.TryPickText(out var text) &&
                 text.Text.Length > 0)
@@ -99,6 +105,8 @@ public sealed class AnthropicChatService : IAiChatService
                 stopReason = reason.Raw().ToString();
             }
         }
+
+        await _usage.RecordAsync(tokens.ToRecord());
 
         if (string.Equals(stopReason, "refusal", StringComparison.OrdinalIgnoreCase))
         {
@@ -153,6 +161,7 @@ public sealed class AnthropicChatService : IAiChatService
             var blocks = new SortedDictionary<long, StreamedBlock>();
             var toolResults = new List<BetaContentBlockParam>();
             string? stopReason = null;
+            var tokens = new UsageCounter(_options.Model);
 
             while (true)
             {
@@ -168,6 +177,7 @@ public sealed class AnthropicChatService : IAiChatService
                     throw Translate(ex);
                 }
 
+                tokens.Read(streamEvent);
                 if (streamEvent.TryPickContentBlockStart(out var start))
                 {
                     blocks[start.Index] = StreamedBlock.From(start.ContentBlock);
@@ -212,6 +222,8 @@ public sealed class AnthropicChatService : IAiChatService
                 }
             }
 
+            await _usage.RecordAsync(tokens.ToRecord());
+
             if (string.Equals(stopReason, "refusal", StringComparison.OrdinalIgnoreCase))
             {
                 _logger.LogWarning("AI model refused to answer");
@@ -230,6 +242,39 @@ public sealed class AnthropicChatService : IAiChatService
             _logger.LogWarning("AI agent produced neither text nor tool call");
             throw new AiServiceException(AiErrorKind.InvalidResponse);
         }
+    }
+
+    /// <summary>The tokens of one model call, from its stream: input on message start, output on the last delta.</summary>
+    private sealed class UsageCounter(string model)
+    {
+        private string _model = model;
+        private long _input, _cacheRead, _cacheWrite, _output;
+
+        public void Read(BetaRawMessageStreamEvent streamEvent)
+        {
+            if (streamEvent.TryPickStart(out var start))
+            {
+                var message = start.Message;
+                if (message.Model.Raw().ToString() is { Length: > 0 } answered)
+                    _model = answered;
+                _input = message.Usage.InputTokens;
+                _cacheRead = message.Usage.CacheReadInputTokens ?? 0;
+                _cacheWrite = message.Usage.CacheCreationInputTokens ?? 0;
+                _output = message.Usage.OutputTokens;
+            }
+            else if (streamEvent.TryPickDelta(out var delta))
+            {
+                // Counts on message_delta are cumulative for the whole message.
+                var usage = delta.Usage;
+                _output = Math.Max(_output, usage.OutputTokens);
+                _input = Math.Max(_input, usage.InputTokens ?? 0);
+                _cacheRead = Math.Max(_cacheRead, usage.CacheReadInputTokens ?? 0);
+                _cacheWrite = Math.Max(_cacheWrite, usage.CacheCreationInputTokens ?? 0);
+            }
+        }
+
+        public AiUsageRecord ToRecord() =>
+            new("anthropic", _model, Domain.Entities.AiUsageKind.Chat, _input, _cacheRead, _cacheWrite, _output);
     }
 
     private static BetaToolUnion ToToolParam(AiTool tool)

@@ -5,8 +5,21 @@ import { useAuthStore } from '../../store/authStore'
 import { LogoutIcon } from '../icons'
 import { Pill } from '../ui'
 
-/** The frame of the parent's pages: the logo, what the page adds next to it (the choice of the child), and logout. */
-export function ParentFrame({ bar, children }: { bar?: ReactNode; children: ReactNode }) {
+/**
+ * The frame of the parent's pages (and of the admin's): the logo, what the page adds next to it (the choice of the
+ * child), and logout.
+ */
+export function ParentFrame({
+  bar,
+  children,
+  home = '/parent',
+  label = 'Parent',
+}: {
+  bar?: ReactNode
+  children: ReactNode
+  home?: string
+  label?: string
+}) {
   const logout = useAuthStore((s) => s.logout)
   const navigate = useNavigate()
 
@@ -24,10 +37,10 @@ export function ParentFrame({ bar, children }: { bar?: ReactNode; children: Reac
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
-          <Link to="/parent" className="flex items-center gap-2.5">
+          <Link to={home} className="flex items-center gap-2.5">
             <img src="/logo-mark.png" alt="" width={36} height={36} className="h-9 w-9" />
             <span className="text-lg font-display font-bold tracking-tight text-brand">MonProfIA</span>
-            <Pill tone="slate">Parent</Pill>
+            <Pill tone="slate">{label}</Pill>
           </Link>
           <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">{bar}</div>
           <button

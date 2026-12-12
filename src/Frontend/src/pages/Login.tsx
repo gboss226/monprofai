@@ -37,6 +37,10 @@ export function Login() {
         navigate('/parent')
         return
       }
+      if (response.data.user.role === 'Admin') {
+        navigate('/admin')
+        return
+      }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Connexion échouée')
       setLoading(false)

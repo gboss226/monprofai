@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using MonProfAI.Application.Interfaces;
+using MonProfAI.Application.UseCases.Admin;
 using MonProfAI.Infrastructure.Ai;
 
 namespace MonProfAI.Api.Ai;
@@ -18,6 +19,12 @@ public static class AiSetup
         var options = configuration.GetSection(AiOptions.SectionName).Get<AiOptions>() ?? new AiOptions();
         services.AddSingleton(options);
 
+        // What each call uses and costs, for the administrator's statistics.
+        var prices = configuration.GetSection(AiPrices.SectionName).Get<Dictionary<string, ModelPrice>>();
+        services.AddSingleton(new AiPrices(prices));
+        services.AddHttpContextAccessor();
+        services.AddSingleton<IAiUsageRecorder, AiUsageRecorder>();
+
         // Keys stay on the server: environment variable first, then the git-ignored .env file.
         string? Read(string variable) => configuration[variable] ?? DotEnvFile.ReadValue(contentRootPath, variable);
 
@@ -30,14 +37,16 @@ public static class AiSetup
             {
                 var apiKey = Read(AiOptions.ApiKeyVariable);
                 services.AddSingleton<IAiChatService>(sp => new AnthropicChatService(
-                    apiKey, options, sp.GetRequiredService<ILogger<AnthropicChatService>>()));
+                    apiKey, options, sp.GetRequiredService<ILogger<AnthropicChatService>>(),
+                    usage: sp.GetRequiredService<IAiUsageRecorder>()));
                 break;
             }
             case "openai":
             {
                 var apiKey = Read(AiOptions.OpenAiKeyVariable);
                 services.AddSingleton<IAiChatService>(sp => new OpenAiChatService(
-                    apiKey, options, sp.GetRequiredService<ILogger<OpenAiChatService>>()));
+                    apiKey, options, sp.GetRequiredService<ILogger<OpenAiChatService>>(),
+                    usage: sp.GetRequiredService<IAiUsageRecorder>()));
                 break;
             }
             default:
@@ -51,13 +60,16 @@ public static class AiSetup
         var elevenLabsKey = Read(AiOptions.ElevenLabsKeyVariable);
         services.AddSingleton<IVoiceService>(sp =>
         {
+            var usage = sp.GetRequiredService<IAiUsageRecorder>();
             IVoiceService openAi = string.IsNullOrWhiteSpace(openAiKey)
                 ? new UnavailableVoiceService()
                 : new OpenAiVoiceService(openAiKey, options, sp.GetRequiredService<ILogger<OpenAiVoiceService>>());
             IVoiceService speech = string.IsNullOrWhiteSpace(elevenLabsKey)
-                ? openAi
-                : new ElevenLabsVoiceService(elevenLabsKey, options, sp.GetRequiredService<ILogger<ElevenLabsVoiceService>>());
-            return new CombinedVoiceService(speech, openAi);
+                ? new MeteredVoiceService(openAi, usage, "openai", options.OpenAi.SpeechModel)
+                : new MeteredVoiceService(
+                    new ElevenLabsVoiceService(elevenLabsKey, options, sp.GetRequiredService<ILogger<ElevenLabsVoiceService>>()),
+                    usage, "elevenlabs", options.ElevenLabs.Model);
+            return new CombinedVoiceService(speech, new MeteredVoiceService(openAi, usage, "openai", options.OpenAi.TranscriptionModel));
         });
 
         services.AddRateLimiter(limiter =>

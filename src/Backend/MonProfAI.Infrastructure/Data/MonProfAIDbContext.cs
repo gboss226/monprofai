@@ -41,6 +41,7 @@ public class MonProfAIDbContext : DbContext
     public DbSet<StudentChapter> StudentChapters => Set<StudentChapter>();
     public DbSet<ParentLink> ParentLinks => Set<ParentLink>();
     public DbSet<ParentInvite> ParentInvites => Set<ParentInvite>();
+    public DbSet<AiUsage> AiUsages => Set<AiUsage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -73,6 +74,16 @@ public class MonProfAIDbContext : DbContext
             entity.HasIndex(e => e.Code).IsUnique();
             // One code at a time per student.
             entity.HasIndex(e => e.ChildId).IsUnique();
+        });
+
+        modelBuilder.Entity<AiUsage>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Provider).IsRequired().HasMaxLength(32);
+            entity.Property(e => e.Model).IsRequired().HasMaxLength(128);
+            entity.Property(e => e.CostUsd).HasPrecision(18, 8);
+            // No foreign key: the cost of a deleted account still counts.
+            entity.HasIndex(e => e.CreatedAt);
         });
 
         // Course configuration

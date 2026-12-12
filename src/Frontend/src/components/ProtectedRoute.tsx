@@ -6,10 +6,15 @@ interface Props {
   children: React.ReactNode
   /** The page is for parents; the others are for students. */
   parent?: boolean
+  /** The page is for the administrator. */
+  admin?: boolean
 }
 
-export function ProtectedRoute({ children, parent = false }: Props) {
-  const isParent = useAuthStore((state) => state.user?.role === 'Parent')
+type Space = 'student' | 'parent' | 'admin'
+const HOME: Record<Space, string> = { student: '/matiere', parent: '/parent', admin: '/admin' }
+
+export function ProtectedRoute({ children, parent = false, admin = false }: Props) {
+  const role = useAuthStore((state) => state.user?.role)
   const status = useAuthStore((state) => state.status)
   const restoreSession = useAuthStore((state) => state.restoreSession)
 
@@ -30,7 +35,9 @@ export function ProtectedRoute({ children, parent = false }: Props) {
   }
 
   // Each account has its own pages.
-  if (isParent !== parent) return <Navigate to={isParent ? '/parent' : '/matiere'} replace />
+  const space: Space = role === 'Parent' ? 'parent' : role === 'Admin' ? 'admin' : 'student'
+  const wanted: Space = admin ? 'admin' : parent ? 'parent' : 'student'
+  if (space !== wanted) return <Navigate to={HOME[space]} replace />
 
   return <>{children}</>
 }

@@ -28,6 +28,7 @@ const StudyPlanRoute = lazy(() => import('./pages/PlanningPage').then((m) => ({ 
 const DiagnosticPage = lazy(() => import('./pages/DiagnosticPage').then((m) => ({ default: m.DiagnosticPage })))
 const ParentHome = lazy(() => import('./pages/ParentHome').then((m) => ({ default: m.ParentHome })))
 const ParentAddChild = lazy(() => import('./pages/ParentHome').then((m) => ({ default: m.ParentAddChild })))
+const AdminStats = lazy(() => import('./pages/AdminStats').then((m) => ({ default: m.AdminStats })))
 const ParentChild = lazy(() => import('./pages/ParentChild').then((m) => ({ default: m.ParentChild })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 
@@ -155,6 +156,17 @@ function App() {
           element={
             <ProtectedRoute>
               <SubjectPicker />
+            </ProtectedRoute>
+          }
+        />
+        {/* The administrator: is the app used, and what the AI costs. */}
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute admin>
+              <Suspense fallback={loading}>
+                <AdminStats />
+              </Suspense>
             </ProtectedRoute>
           }
         />
