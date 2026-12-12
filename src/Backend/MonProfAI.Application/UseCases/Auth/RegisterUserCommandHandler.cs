@@ -28,11 +28,15 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, R
             Email = request.Email,
             FullName = request.FullName,
             PasswordHash = _authService.HashPassword(request.Password),
-            Role = UserRole.Student,
+            Role = request.Role == RegisterUserCommand.Parent ? UserRole.Parent : UserRole.Student,
             IsActive = true
         };
 
         var createdUser = await _userRepository.CreateAsync(user);
+
+        // A parent does not learn: no profile, no questionnaire.
+        if (createdUser.Role == UserRole.Parent)
+            return new RegisterUserResponse { UserId = createdUser.Id, Email = createdUser.Email };
 
         var profile = new MonProfAI.Domain.Entities.LearnerProfile
         {

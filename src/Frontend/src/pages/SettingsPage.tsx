@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import client from '../api/client'
 import { completeOnboarding, getMyProfile } from '../api/learnerProfile'
 import { AppShell } from '../components/AppShell'
+import { MyParents } from '../components/MyParents'
 import { useAuthStore } from '../store/authStore'
 import { fitToLevel, goalsFor, LEARNING_STYLES, SCHOOL_LEVELS, subjectsFor } from '../types/learnerProfile'
 
@@ -149,6 +150,8 @@ export function SettingsPage() {
           </div>
         </form>
 
+        <div className="space-y-6">
+        <MyParents />
         <section aria-labelledby="account-title" className="h-fit rounded-xl border border-slate-200 px-5 py-4">
           <h2 id="account-title" className="text-[17px] font-semibold text-slate-900">
             Mon compte
@@ -170,6 +173,7 @@ export function SettingsPage() {
             Se déconnecter
           </button>
         </section>
+        </div>
       </div>
     </AppShell>
   )

@@ -298,6 +298,13 @@ public static partial class DevSeedData
         new PrerequisiteData("tle.integrales.aire", "tle.integrales.primitives"),
     };
 
+    /// <summary>Fictional parents, same password, already linked to their children: one with two, one with one.</summary>
+    public static readonly IReadOnlyList<(string Email, string FullName, string[] Children)> Parents = new[]
+    {
+        ("claire.parent@monprofai.test", "Claire Girard", new[] { "adam.2nde@monprofai.test", "lina.terminale@monprofai.test" }),
+        ("marc.parent@monprofai.test", "Marc Moreau", new[] { "ines.4e@monprofai.test" }),
+    };
+
     /// <summary>Fictional students. Emails use the reserved <c>.test</c> domain so they can never reach a real inbox.</summary>
     public static readonly IReadOnlyList<StudentData> Students = new[]
     {

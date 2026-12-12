@@ -39,6 +39,8 @@ public class MonProfAIDbContext : DbContext
     public DbSet<SchoolTest> SchoolTests => Set<SchoolTest>();
     public DbSet<ScheduleEvent> ScheduleEvents => Set<ScheduleEvent>();
     public DbSet<StudentChapter> StudentChapters => Set<StudentChapter>();
+    public DbSet<ParentLink> ParentLinks => Set<ParentLink>();
+    public DbSet<ParentInvite> ParentInvites => Set<ParentInvite>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -52,6 +54,25 @@ public class MonProfAIDbContext : DbContext
             entity.Property(e => e.FullName).IsRequired().HasMaxLength(256);
             entity.Property(e => e.PasswordHash).IsRequired();
             entity.HasIndex(e => e.Email).IsUnique();
+        });
+
+        modelBuilder.Entity<ParentLink>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Parent).WithMany().HasForeignKey(e => e.ParentId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Child).WithMany().HasForeignKey(e => e.ChildId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.ParentId, e.ChildId }).IsUnique();
+            entity.HasIndex(e => e.ChildId);
+        });
+
+        modelBuilder.Entity<ParentInvite>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Child).WithMany().HasForeignKey(e => e.ChildId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Code).IsRequired().HasMaxLength(12);
+            entity.HasIndex(e => e.Code).IsUnique();
+            // One code at a time per student.
+            entity.HasIndex(e => e.ChildId).IsUnique();
         });
 
         // Course configuration

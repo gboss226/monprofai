@@ -14,6 +14,11 @@ public class RegisterUserCommandValidator : AbstractValidator<RegisterUserComman
             .NotEmpty().WithMessage("Le nom complet est requis")
             .MinimumLength(2).WithMessage("Le nom doit contenir au moins 2 caractères");
 
+        // The other roles are never given at registration.
+        RuleFor(x => x.Role)
+            .Must(r => r is RegisterUserCommand.Student or RegisterUserCommand.Parent)
+            .WithMessage("Choisis « Je suis un élève » ou « Je suis un parent »");
+
         RuleFor(x => x.Password)
             .NotEmpty().WithMessage("Le mot de passe est requis")
             .MinimumLength(8).WithMessage("Le mot de passe doit contenir au moins 8 caractères")

@@ -33,7 +33,8 @@ public class LoginUserCommandHandler : IRequestHandler<LoginUserCommand, LoginUs
             {
                 Id = user.Id,
                 Email = user.Email,
-                FullName = user.FullName
+                FullName = user.FullName,
+                Role = user.Role.ToString()
             }
         };
     }

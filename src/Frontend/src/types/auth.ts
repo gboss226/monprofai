@@ -1,7 +1,12 @@
+/** Chosen at registration: « Je suis un élève / Je suis un parent ». */
+export type AccountType = 'Student' | 'Parent'
+
 export interface User {
   id: string
   email: string
   fullName: string
+  /** A parent follows students and has his own space (/parent). */
+  role: 'Student' | 'Teacher' | 'Admin' | 'Parent'
 }
 
 export interface LoginRequest {
@@ -19,6 +24,7 @@ export interface RegisterRequest {
   email: string
   fullName: string
   password: string
+  role: AccountType
 }
 
 export interface RegisterResponse {
