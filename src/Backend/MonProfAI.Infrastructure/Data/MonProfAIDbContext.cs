@@ -42,6 +42,7 @@ public class MonProfAIDbContext : DbContext
     public DbSet<ParentLink> ParentLinks => Set<ParentLink>();
     public DbSet<ParentInvite> ParentInvites => Set<ParentInvite>();
     public DbSet<AiUsage> AiUsages => Set<AiUsage>();
+    public DbSet<AdminAuditEntry> AdminAuditEntries => Set<AdminAuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -84,6 +85,18 @@ public class MonProfAIDbContext : DbContext
             entity.Property(e => e.CostUsd).HasPrecision(18, 8);
             // No foreign key: the cost of a deleted account still counts.
             entity.HasIndex(e => e.CreatedAt);
+        });
+
+        modelBuilder.Entity<AdminAuditEntry>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.AdminEmail).IsRequired().HasMaxLength(256);
+            entity.Property(e => e.Action).IsRequired().HasMaxLength(32);
+            entity.Property(e => e.TargetEmail).HasMaxLength(256);
+            entity.Property(e => e.Details).HasMaxLength(1000);
+            // No foreign keys: the journal outlives the accounts it is about.
+            entity.HasIndex(e => e.CreatedAt);
+            entity.HasIndex(e => e.TargetUserId);
         });
 
         // Course configuration

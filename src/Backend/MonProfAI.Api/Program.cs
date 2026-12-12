@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MonProfAI.Api.Ai;
 using MonProfAI.Api.Controllers;
+using MonProfAI.Api.Security;
 using MonProfAI.Application.Behaviors;
 using MonProfAI.Application.Interfaces;
 using MonProfAI.Application.UseCases.Auth;
@@ -63,6 +64,9 @@ builder.Services.AddScoped<IScheduleRepository, ScheduleRepository>();
 builder.Services.AddScoped<IStudentChapterRepository, StudentChapterRepository>();
 builder.Services.AddScoped<IParentLinkRepository, ParentLinkRepository>();
 builder.Services.AddScoped<IAdminStatsRepository, AdminStatsRepository>();
+builder.Services.AddScoped<IAdminUserRepository, AdminUserRepository>();
+builder.Services.AddSingleton<IRevokedAccounts, RevokedAccounts>();
+builder.Services.AddScoped<AdminOnlyFilter>();
 builder.Services.AddSingleton<IDocumentTextExtractor, MonProfAI.Infrastructure.Documents.DocumentTextExtractor>();
 builder.Services.AddSingleton<IPhotoDropStore, MonProfAI.Infrastructure.Services.PhotoDropStore>();
 builder.Services.AddScoped<MonProfAI.Application.UseCases.Exercises.INotionDetector,
@@ -105,6 +109,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                     context.Token = token;
                 }
                 return Task.CompletedTask;
+            },
+            OnTokenValidated = async context =>
+            {
+                if (!Guid.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+                    return;
+                var reason = await SessionCheck.RejectReasonAsync(
+                    context.HttpContext, userId, context.SecurityToken.ValidFrom);
+                if (reason is not null)
+                    context.Fail($"Session closed ({reason})");
             }
         };
     });

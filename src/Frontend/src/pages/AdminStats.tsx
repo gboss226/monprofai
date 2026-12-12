@@ -1,15 +1,9 @@
 import { useEffect, useState } from 'react'
 import { AdminDay, AdminModelCost, AdminStats as Stats, getAdminStats } from '../api/admin'
-import { ParentFrame } from '../components/parent/ParentFrame'
+import { AdminFrame, dollars } from '../components/admin/AdminFrame'
 import { Card, SkeletonList } from '../components/ui'
 
 const integer = new Intl.NumberFormat('fr-FR')
-
-/** Dollars, as the providers bill them; cents of a cent stay visible for small amounts. */
-function dollars(value: number) {
-  const digits = value !== 0 && Math.abs(value) < 1 ? 3 : 2
-  return `${value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: digits })} $`
-}
 
 const tokens = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M` : n >= 1000 ? `${Math.round(n / 1000)} k` : integer.format(n)
@@ -31,7 +25,7 @@ export function AdminStats() {
   }, [])
 
   return (
-    <ParentFrame home="/admin" label="Admin">
+    <AdminFrame>
       <h1 className="text-display font-bold tracking-tight text-slate-900">Statistiques</h1>
       <p className="mt-1 text-note text-slate-500">Les 30 derniers jours, à ton heure.</p>
 
@@ -42,7 +36,7 @@ export function AdminStats() {
       )}
       {!stats && !error && <SkeletonList count={3} className="mt-6 h-28 rounded-2xl" />}
       {stats && <Content stats={stats} />}
-    </ParentFrame>
+    </AdminFrame>
   )
 }
 
